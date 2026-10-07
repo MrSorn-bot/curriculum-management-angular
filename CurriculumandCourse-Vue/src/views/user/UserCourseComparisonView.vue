@@ -5,6 +5,7 @@ import { curriculumTransferService } from '@/services/curriculumTransferService'
 import { resolveBackendUrl } from '@/config/apiConfig'
 import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
 import type { CurriculumTransfer } from '@/models/curriculum-transfer'
+import { ArrowRight, FileText } from 'lucide-vue-next'
 import './browse.css'
 
 const items = ref<CurriculumTransfer[]>([])
@@ -53,33 +54,36 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="grid gap-6">
+  <section class="browse-page comparison-page grid gap-6">
     <UserBreadcrumb :items="[{ label: 'หน้าหลัก', to: '/browse' }, { label: 'เอกสารเทียบหลักสูตร' }]" />
 
-    <header>
-      <p class="mb-1 font-semibold text-blue-700">ข้อมูลการเทียบ</p>
-      <h1 class="m-0 text-3xl font-bold text-slate-900">เอกสารการเทียบหลักสูตรเก่า–ใหม่</h1>
-      <p class="mt-2 text-base text-slate-500">
+    <header class="browse-header">
+      <div>
+        <p class="browse-eyebrow">ข้อมูลการเทียบ</p>
+        <h1 class="browse-page-title">เอกสารเทียบหลักสูตร</h1>
+        <p class="browse-page-description">
         ค้นหาและเปิดดูเอกสารผลการเทียบที่คณะจัดเก็บไว้ในระบบ
-      </p>
+        </p>
+      </div>
     </header>
 
-    <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+    <div class="browse-toolbar" role="search" aria-label="ค้นหาเอกสารเทียบหลักสูตร">
       <input
         v-model="search"
         type="search"
         placeholder="ค้นหาชื่อ รหัส หรือปีหลักสูตร"
-        class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
+        aria-label="ค้นหาชื่อ รหัส หรือปีหลักสูตร"
+        class="wide"
       />
     </div>
 
     <p v-if="errorMessage" class="browse-error">{{ errorMessage }}</p>
 
-    <div v-if="loading" class="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center text-slate-500">
+    <div v-if="loading" class="browse-table-card browse-state state-loading">
       กำลังโหลดข้อมูล...
     </div>
 
-    <div v-else-if="!visibleItems.length" class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-slate-500">
+    <div v-else-if="!visibleItems.length" class="browse-table-card browse-state">
       ไม่พบเอกสารการเทียบหลักสูตร
     </div>
 
@@ -87,39 +91,42 @@ onMounted(async () => {
       <article
         v-for="item in visibleItems"
         :key="item.curriculumTransferId"
-        class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        class="browse-card comparison-card"
       >
-        <div class="grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-center">
-          <div>
+        <div class="comparison-route">
+          <div class="comparison-side">
             <span class="text-sm font-semibold text-slate-500">หลักสูตรเก่า</span>
-            <strong class="mt-1 block text-slate-900">{{ item.oldCurriculumNameTh }}</strong>
+            <strong>{{ item.oldCurriculumNameTh }}</strong>
             <span class="mt-1 block text-sm text-slate-500">
               {{ item.oldCurriculumCode }} · พ.ศ. {{ item.oldCurriculumYear }}
             </span>
           </div>
 
-          <div class="text-center text-xl font-bold text-blue-600">→</div>
+          <div class="comparison-direction" aria-hidden="true">
+            <ArrowRight :size="18" />
+          </div>
 
-          <div>
+          <div class="comparison-side">
             <span class="text-sm font-semibold text-slate-500">หลักสูตรใหม่</span>
-            <strong class="mt-1 block text-slate-900">{{ item.newCurriculumNameTh }}</strong>
+            <strong>{{ item.newCurriculumNameTh }}</strong>
             <span class="mt-1 block text-sm text-slate-500">
               {{ item.newCurriculumCode }} · พ.ศ. {{ item.newCurriculumYear }}
             </span>
           </div>
         </div>
 
-        <div class="mt-5 border-t border-slate-100 pt-4">
-          <h2 class="m-0 text-base font-bold text-slate-900">เอกสารแนบ</h2>
-          <div v-if="filesOf(item).length" class="mt-3 flex flex-wrap gap-2">
+        <div class="browse-section border-t border-slate-200 pt-4">
+          <h2 class="browse-section-title">เอกสารแนบ</h2>
+          <div v-if="filesOf(item).length" class="comparison-files">
             <a
               v-for="filePath in filesOf(item)"
               :key="filePath"
               :href="resolveBackendUrl(filePath)"
               target="_blank"
               rel="noopener"
-              class="inline-flex min-h-10 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 font-semibold text-blue-700 hover:bg-blue-100"
+              class="browse-link secondary gap-2"
             >
+              <FileText :size="16" aria-hidden="true" />
               เปิด {{ storedFileName(filePath) }}
             </a>
           </div>

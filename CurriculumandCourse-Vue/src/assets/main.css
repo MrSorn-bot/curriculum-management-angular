@@ -56,16 +56,18 @@
   }
 
   /* A single table system covers views and teleported content alike. */
-  thead {
-    background-color: theme(colors.slate.200) !important;
-    color: theme(colors.slate.800) !important;
-    border-color: theme(colors.slate.300) !important;
+  thead,
+  thead tr {
+    background-color: theme(colors.blue.100) !important;
+    color: theme(colors.blue.900) !important;
+    border-color: theme(colors.blue.200) !important;
   }
 
   th {
-    border-bottom: 1px solid theme(colors.slate.300);
+    border-bottom: 1px solid theme(colors.blue.200) !important;
     padding: 0.75rem 1rem;
-    color: theme(colors.slate.800);
+    background-color: theme(colors.blue.100) !important;
+    color: theme(colors.blue.900) !important;
     font-size: 1rem;
     font-weight: 600;
   }

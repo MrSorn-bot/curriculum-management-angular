@@ -43,12 +43,17 @@ const emit = defineEmits<{
         <p class="mt-1 text-base text-slate-500">{{ canManage ? 'เพิ่มข้อมูลสาขาได้จากเมนูข้อมูลตั้งต้น' : 'ไม่พบข้อมูลที่สามารถใช้งานได้' }}</p>
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full">
+        <table class="w-full min-w-[760px] table-fixed border-collapse">
+          <colgroup>
+            <col style="width: 44%" />
+            <col style="width: 36%" />
+            <col style="width: 20%" />
+          </colgroup>
           <thead>
             <tr>
-              <th>ชื่อภาษาไทย</th>
-              <th>ชื่อภาษาอังกฤษ</th>
-              <th class="w-28 text-right">การจัดการ</th>
+              <th class="text-left">ชื่อภาษาไทย</th>
+              <th class="text-left">ชื่อภาษาอังกฤษ</th>
+              <th class="text-right">การจัดการ</th>
             </tr>
           </thead>
           <tbody>

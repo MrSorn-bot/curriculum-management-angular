@@ -55,7 +55,7 @@ const emit = defineEmits<{
           >3</span>
           <span class="min-w-0">
             <strong class="block text-base font-semibold text-slate-900">รายวิชา</strong>
-            <small class="block text-slate-500">{{ step === 3 ? 'จัดการรายการรายวิชา' : 'เลือกประเภทก่อน' }}</small>
+            <small class="block text-slate-500">{{ step === 3 ? 'ดูรายการรายวิชา' : 'เลือกประเภทก่อน' }}</small>
           </span>
         </div>
       </li>

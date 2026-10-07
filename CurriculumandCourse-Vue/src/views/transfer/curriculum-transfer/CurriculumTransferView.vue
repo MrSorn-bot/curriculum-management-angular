@@ -176,40 +176,35 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="grid w-full min-w-0 max-w-none gap-6 text-slate-900">
-    <header class="flex flex-wrap items-end justify-between gap-4">
+  <section class="grid gap-5 text-slate-900">
+    <header class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <p class="mb-1 text-base font-semibold text-blue-700">การจัดการการเทียบ</p>
-        <h1 class="m-0 text-2xl font-bold tracking-tight">เอกสารการเทียบหลักสูตรเก่า–ใหม่</h1>
-        <p class="mt-1.5 text-base text-slate-500">
-          เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบในรูปแบบ PDF
-        </p>
+        <h1 class="m-0 text-3xl font-bold text-blue-950">เอกสารการเทียบหลักสูตรเก่า–ใหม่</h1>
+        <p class="mt-1.5 text-slate-500">เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบในรูปแบบ PDF</p>
       </div>
-
-      <button
-        v-if="canManage"
-        type="button"
-        class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-medium text-white hover:bg-blue-700"
-        @click="create"
-      >
-        + เพิ่มเอกสารการเทียบ
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-if="canManage"
+          type="button"
+          class="rounded-lg bg-purple-600 px-4 py-2.5 font-semibold text-white hover:bg-purple-700"
+          @click="create"
+        >
+          + เพิ่มเอกสารการเทียบ
+        </button>
+      </div>
     </header>
 
-    <p
-      v-if="error && !open"
-      class="m-0 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700"
-    >
+    <p v-if="error && !open" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700">
       {{ error }}
     </p>
 
-    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-      <table class="w-full min-w-[1000px] border-collapse">
+    <div class="overflow-x-auto rounded-xl border border-purple-200 bg-white shadow-sm">
+      <table class="w-full min-w-[1000px] border-collapse text-left">
         <thead>
-          <tr>
-            <th class="px-4 py-3 text-left">หลักสูตรเก่า</th>
-            <th class="px-4 py-3 text-left">หลักสูตรใหม่</th>
-            <th class="w-[28%] px-4 py-3 text-left">เอกสารแนบ</th>
+          <tr class="bg-purple-50 text-slate-700">
+            <th class="px-4 py-3">หลักสูตรเก่า</th>
+            <th class="px-4 py-3">หลักสูตรใหม่</th>
+            <th class="w-[28%] px-4 py-3">เอกสารแนบ</th>
             <th class="w-[10%] px-4 py-3 text-center">สถานะ</th>
             <th class="w-[18%] px-4 py-3 text-right">จัดการ</th>
           </tr>
@@ -217,11 +212,11 @@ onMounted(load)
 
         <tbody>
           <tr v-if="loading">
-            <td colspan="5" class="px-4 py-10 text-center text-slate-500">กำลังโหลดข้อมูล...</td>
+            <td colspan="5" class="bg-purple-50 px-4 py-8 text-center text-purple-700">กำลังโหลดข้อมูล...</td>
           </tr>
 
           <tr v-else-if="!items.length">
-            <td colspan="5" class="px-4 py-10 text-center text-slate-500">
+            <td colspan="5" class="px-4 py-8 text-center text-slate-500">
               ยังไม่มีเอกสารการเทียบหลักสูตร
             </td>
           </tr>
@@ -230,21 +225,21 @@ onMounted(load)
             v-for="item in items"
             v-else
             :key="item.curriculumTransferId"
-            class="border-t border-slate-100 align-top hover:bg-blue-50/30"
+            class="border-t border-slate-100 hover:bg-purple-50/40"
           >
-            <td class="px-4 py-4">
-              <strong class="block text-slate-900">
+            <td class="border-l-4 border-l-purple-500 px-4 py-3">
+              <strong>
                 {{ transferCurriculumLabel(item.oldCurriculumCode, item.oldCurriculumNameTh, item.oldCurriculumYear) }}
               </strong>
             </td>
 
-            <td class="px-4 py-4">
-              <strong class="block text-slate-900">
+            <td class="px-4 py-3">
+              <strong>
                 {{ transferCurriculumLabel(item.newCurriculumCode, item.newCurriculumNameTh, item.newCurriculumYear) }}
               </strong>
             </td>
 
-            <td class="px-4 py-4">
+            <td class="px-4 py-3">
               <div v-if="filesOf(item).length" class="grid gap-2">
                 <div
                   v-for="filePath in filesOf(item)"
@@ -252,7 +247,7 @@ onMounted(load)
                   class="flex min-w-0 items-center gap-2"
                 >
                   <a
-                    class="min-w-0 truncate font-medium text-blue-700 hover:underline"
+                    class="min-w-0 truncate font-medium text-blue-600 hover:underline"
                     :href="resolveBackendUrl(filePath)"
                     target="_blank"
                     rel="noopener"
@@ -272,27 +267,24 @@ onMounted(load)
               <span v-else class="text-slate-400">ยังไม่มีไฟล์</span>
             </td>
 
-            <td class="px-4 py-4 text-center">
-              <span
-                class="inline-flex rounded-full px-3 py-1 text-sm font-semibold"
-                :class="item.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'"
-              >
+            <td class="px-4 py-3 text-center">
+              <strong :class="item.status === 'ACTIVE' ? 'text-green-700' : 'text-slate-500'">
                 {{ item.status === 'ACTIVE' ? 'ใช้งาน' : 'ไม่ใช้งาน' }}
-              </span>
+              </strong>
             </td>
 
-            <td class="px-4 py-4">
-              <div v-if="canManage" class="flex items-center justify-end gap-2 whitespace-nowrap">
+            <td class="px-4 py-3">
+              <div v-if="canManage" class="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  class="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-700 hover:bg-slate-50"
+                  class="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50"
                   @click="edit(item)"
                 >
                   แก้ไข / แนบไฟล์
                 </button>
                 <button
                   type="button"
-                  class="inline-flex min-h-10 items-center justify-center rounded-xl bg-red-600 px-3 font-medium text-white hover:bg-red-700"
+                  class="rounded-lg bg-red-600 px-3 py-2 font-semibold text-white hover:bg-red-700"
                   @click="remove(item)"
                 >
                   ลบ
@@ -304,6 +296,7 @@ onMounted(load)
       </table>
     </div>
 
+    <!-- Modal Form -->
     <Teleport to="body">
       <div
         v-if="canManage && open"
@@ -315,7 +308,7 @@ onMounted(load)
           @submit.prevent="save"
         >
           <div>
-            <h2 class="m-0 text-xl font-bold">
+            <h2 class="m-0 text-2xl font-bold text-blue-950">
               {{ editingId ? 'แก้ไข / เพิ่มเอกสารการเทียบ' : 'เพิ่มเอกสารการเทียบหลักสูตร' }}
             </h2>
             <p class="mt-1 text-base text-slate-500">หนึ่งคู่หลักสูตรสามารถแนบ PDF ได้หลายไฟล์</p>
@@ -323,14 +316,14 @@ onMounted(load)
 
           <p
             v-if="error"
-            class="m-0 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700"
+            class="m-0 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700"
           >
             {{ error }}
           </p>
 
           <label class="grid gap-1.5 font-semibold text-slate-700">
             หลักสูตรเก่า <span class="text-red-600">*</span>
-            <select v-model.number="form.oldCurriculumId" required>
+            <select v-model.number="form.oldCurriculumId" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" required>
               <option :value="0">-- เลือกหลักสูตรเก่า --</option>
               <option
                 v-for="curriculum in sortedCurriculums"
@@ -344,7 +337,7 @@ onMounted(load)
 
           <label class="grid gap-1.5 font-semibold text-slate-700">
             หลักสูตรใหม่ <span class="text-red-600">*</span>
-            <select v-model.number="form.newCurriculumId" required>
+            <select v-model.number="form.newCurriculumId" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" required>
               <option :value="0">-- เลือกหลักสูตรใหม่ --</option>
               <option
                 v-for="curriculum in sortedCurriculums"
@@ -360,6 +353,7 @@ onMounted(load)
             เอกสารการเทียบหลักสูตร {{ editingId ? '(เพิ่มไฟล์ใหม่)' : '*' }}
             <input
               type="file"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               accept=".pdf,application/pdf"
               multiple
               @change="selectFiles"
@@ -372,16 +366,16 @@ onMounted(load)
 
           <label class="grid gap-1.5 font-semibold text-slate-700">
             สถานะ
-            <select v-model="form.status">
+            <select v-model="form.status" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
               <option value="ACTIVE">ใช้งาน</option>
               <option value="INACTIVE">ไม่ใช้งาน</option>
             </select>
           </label>
 
-          <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <div class="mt-2 flex justify-end gap-2 border-t border-slate-100 pt-4">
             <button
               type="button"
-              class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-4 font-medium text-slate-700"
+              class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
               :disabled="saving"
               @click="open = false"
             >
@@ -389,7 +383,7 @@ onMounted(load)
             </button>
             <button
               type="submit"
-              class="inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              class="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               :disabled="saving"
             >
               {{ saving ? 'กำลังบันทึก...' : 'บันทึก' }}

@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrowsePagination from '@/components/BrowsePagination.vue'
+import CourseStepNavigation from '@/views/course/components/CourseStepNavigation.vue'
+import CourseMajorStep from '@/views/course/components/CourseMajorStep.vue'
+import CourseCategoryStep from '@/views/course/components/CourseCategoryStep.vue'
 import { useAutoFilter } from '@/composables/useAutoFilter'
 import type { Course } from '@/models/course'
 import type { MajorMaster } from '@/models/major-master'
@@ -10,6 +13,7 @@ import { courseService } from '@/services/courseService'
 import { majorMasterService } from '@/services/majorMasterService'
 import { courseCategoryService } from '@/services/courseCategoryService'
 import { fetchAllPages } from '@/utils/fetchAllPages'
+import './browse.css'
 
 const props = withDefaults(
   defineProps<{
@@ -27,11 +31,13 @@ const props = withDefaults(
 )
 
 const route = useRoute()
+const router = useRouter()
 const initialSearch = typeof route.query.search === 'string' ? route.query.search.trim() : ''
 const courses = ref<Course[]>([])
 const majorMasters = ref<MajorMaster[]>([])
 const courseCategories = ref<CourseCategory[]>([])
 const search = ref(initialSearch)
+const masterSearch = ref('')
 const majorMasterId = ref<number | null>(null)
 const courseCategoryId = ref<number | null>(null)
 const status = ref<string | null>(null)
@@ -41,7 +47,28 @@ const pageSize = 20
 const totalPages = ref(0)
 const totalCount = ref(0)
 const loading = ref(false)
+const loadingMasters = ref(false)
+const loadingCategories = ref(false)
 const errorMessage = ref('')
+
+const selectedMaster = computed(
+  () => majorMasters.value.find((item) => item.majorMasterId === majorMasterId.value) ?? null,
+)
+const selectedCategory = computed(
+  () => courseCategories.value.find((item) => item.courseCategoryId === courseCategoryId.value) ?? null,
+)
+const currentStep = computed<1 | 2 | 3>(() =>
+  !selectedMaster.value ? 1 : !selectedCategory.value ? 2 : 3,
+)
+const filteredMasters = computed(() => {
+  const keyword = masterSearch.value.trim().toLocaleLowerCase('th-TH')
+  if (!keyword) return majorMasters.value
+  return majorMasters.value.filter((item) =>
+    [item.nameTh, item.nameEn ?? ''].some((value) =>
+      value.toLocaleLowerCase('th-TH').includes(keyword),
+    ),
+  )
+})
 
 const setCourseYear = (event: Event) => {
   const value = (event.target as HTMLInputElement).value
@@ -49,23 +76,25 @@ const setCourseYear = (event: Event) => {
 }
 
 const loadMajorMasters = async () => {
+  loadingMasters.value = true
   try {
     majorMasters.value = await fetchAllPages((pageIndex) =>
       majorMasterService.getAll({ pageIndex, pageSize: 100, status: 'ACTIVE' }),
     )
   } catch {
     majorMasters.value = []
+  } finally {
+    loadingMasters.value = false
   }
 }
 
-
 const loadCourseCategories = async () => {
-  courseCategoryId.value = null
   if (!majorMasterId.value) {
     courseCategories.value = []
     return
   }
 
+  loadingCategories.value = true
   try {
     courseCategories.value = await fetchAllPages((pageIndex) =>
       courseCategoryService.getAll({
@@ -75,12 +104,25 @@ const loadCourseCategories = async () => {
         status: 'ACTIVE',
       }),
     )
+    if (!courseCategories.value.some((item) => item.courseCategoryId === courseCategoryId.value)) {
+      courseCategoryId.value = null
+    }
   } catch {
     courseCategories.value = []
+    courseCategoryId.value = null
+  } finally {
+    loadingCategories.value = false
   }
 }
 
 const loadCourses = async () => {
+  if (!courseCategoryId.value) {
+    courses.value = []
+    totalPages.value = 0
+    totalCount.value = 0
+    return
+  }
+
   loading.value = true
   errorMessage.value = ''
   try {
@@ -115,110 +157,185 @@ const changePage = (page: number) => {
   void loadCourses()
 }
 
-useAutoFilter(search, applyFilter)
-watch(majorMasterId, async () => {
+const updateUrl = () =>
+  router.replace({
+    query: {
+      ...route.query,
+      search: search.value || undefined,
+      majorMasterId: majorMasterId.value ?? undefined,
+      courseCategoryId: courseCategoryId.value ?? undefined,
+    },
+  })
+
+const chooseMajor = async (id: number) => {
+  majorMasterId.value = id
+  courseCategoryId.value = null
+  courseCategories.value = []
+  courses.value = []
+  pageIndex.value = 1
   await loadCourseCategories()
-  applyFilter()
-})
-watch([courseCategoryId, status, courseYear], applyFilter)
+  await updateUrl()
+}
+
+const chooseCategory = async (id: number) => {
+  courseCategoryId.value = id
+  pageIndex.value = 1
+  await loadCourses()
+  await updateUrl()
+}
+
+const goToMajors = async () => {
+  majorMasterId.value = null
+  courseCategoryId.value = null
+  courseCategories.value = []
+  courses.value = []
+  pageIndex.value = 1
+  await updateUrl()
+}
+
+const goToCategories = async () => {
+  if (!majorMasterId.value) return
+  courseCategoryId.value = null
+  courses.value = []
+  pageIndex.value = 1
+  await updateUrl()
+}
+
+useAutoFilter(search, applyFilter)
+watch([status, courseYear], applyFilter)
 onMounted(async () => {
-  await Promise.all([loadMajorMasters(), loadCourses()])
+  await loadMajorMasters()
+
+  const routeMasterId = Number(route.query.majorMasterId)
+  const routeCategoryId = Number(route.query.courseCategoryId)
+  majorMasterId.value = majorMasters.value.some((item) => item.majorMasterId === routeMasterId)
+    ? routeMasterId
+    : null
+
+  if (majorMasterId.value) {
+    courseCategoryId.value = routeCategoryId > 0 ? routeCategoryId : null
+    await loadCourseCategories()
+    if (courseCategoryId.value) await loadCourses()
+    else if (routeCategoryId > 0) await updateUrl()
+  } else if (routeMasterId || routeCategoryId) {
+    await updateUrl()
+  }
 })
 </script>
 
 <template>
-  <section class="grid w-full min-w-0 max-w-none gap-6 text-slate-900">
-    <header class="mb-5 flex items-start justify-between gap-5">
+  <section class="browse-page grid gap-6 text-slate-900" :class="courseType === 1 ? 'short-course-page' : 'course-page'">
+    <header class="browse-header">
       <div>
-        <h1
-          class="m-0 border-l-4 pl-3.5 text-3xl font-bold text-blue-950"
-          :class="courseType === 1 ? 'border-purple-600' : 'border-blue-600'"
-        >
+        <p class="browse-eyebrow">ข้อมูลการศึกษา</p>
+        <h1 class="browse-page-title">
           {{ title }}
         </h1>
-        <p class="mt-2 mb-0 text-slate-500">{{ description }}</p>
+        <p class="browse-page-description">{{ description }}</p>
       </div>
     </header>
 
-    <div
-      class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 md:grid-cols-2 xl:grid-cols-6"
-    >
-      <input
-        v-model="search"
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 md:col-span-2"
-        type="search"
-        placeholder="ค้นหารหัส ชื่อภาษาไทย หรือชื่อภาษาอังกฤษ"
-      />
-      <input
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-        :value="courseYear ?? ''"
-        type="number"
-        min="2400"
-        max="2700"
-        placeholder="ปีรายวิชา"
-        @input="setCourseYear"
-      />
-      <select
-        v-model="majorMasterId"
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-      >
-        <option :value="null">ทุกวิชาเอก / สาขา</option>
-        <option v-for="major in majorMasters" :key="major.majorMasterId" :value="major.majorMasterId">
-          {{ major.nameTh }}
-        </option>
-      </select>
-      <select
-        v-model="courseCategoryId"
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-        :disabled="!majorMasterId"
-      >
-        <option :value="null">{{ majorMasterId ? 'ทุกประเภทรายวิชา' : 'เลือกสาขาก่อน' }}</option>
-        <option
-          v-for="category in courseCategories"
-          :key="category.courseCategoryId"
-          :value="category.courseCategoryId"
-        >
-          {{ category.nameTh }}
-        </option>
-      </select>
-      <select
-        v-model="status"
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-      >
-        <option :value="null">ทุกสถานะ</option>
-        <option value="ACTIVE">ใช้งาน</option>
-        <option value="INACTIVE">ไม่ใช้งาน</option>
-      </select>
-    </div>
+    <CourseStepNavigation
+      :step="currentStep"
+      :master-name="selectedMaster?.nameTh"
+      :category-name="selectedCategory?.nameTh"
+      @go-major="goToMajors"
+      @go-category="goToCategories"
+    />
 
-    <div
-      v-if="errorMessage"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700"
+    <nav
+      v-if="selectedMaster"
+      class="browse-back flex flex-wrap items-center gap-2 text-base text-slate-500"
+      aria-label="ตำแหน่งปัจจุบัน"
     >
-      {{ errorMessage }}
-    </div>
-    <div
-      v-if="loading"
-      class="rounded-xl border border-blue-200 bg-blue-50 px-5 py-9 text-center text-blue-700"
-    >
-      กำลังโหลดข้อมูล...
-    </div>
-    <div
-      v-else-if="courses.length === 0"
-      class="rounded-xl border border-slate-200 bg-white px-5 py-9 text-center text-slate-500"
-    >
-      ไม่พบข้อมูล
-    </div>
-    <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <button class="font-medium text-blue-700 hover:underline" type="button" @click="goToMajors">
+        {{ title }}
+      </button>
+      <span aria-hidden="true">/</span>
+      <button
+        class="font-medium text-blue-700 hover:underline"
+        type="button"
+        @click="goToCategories"
+      >
+        {{ selectedMaster.nameTh }}
+      </button>
+      <template v-if="selectedCategory">
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-700">{{ selectedCategory.nameTh }}</span>
+      </template>
+    </nav>
+
+    <CourseMajorStep
+      v-if="!selectedMaster"
+      :items="filteredMasters"
+      :loading="loadingMasters"
+      :search="masterSearch"
+      :can-manage="false"
+      @update:search="masterSearch = $event"
+      @select="chooseMajor"
+    />
+
+    <CourseCategoryStep
+      v-else-if="!selectedCategory"
+      :master="selectedMaster"
+      :items="courseCategories"
+      :loading="loadingCategories"
+      :can-manage="false"
+      @select="chooseCategory"
+    />
+
+    <template v-else>
+      <section
+        v-if="errorMessage"
+        class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700"
+      >
+        {{ errorMessage }}
+      </section>
+
+      <div class="browse-toolbar course-toolbar">
+        <input
+          v-model="search"
+          class="wide"
+          type="search"
+          placeholder="ค้นหารหัส ชื่อภาษาไทย หรือชื่อภาษาอังกฤษ"
+          aria-label="ค้นหารายวิชา"
+        />
+        <input
+          aria-label="ปีรายวิชา"
+          :value="courseYear ?? ''"
+          type="number"
+          min="2400"
+          max="2700"
+          placeholder="ปีรายวิชา"
+          @input="setCourseYear"
+        />
+        <select
+          v-model="status"
+          aria-label="สถานะรายวิชา"
+        >
+          <option :value="null">ทุกสถานะ</option>
+          <option value="ACTIVE">ใช้งาน</option>
+          <option value="INACTIVE">ไม่ใช้งาน</option>
+        </select>
+      </div>
+
+      <div
+        v-if="loading"
+        class="rounded-xl border border-blue-200 bg-blue-50 px-5 py-9 text-center text-blue-700"
+      >
+        กำลังโหลดข้อมูล...
+      </div>
+      <div
+        v-else-if="courses.length === 0"
+        class="rounded-xl border border-slate-200 bg-white px-5 py-9 text-center text-slate-500"
+      >
+        ไม่พบข้อมูล
+      </div>
+      <div v-else class="browse-results">
       <article
         v-for="course in courses"
         :key="course.courseId"
-        class="flex min-h-48 flex-col rounded-xl border border-slate-200 border-t-4 bg-white p-5 transition hover:shadow-sm"
-        :class="
-          courseType === 1
-            ? 'border-t-purple-600 hover:border-purple-300 hover:bg-purple-50/50'
-            : 'border-t-blue-600 hover:border-blue-300 hover:bg-blue-50/50'
-        "
+        class="browse-result-card"
       >
         <span
           v-if="courseType === 1"
@@ -226,16 +343,15 @@ onMounted(async () => {
           >หลักสูตรระยะสั้น</span
         >
         <span
-          class="text-base font-bold tracking-wide"
-          :class="courseType === 1 ? 'text-purple-700' : 'text-blue-700'"
+          class="result-code"
           >{{ course.courseCode || 'ไม่มีรหัสรายวิชา' }}</span
         >
-        <h2 class="mt-2 mb-1 text-xl font-bold text-blue-950">{{ course.courseNameTh }}</h2>
+        <h2>{{ course.courseNameTh }}</h2>
         <div class="text-slate-500">{{ course.courseNameEn || '-' }}</div>
         <p v-if="courseType === 1" class="mt-3 text-slate-500">
           {{ course.descriptionTh || 'ไม่มีรายละเอียด' }}
         </p>
-        <div class="my-4 flex flex-wrap gap-x-4 gap-y-2 text-base text-slate-600">
+        <div class="result-meta">
           <span>ปีรายวิชา {{ course.courseYear || '-' }}</span>
           <span v-if="courseType === 0">{{ course.credit }} หน่วยกิต</span>
           <span v-else
@@ -245,7 +361,7 @@ onMounted(async () => {
           >
           <span>{{ course.majorMasterNameTh }} / {{ course.courseCategoryNameTh }}</span>
         </div>
-        <div class="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div class="result-footer">
           <span
             class="inline-flex rounded-full px-2.5 py-1 text-base font-semibold"
             :class="
@@ -255,20 +371,21 @@ onMounted(async () => {
             {{ course.status === 'ACTIVE' ? 'ใช้งาน' : 'ไม่ใช้งาน' }}
           </span>
           <RouterLink
-            class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700"
+            class="browse-link"
             :to="`${detailBase}/${course.courseId}`"
             >{{ courseType === 1 ? 'ดูรายละเอียดและการเทียบหน่วยกิต' : 'ดูรายละเอียด' }}</RouterLink
           >
         </div>
       </article>
-    </div>
+      </div>
 
-    <BrowsePagination
-      :page-index="pageIndex"
-      :total-pages="totalPages"
-      :total-count="totalCount"
-      :loading="loading"
-      @change="changePage"
-    />
+      <BrowsePagination
+        :page-index="pageIndex"
+        :total-pages="totalPages"
+        :total-count="totalCount"
+        :loading="loading"
+        @change="changePage"
+      />
+    </template>
   </section>
 </template>
