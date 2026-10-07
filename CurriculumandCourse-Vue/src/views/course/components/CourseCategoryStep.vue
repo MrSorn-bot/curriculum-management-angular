@@ -35,18 +35,25 @@ const statusLabel = (value: string) => value === 'ACTIVE' ? 'ใช้งาน'
       <div v-if="loading" class="px-6 py-12 text-center text-slate-500">กำลังโหลดประเภท...</div>
       <div v-else-if="!items.length" class="px-6 py-12 text-center">
         <p class="font-semibold text-slate-700">ยังไม่มีประเภทรายวิชาสำหรับสาขานี้</p>
-        <p class="mt-1 text-base text-slate-500">เพิ่มประเภทก่อนจึงจะสามารถเพิ่มรายวิชาได้</p>
+        <p class="mt-1 text-base text-slate-500">{{ canManage ? 'เพิ่มประเภทก่อนจึงจะสามารถเพิ่มรายวิชาได้' : 'ยังไม่มีประเภทรายวิชาในสาขานี้' }}</p>
         <button v-if="canManage" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 mt-4" type="button" @click="emit('create')">+ เพิ่มประเภท</button>
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full">
+        <table class="w-full min-w-[960px] table-fixed border-collapse">
+          <colgroup>
+            <col style="width: 8%" />
+            <col style="width: 28%" />
+            <col style="width: 22%" />
+            <col style="width: 12%" />
+            <col style="width: 30%" />
+          </colgroup>
           <thead>
             <tr>
               <th class="w-20">ลำดับ</th>
               <th>ชื่อประเภทภาษาไทย</th>
               <th>ชื่อประเภทภาษาอังกฤษ</th>
               <th class="w-28">สถานะ</th>
-              <th class="w-[320px] text-right">การจัดการ</th>
+              <th class="w-[320px] text-right">{{ canManage ? 'การจัดการ' : 'รายละเอียด' }}</th>
             </tr>
           </thead>
           <tbody>
