@@ -1,0 +1,4 @@
+import api from './api'
+import type { CourseCategory, CourseCategoryQueryParams, SaveCourseCategoryRequest } from '@/models/course-category'
+import type { PagedResult } from '@/models/common'
+export const courseCategoryService = { getAll: (params?: CourseCategoryQueryParams) => api.get<PagedResult<CourseCategory>>('/CourseCategories', { params }), getById: (id: number) => api.get<CourseCategory>(`/CourseCategories/${id}`), create: (payload: SaveCourseCategoryRequest) => api.post<CourseCategory>('/CourseCategories', payload), update: (id: number, payload: SaveCourseCategoryRequest) => api.put<CourseCategory>(`/CourseCategories/${id}`, payload), reorder: (id: number, newOrder: number) => api.put<void>(`/CourseCategories/${id}/reorder`, { newOrder }), remove: (id: number) => api.delete<void>(`/CourseCategories/${id}`) }
