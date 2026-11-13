@@ -13,15 +13,21 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
 
     private readonly IGenericRepository<CurriculumTransfer> _repository;
     private readonly IGenericRepository<Curriculum> _curriculums;
+    private readonly IGenericRepository<CurriculumTransferCourse> _coursePairs;
+    private readonly IGenericRepository<Course> _courses;
     private readonly IFileUpload _fileUpload;
 
     public CurriculumTransferService(
         IGenericRepository<CurriculumTransfer> repository,
         IGenericRepository<Curriculum> curriculums,
+        IGenericRepository<CurriculumTransferCourse> coursePairs,
+        IGenericRepository<Course> courses,
         IFileUpload fileUpload)
     {
         _repository = repository;
         _curriculums = curriculums;
+        _coursePairs = coursePairs;
+        _courses = courses;
         _fileUpload = fileUpload;
     }
 
@@ -84,6 +90,15 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
             dto.NewCurriculumId,
             id,
             cancellationToken);
+
+        var curriculumChanged = entity.OldCurriculumId != dto.OldCurriculumId ||
+                                entity.NewCurriculumId != dto.NewCurriculumId;
+        if (curriculumChanged && await _coursePairs.FirstOrDefaultAsync(
+                new CurriculumTransferHasCoursesSpecification(id),
+                cancellationToken) is not null)
+        {
+            throw new InvalidOperationException("รายการนี้มีการจับคู่รายวิชาแล้ว กรุณาลบคู่รายวิชาก่อนเปลี่ยนหลักสูตร");
+        }
 
         entity.OldCurriculumId = dto.OldCurriculumId;
         entity.NewCurriculumId = dto.NewCurriculumId;
@@ -169,6 +184,134 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
         _repository.Delete(entity);
         await _repository.SaveChangesAsync(cancellationToken);
         DeletePhysicalFiles(filesToDelete);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<CurriculumTransferCourseDto>?> GetCoursePairsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        if (await _repository.GetByIdAsync(id, cancellationToken) is null)
+            return null;
+
+        return await _coursePairs.ListAsync<CurriculumTransferCourseDto>(
+            new CurriculumTransferCoursesSpecification(id),
+            cancellationToken);
+    }
+
+    public async Task<CurriculumTransferCourseOptionsDto?> GetCourseOptionsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        return new CurriculumTransferCourseOptionsDto
+        {
+            OldCourses = await _courses.ListAsync<CurriculumCourseOptionDto>(
+                new CurriculumCourseOptionsSpecification(entity.OldCurriculumId),
+                cancellationToken),
+            NewCourses = await _courses.ListAsync<CurriculumCourseOptionDto>(
+                new CurriculumCourseOptionsSpecification(entity.NewCurriculumId),
+                cancellationToken)
+        };
+    }
+
+    public async Task<IReadOnlyList<CurriculumTransferCourseDto>?> AddCoursePairAsync(
+        int id,
+        CreateCurriculumTransferCourseDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        if (await _courses.FirstOrDefaultAsync(
+                new CourseInCurriculumSpecification(dto.OldCourseId, entity.OldCurriculumId),
+                cancellationToken) is null)
+            throw new ArgumentException("รายวิชาเดิมที่เลือกไม่อยู่ในหลักสูตรเก่า");
+
+        if (await _courses.FirstOrDefaultAsync(
+                new CourseInCurriculumSpecification(dto.NewCourseId, entity.NewCurriculumId),
+                cancellationToken) is null)
+            throw new ArgumentException("รายวิชาที่เลือกไม่อยู่ในหลักสูตรใหม่");
+
+        if (await _coursePairs.FirstOrDefaultAsync(
+                new CurriculumTransferCourseDuplicateSpecification(id, dto.OldCourseId, dto.NewCourseId),
+                cancellationToken) is not null)
+            throw new InvalidOperationException("คู่รายวิชานี้ถูกจับคู่ไว้แล้ว");
+
+        await _coursePairs.AddAsync(new CurriculumTransferCourse
+        {
+            CurriculumTransferId = id,
+            OldCourseId = dto.OldCourseId,
+            NewCourseId = dto.NewCourseId,
+            Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim()
+        }, cancellationToken);
+        await _coursePairs.SaveChangesAsync(cancellationToken);
+
+        return await GetCoursePairsAsync(id, cancellationToken);
+    }
+
+    /// <summary>Adds many pairs at once (used by auto-matching). Pairs that already exist are skipped.</summary>
+    public async Task<IReadOnlyList<CurriculumTransferCourseDto>?> AddCoursePairsAsync(
+        int id,
+        IReadOnlyCollection<CreateCurriculumTransferCourseDto> dtos,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        if (dtos.Count == 0)
+            throw new ArgumentException("ไม่มีคู่รายวิชาที่จะเพิ่ม");
+
+        var oldCourseIds = (await _courses.ListAsync<CurriculumCourseOptionDto>(
+                new CurriculumCourseOptionsSpecification(entity.OldCurriculumId), cancellationToken))
+            .Select(x => x.CourseId).ToHashSet();
+        var newCourseIds = (await _courses.ListAsync<CurriculumCourseOptionDto>(
+                new CurriculumCourseOptionsSpecification(entity.NewCurriculumId), cancellationToken))
+            .Select(x => x.CourseId).ToHashSet();
+
+        if (dtos.Any(x => !oldCourseIds.Contains(x.OldCourseId) || !newCourseIds.Contains(x.NewCourseId)))
+            throw new ArgumentException("มีรายวิชาที่ไม่อยู่ในหลักสูตรเก่าหรือหลักสูตรใหม่");
+
+        var existing = (await GetCoursePairsAsync(id, cancellationToken))!
+            .Select(x => (x.OldCourseId, x.NewCourseId))
+            .ToHashSet();
+
+        foreach (var dto in dtos)
+        {
+            if (!existing.Add((dto.OldCourseId, dto.NewCourseId)))
+                continue;
+
+            await _coursePairs.AddAsync(new CurriculumTransferCourse
+            {
+                CurriculumTransferId = id,
+                OldCourseId = dto.OldCourseId,
+                NewCourseId = dto.NewCourseId,
+                Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim()
+            }, cancellationToken);
+        }
+
+        await _coursePairs.SaveChangesAsync(cancellationToken);
+        return await GetCoursePairsAsync(id, cancellationToken);
+    }
+
+    public async Task<bool> DeleteCoursePairAsync(
+        int id,
+        int pairId,
+        CancellationToken cancellationToken = default)
+    {
+        var pair = await _coursePairs.FirstOrDefaultAsync(
+            new CurriculumTransferCourseByIdSpecification(id, pairId),
+            cancellationToken);
+        if (pair is null)
+            return false;
+
+        _coursePairs.Delete(pair);
+        await _coursePairs.SaveChangesAsync(cancellationToken);
         return true;
     }
 

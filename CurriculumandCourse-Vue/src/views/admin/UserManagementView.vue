@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { userService } from '@/services/userService'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import type { UserRole } from '@/models/auth'
 import type { SystemUser } from '@/models/user'
 
 const roles: UserRole[] = ['User', 'Staff', 'Admin']
+const { confirm } = useAppConfirm()
 const users = ref<SystemUser[]>([])
 const search = ref('')
 const loading = ref(false)
@@ -113,7 +115,7 @@ const toggleStatus = async (user: SystemUser) => {
 }
 
 const remove = async (user: SystemUser) => {
-  if (!confirm(`ต้องการลบผู้ใช้ ${user.userName ?? user.email ?? user.id} หรือไม่?`)) return
+  if (!(await confirm(`ต้องการลบผู้ใช้ ${user.userName ?? user.email ?? user.id} หรือไม่?`))) return
   saving.value = true
   error.value = ''
   try {

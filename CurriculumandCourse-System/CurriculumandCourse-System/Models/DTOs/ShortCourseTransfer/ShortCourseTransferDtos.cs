@@ -13,6 +13,8 @@ public sealed class ShortCourseTransferDto
     public string? TargetCourseCode { get; init; }
     public string TargetCourseNameTh { get; init; } = string.Empty;
     public string? TargetCourseNameEn { get; init; }
+    public string TargetCourseCategoryNameTh { get; init; } = string.Empty;
+    public string TargetCourseMajorMasterNameTh { get; init; } = string.Empty;
     public int TargetCourseCredit { get; init; }
     public int TransferCredits { get; init; }
     public string Status { get; init; } = "ACTIVE";

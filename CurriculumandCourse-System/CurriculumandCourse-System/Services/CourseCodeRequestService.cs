@@ -12,13 +12,35 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
     private const string DefaultStatus = "ACTIVE";
     private readonly IGenericRepository<CourseCodeRequest> _requestRepository;
     private readonly IGenericRepository<Course> _courseRepository;
+    private readonly IGenericRepository<ComponentCourse> _componentCourseRepository;
 
     public CourseCodeRequestService(
         IGenericRepository<CourseCodeRequest> requestRepository,
-        IGenericRepository<Course> courseRepository)
+        IGenericRepository<Course> courseRepository,
+        IGenericRepository<ComponentCourse> componentCourseRepository)
     {
         _requestRepository = requestRepository;
         _courseRepository = courseRepository;
+        _componentCourseRepository = componentCourseRepository;
+    }
+
+    /// <summary>
+    /// Usage taken automatically from the curriculum structure: one entry per (course, major),
+    /// even when the course sits in several component groups of that major.
+    /// </summary>
+    public async Task<IReadOnlyList<CourseCurriculumUsageDto>> GetCurriculumUsagesAsync(
+        int? courseId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await _componentCourseRepository.ListAsync<CourseCurriculumUsageDto>(
+            new CourseCurriculumUsageSpecification(courseId), cancellationToken);
+
+        return rows
+            .DistinctBy(x => (x.CourseId, x.MajorId))
+            .OrderBy(x => x.CourseCode)
+            .ThenByDescending(x => x.CurriculumYear)
+            .ThenBy(x => x.MajorNameTh)
+            .ToList();
     }
 
     public async Task<PagedResult<CourseCodeRequestDto>> GetAllAsync(

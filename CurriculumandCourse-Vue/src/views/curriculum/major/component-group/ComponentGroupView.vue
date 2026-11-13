@@ -8,16 +8,18 @@ import { componentTypeService } from '@/services/componentTypeService'
 import { majorService } from '@/services/majorService'
 import { groupTypeService } from '@/services/groupTypeService'
 import { componentGroupService } from '@/services/componentGroupService'
-import { componentGroupCopyService } from '@/services/componentGroupCopyService'
 import { useAutoFilter } from '@/composables/useAutoFilter'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
+import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import { FileText, Eye, Briefcase } from 'lucide-vue-next'
 
 import type { Curriculum } from '@/models/curriculum'
 import type { Major } from '@/models/major'
 import type { GroupType } from '@/models/group-type'
 import type { ComponentType } from '@/models/component-type'
 import type { ComponentGroup, CreateComponentGroupRequest } from '@/models/component-group'
-import type { StructureCopyPreview } from '@/models/component-group-copy'
 
 const route = useRoute()
 const router = useRouter()
@@ -38,6 +40,7 @@ const reorderingId = ref<number | null>(null)
 const errorMessage = ref('')
 const successMessage = ref('')
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 
 watch(errorMessage, (message) => {
   if (message) alert.error(message)
@@ -46,12 +49,6 @@ watch(successMessage, (message) => {
   if (message) alert.success(message)
 })
 const isFormOpen = ref(false)
-const isCopyModalOpen = ref(false)
-const copyLoading = ref(false)
-const copySaving = ref(false)
-const copyPreview = ref<StructureCopyPreview | null>(null)
-const copySourceMajorId = ref<number | null>(null)
-const copyGroupTypeId = ref<number | null>(null)
 
 const editingId = ref<number | null>(null)
 
@@ -95,6 +92,58 @@ const isContextual = computed(() => contextualMajorId.value !== null)
 const isComponentTypeContext = computed(() => contextualComponentTypeId.value !== null)
 
 const contextMajor = ref<Major | null>(null)
+const docModalOpen = ref(false)
+const docModalTitle = ref('')
+const docModalFiles = ref<DocumentItem[]>([])
+const docModalInitialPath = ref<string | null>(null)
+
+const contextMajorTqf2Files = computed(() => splitStoredFilePaths(contextMajor.value?.tqf2FilePaths))
+const contextMajorCareerFiles = computed(() => splitStoredFilePaths(contextMajor.value?.careerFilePaths))
+const contextMajorHasDocs = computed(
+  () => contextMajorTqf2Files.value.length > 0 || contextMajorCareerFiles.value.length > 0,
+)
+
+const openContextMajorDocs = (category?: 'tqf2' | 'career') => {
+  if (!contextMajor.value) return
+  const docs: DocumentItem[] = []
+
+  contextMajorTqf2Files.value.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'tqf2',
+      categoryLabel: 'มคอ.2',
+      title: `มคอ.2 - สาขา ${contextMajor.value?.majorNameTh}`,
+    })
+  })
+
+  contextMajorCareerFiles.value.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'career',
+      categoryLabel: 'แนวทางอาชีพ',
+      title: `แนวทางอาชีพ - สาขา ${contextMajor.value?.majorNameTh}`,
+    })
+  })
+
+  if (!docs.length) {
+    alert.info('สาขาวิชานี้ยังไม่มีเอกสารแนบ')
+    return
+  }
+
+  docModalTitle.value = `เอกสารแนบของสาขา: ${contextMajor.value.majorNameTh} (${contextMajor.value.majorCode})`
+  docModalFiles.value = docs
+  if (category === 'tqf2' && contextMajorTqf2Files.value.length) {
+    docModalInitialPath.value = contextMajorTqf2Files.value[0] ?? null
+  } else if (category === 'career' && contextMajorCareerFiles.value.length) {
+    docModalInitialPath.value = contextMajorCareerFiles.value[0] ?? null
+  } else {
+    docModalInitialPath.value = null
+  }
+  docModalOpen.value = true
+}
+
 const contextComponentType = computed(() =>
   componentTypes.value.find((item) => item.componentTypeId === contextualComponentTypeId.value) ?? null,
 )
@@ -264,95 +313,13 @@ const openCreate = async () => {
       componentTypeId: contextualComponentTypeId.value ?? filterComponentTypeId.value ?? undefined,
     },
   })
-  return
-
-  editingId.value = null
-  errorMessage.value = ''
-  successMessage.value = ''
-
-  clearCreateState()
-
-  formCurriculumId.value = contextMajor.value?.curriculumId ?? 0
-  formMajors.value = []
-
-  Object.assign(form, {
-    majorId: contextualMajorId.value ?? 0,
-    groupTypeId: 0,
-    minCredits: 0,
-  })
-
-  if (contextualMajorId.value) {
-    await loadExistingForMajor(contextualMajorId.value!)
-  }
-
-  isFormOpen.value = true
 }
 
 const openCopy = async () => {
-  if (!contextualMajorId.value) return
-  copyLoading.value = true
-  copyPreview.value = null
-  copySourceMajorId.value = null
-  copyGroupTypeId.value = null
-  errorMessage.value = ''
-  try {
-    const response = await componentGroupCopyService.getPreview(contextualMajorId.value)
-    copyPreview.value = response.data
-    const firstSource = response.data.sources.find((source) =>
-      source.groups.some((group) =>
-        !contextualComponentTypeId.value || group.componentTypeId === contextualComponentTypeId.value,
-      ),
-    )
-    copySourceMajorId.value = firstSource?.majorId ?? null
-    isCopyModalOpen.value = true
-    if (!firstSource) errorMessage.value = 'ไม่พบวิชาเอกต้นทางที่มีกลุ่มวิชาในหมวดนี้ที่อนุญาตให้คัดลอก'
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.message ?? 'ไม่สามารถโหลดข้อมูลสำหรับคัดลอกได้'
-  } finally {
-    copyLoading.value = false
-  }
-}
-
-const availableCopySources = computed(() =>
-  (copyPreview.value?.sources ?? []).filter((source) =>
-    source.groups.some((group) =>
-      !contextualComponentTypeId.value || group.componentTypeId === contextualComponentTypeId.value,
-    ),
-  ),
-)
-
-const selectedCopySource = computed(() =>
-  availableCopySources.value.find((item) => item.majorId === copySourceMajorId.value) ?? null,
-)
-
-const selectedCopyGroups = computed(() =>
-  (selectedCopySource.value?.groups ?? []).filter((group) =>
-    !contextualComponentTypeId.value || group.componentTypeId === contextualComponentTypeId.value,
-  ),
-)
-
-const selectedCopyCourseCount = computed(() =>
-  selectedCopyGroups.value.reduce((sum, group) => sum + group.courseCount, 0),
-)
-
-watch(copySourceMajorId, () => { copyGroupTypeId.value = null })
-const selectedCopyGroup = computed(() =>
-  selectedCopyGroups.value.find((item) => item.groupTypeId === copyGroupTypeId.value) ?? null,
-)
-
-const confirmCopy = async () => {
-  if (!contextualMajorId.value || !copySourceMajorId.value || !copyGroupTypeId.value) return
-  copySaving.value = true
-  try {
-    const response = await componentGroupCopyService.copy(copySourceMajorId.value, contextualMajorId.value, copyGroupTypeId.value)
-    successMessage.value = `คัดลอกกลุ่มวิชาสำเร็จ ${response.data.createdGroupCount} กลุ่ม และผูกรายวิชา ${response.data.createdCourseRelationCount} รายการ`
-    isCopyModalOpen.value = false
-    await loadItems()
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.message ?? 'คัดลอกกลุ่มวิชาไม่สำเร็จ'
-  } finally {
-    copySaving.value = false
-  }
+  if (!contextualMajorId.value || !contextualComponentTypeId.value) return
+  await router.push(
+    `/majors/${contextualMajorId.value}/component-types/${contextualComponentTypeId.value}/groups/copy`,
+  )
 }
 
 const openEdit = async (item: ComponentGroup) => {
@@ -360,28 +327,6 @@ const openEdit = async (item: ComponentGroup) => {
     path: `/component-groups/${item.componentGroupId}/edit`,
     query: { componentTypeId: contextualComponentTypeId.value ?? item.componentTypeId },
   })
-  return
-
-  editingId.value = item.componentGroupId
-  errorMessage.value = ''
-  successMessage.value = ''
-
-  selectedGroupItems.value = {}
-
-  formCurriculumId.value = item.curriculumId
-  await loadMajors(item.curriculumId, formMajors)
-
-  editComponentTypeId.value = item.componentTypeId
-
-  Object.assign(form, {
-    majorId: item.majorId,
-    groupTypeId: item.groupTypeId,
-    minCredits: item.minCredits,
-  })
-
-  await loadExistingForMajor(item.majorId)
-
-  isFormOpen.value = true
 }
 
 const closeForm = () => {
@@ -404,6 +349,10 @@ const toggleGroup = (group: GroupType) => {
   }
 
   selectedGroupItems.value = current
+  console.info('[ComponentGroup:list] Selection changed', {
+    groupTypeId: group.groupTypeId,
+    selectedGroupTypeIds: Object.keys(current).map(Number),
+  })
 }
 
 const updateSelectedMinCredits = (groupTypeId: number, value: number) => {
@@ -514,9 +463,15 @@ const submitCreateMany = async () => {
       existingMap.set(item.groupTypeId, item)
     }
 
+    const newEntries: CreateComponentGroupRequest[] = []
+    console.info('[ComponentGroup:list] Save selected groups', {
+      majorId: form.majorId,
+      groupTypeIds: selectedEntries.map((item) => item.groupTypeId),
+      selectedGroupTypeIds: Object.keys(selectedGroupItems.value).map(Number),
+    })
+
     for (const selected of selectedEntries) {
       const existing = existingMap.get(selected.groupTypeId)
-
       try {
         if (existing) {
           await componentGroupService.update(existing.componentGroupId, {
@@ -527,16 +482,40 @@ const submitCreateMany = async () => {
 
           updatedCount += 1
         } else {
-          await componentGroupService.create({
+          newEntries.push({
             majorId: form.majorId,
             groupTypeId: selected.groupTypeId,
             minCredits: selected.minCredits,
           })
-
-          createdCount += 1
         }
       } catch (error: any) {
+        console.error('[ComponentGroup] Update failed', {
+          majorId: form.majorId,
+          groupTypeId: selected.groupTypeId,
+          componentGroupId: existing?.componentGroupId ?? null,
+          status: error.response?.status ?? null,
+          message: error.response?.data?.message ?? error.message ?? 'บันทึกไม่สำเร็จ',
+        })
         errors.push(error.response?.data?.message ?? `บันทึก ${groupLabel(selected.groupTypeId)} ไม่สำเร็จ`)
+      }
+    }
+
+    if (newEntries.length > 0) {
+      for (const entry of newEntries) {
+        try {
+          await componentGroupService.create(entry)
+          createdCount += 1
+        } catch (error: any) {
+          console.error('[ComponentGroup] Create failed', {
+            majorId: entry.majorId,
+            groupTypeId: entry.groupTypeId,
+            status: error.response?.status ?? null,
+            message: error.response?.data?.message ?? error.message ?? 'บันทึกไม่สำเร็จ',
+          })
+          errors.push(
+            error.response?.data?.message ?? `บันทึก ${groupLabel(entry.groupTypeId)} ไม่สำเร็จ`,
+          )
+        }
       }
     }
 
@@ -572,7 +551,7 @@ const submit = async () => {
 }
 
 const remove = async (id: number) => {
-  if (!confirm('ต้องการลบกลุ่มวิชานี้หรือไม่?')) return
+  if (!(await confirm('ต้องการลบกลุ่มวิชานี้หรือไม่?'))) return
 
   try {
     await componentGroupService.remove(id)
@@ -678,10 +657,20 @@ onMounted(async () => {
       </div>
 
       <div class="flex shrink-0 flex-wrap gap-2">
+        <button
+          v-if="isContextual && contextMajorHasDocs"
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-base font-medium text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          title="เปิดดูเอกสาร มคอ.2 และ แนวทางอาชีพ ที่แนบไว้ตอนเพิ่มสาขา"
+          @click="openContextMajorDocs()"
+        >
+          <FileText class="h-4 w-4 text-blue-600" />
+          <span>เอกสารแนบสาขา</span>
+        </button>
         <button v-if="isContextual && contextMajor" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:bg-blue-100" type="button" @click="router.push(isComponentTypeContext ? `/majors/${contextMajor.majorId}/component-types` : `/curriculums/${contextMajor.curriculumId}/majors`)">
           {{ isComponentTypeContext ? 'กลับไปหน้าหมวดวิชา' : 'กลับไปหน้าวิชาเอก / สาขา' }}
         </button>
-        <button v-if="canManage && isContextual" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="openCopy">คัดลอกจากวิชาเอกอื่น</button>
+        <button v-if="canManage && isContextual && isComponentTypeContext" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="openCopy">คัดลอกจากวิชาเอกอื่น</button>
         <button v-if="canManage" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="openCreate">+ เพิ่มกลุ่มวิชา</button>
       </div>
     </header>
@@ -690,6 +679,37 @@ onMounted(async () => {
       <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><span class="text-base text-slate-500">วิชาเอก / สาขา</span><strong class="ml-2 text-base font-semibold text-slate-900">{{ contextMajor.majorNameTh }}</strong></div>
       <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><span class="text-base text-slate-500">หมวดวิชา</span><strong class="ml-2 text-base font-semibold text-slate-900">{{ contextComponentType?.componentTypeNameTh || 'ทุกหมวด' }}</strong></div>
       <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><span class="text-base text-slate-500">จำนวนกลุ่ม</span><strong class="ml-2 text-base font-semibold text-slate-900">{{ items.length }} กลุ่ม</strong></div>
+
+      <!-- เอกสารแนบของวิชาเอก (มคอ.2 / แนวทางอาชีพ) -->
+      <div
+        v-if="contextMajorHasDocs"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 shadow-sm sm:col-span-3"
+      >
+        <div class="flex items-center gap-2">
+          <FileText class="h-4 w-4 text-blue-700 shrink-0" />
+          <span class="text-sm font-semibold text-blue-900">เอกสารที่แนบไว้ตอนเพิ่มวิชาเอก:</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="contextMajorTqf2Files.length"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 shadow-xs hover:bg-amber-50 transition"
+            @click="openContextMajorDocs('tqf2')"
+          >
+            <Eye class="h-3.5 w-3.5" />
+            <span>มคอ.2 ({{ contextMajorTqf2Files.length }} ไฟล์)</span>
+          </button>
+          <button
+            v-if="contextMajorCareerFiles.length"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 shadow-xs hover:bg-blue-50 transition"
+            @click="openContextMajorDocs('career')"
+          >
+            <Briefcase class="h-3.5 w-3.5" />
+            <span>แนวทางอาชีพ ({{ contextMajorCareerFiles.length }} ไฟล์)</span>
+          </button>
+        </div>
+      </div>
     </section>
 
     <section class="grid gap-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4 shadow-sm lg:grid-cols-12">
@@ -788,22 +808,12 @@ onMounted(async () => {
       </div>
     </section>
 
-    <div v-if="isCopyModalOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" @mousedown.self="isCopyModalOpen = false">
-      <section class="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <header class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5"><div><p class="mb-1 text-base font-semibold text-blue-700">คัดลอกโครงสร้าง</p><h2 class="m-0 text-xl font-bold text-slate-900">คัดลอกจากวิชาเอกอื่น</h2><p class="mt-1 text-base text-slate-500">{{ isComponentTypeContext ? `แสดงเฉพาะกลุ่มใน ${contextComponentType?.componentTypeNameTh || 'หมวดนี้'}` : 'เลือกวิชาเอกต้นทางแล้วตรวจสอบโครงสร้างก่อนยืนยัน' }}</p></div><button class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="copySaving" @click="isCopyModalOpen = false">ปิด</button></header>
-        <div class="max-h-[calc(90vh-150px)] overflow-y-auto px-6 py-5">
-          <div class="mb-5 rounded-xl border border-blue-200 bg-blue-50/60 p-4"><span class="text-base font-semibold text-blue-700">วิชาเอกปลายทาง</span><strong class="mt-1 block text-base font-semibold text-slate-900">{{ contextMajor?.majorNameTh || '-' }}</strong><span v-if="contextComponentType" class="mt-1 block text-base text-slate-500">หมวด: {{ contextComponentType.componentTypeNameTh }}</span></div>
-          <label class="grid gap-1.5 text-base font-semibold text-slate-700"><span>คัดลอกจากวิชาเอก</span><select v-model.number="copySourceMajorId" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" :disabled="copySaving || !availableCopySources.length"><option :value="null">-- เลือกวิชาเอกต้นทาง --</option><option v-for="source in availableCopySources" :key="source.majorId" :value="source.majorId">{{ source.majorNameTh }}</option></select></label>
-          <label v-if="selectedCopySource" class="mt-4 grid gap-1.5 text-base font-semibold text-slate-700"><span>เลือกกลุ่มวิชาที่ต้องการคัดลอก</span><select v-model.number="copyGroupTypeId" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" :disabled="copySaving || !selectedCopyGroups.length"><option :value="null">-- เลือกกลุ่มวิชา --</option><option v-for="group in selectedCopyGroups" :key="group.componentGroupId" :value="group.groupTypeId">{{ group.groupTypeNameTh }} — {{ group.courseCount }} รายวิชา</option></select></label>
-          <div v-if="selectedCopySource" class="mt-5 grid gap-4">
-            <div class="grid gap-3 sm:grid-cols-2"><div class="rounded-xl border border-slate-200 bg-slate-50 p-4"><span class="text-base text-slate-500">กลุ่มที่คัดลอกได้ในหมวดนี้</span><strong class="mt-1 block text-xl text-slate-900">{{ selectedCopyGroups.length }}</strong></div><div class="rounded-xl border border-slate-200 bg-slate-50 p-4"><span class="text-base text-slate-500">รายวิชารวม</span><strong class="mt-1 block text-xl text-slate-900">{{ selectedCopyCourseCount }}</strong></div></div>
-            <div class="overflow-hidden rounded-xl border border-slate-200"><ul class="divide-y divide-slate-200"><li v-for="group in selectedCopyGroups" :key="group.groupTypeId" class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-base"><div><strong class="text-slate-900">{{ group.groupTypeNameTh }}</strong><span class="mt-1 block text-base text-slate-500">{{ group.courseCount }} รายวิชา · ขั้นต่ำ {{ group.minCredits }} หน่วยกิต</span></div><span v-if="group.isCore" class="rounded-full bg-blue-100 px-3 py-1 text-base font-semibold text-blue-700">กลุ่มวิชาแกน</span><span v-else-if="group.isCopyAllowed" class="rounded-full bg-blue-50 px-3 py-1 text-base font-semibold text-blue-700">คัดลอกได้</span></li></ul></div>
-            <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base leading-6 text-amber-800">ระบบจะอ้างอิง Course เดิม ไม่สร้าง Course Master ซ้ำ และ Backend จะตรวจข้อมูลซ้ำก่อนบันทึก</p>
-          </div>
-          <div v-else class="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center text-base text-slate-500">{{ availableCopySources.length ? 'เลือกวิชาเอกต้นทางเพื่อดูตัวอย่างข้อมูล' : 'ไม่พบวิชาเอกต้นทางที่สามารถคัดลอกกลุ่มในหมวดนี้ได้' }}</div>
-        </div>
-        <footer class="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4"><button class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-white px-4 text-base font-medium text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="copySaving" @click="isCopyModalOpen = false">ยกเลิก</button><button class="inline-flex min-h-11 min-w-36 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="copySaving || copyLoading || !selectedCopyGroup" @click="confirmCopy">{{ copySaving ? 'กำลังคัดลอก...' : 'คัดลอกกลุ่มวิชา' }}</button></footer>
-      </section>
-    </div>
+    <!-- Document Viewer Modal -->
+    <DocumentViewerModal
+      v-model="docModalOpen"
+      :title="docModalTitle"
+      :documents="docModalFiles"
+      :initial-file-path="docModalInitialPath"
+    />
   </section>
 </template>

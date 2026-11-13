@@ -14,6 +14,7 @@ public sealed class MajorDto
     public string? MajorNameEn { get; set; }
     public string? Description { get; set; }
     public string? CareerFilePaths { get; set; }
+    /// <summary>Read-only: มคอ.2 files of the major's curriculum (uploaded at curriculum level).</summary>
     public string? Tqf2FilePaths { get; set; }
     public int MinTotalCredits { get; set; }
     public string Status { get; set; } = "ACTIVE";

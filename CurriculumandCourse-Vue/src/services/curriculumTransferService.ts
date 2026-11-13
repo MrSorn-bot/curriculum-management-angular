@@ -5,6 +5,9 @@ import type {
   CreateCurriculumTransferRequest,
   UpdateCurriculumTransferRequest,
   CurriculumTransferQueryParams,
+  CurriculumTransferCoursePair,
+  CreateCurriculumTransferCoursePairRequest,
+  CurriculumTransferCourseOptions,
 } from '@/models/curriculum-transfer'
 
 const toFileFormData = (files: File[]) => {
@@ -38,4 +41,19 @@ export const curriculumTransferService = {
     }),
 
   remove: (id: number) => api.delete<void>(`/CurriculumTransfers/${id}`),
+
+  getCoursePairs: (id: number) =>
+    api.get<CurriculumTransferCoursePair[]>(`/CurriculumTransfers/${id}/courses`),
+
+  getCourseOptions: (id: number) =>
+    api.get<CurriculumTransferCourseOptions>(`/CurriculumTransfers/${id}/course-options`),
+
+  addCoursePair: (id: number, payload: CreateCurriculumTransferCoursePairRequest) =>
+    api.post<CurriculumTransferCoursePair[]>(`/CurriculumTransfers/${id}/courses`, payload),
+
+  addCoursePairs: (id: number, payload: CreateCurriculumTransferCoursePairRequest[]) =>
+    api.post<CurriculumTransferCoursePair[]>(`/CurriculumTransfers/${id}/courses/bulk`, payload),
+
+  removeCoursePair: (id: number, pairId: number) =>
+    api.delete<void>(`/CurriculumTransfers/${id}/courses/${pairId}`),
 }

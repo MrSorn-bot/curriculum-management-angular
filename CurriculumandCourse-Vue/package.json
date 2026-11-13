@@ -8,6 +8,7 @@
     "build": "npm run type-check && npm run build-only",
     "preview": "vite preview",
     "build-only": "vite build",
+    "build:root": "npm run type-check && vite build --base=/",
     "type-check": "vue-tsc --build",
     "format": "prettier --write --experimental-cli src/"
   },

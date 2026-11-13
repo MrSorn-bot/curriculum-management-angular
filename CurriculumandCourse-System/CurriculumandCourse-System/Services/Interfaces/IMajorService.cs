@@ -27,17 +27,7 @@ public interface IMajorService
         IReadOnlyCollection<IFormFile> files,
         CancellationToken cancellationToken = default);
 
-    Task<MajorDto?> AddTqf2FilesAsync(
-        int id,
-        IReadOnlyCollection<IFormFile> files,
-        CancellationToken cancellationToken = default);
-
     Task<MajorDto?> DeleteCareerFileAsync(
-        int id,
-        string filePath,
-        CancellationToken cancellationToken = default);
-
-    Task<MajorDto?> DeleteTqf2FileAsync(
         int id,
         string filePath,
         CancellationToken cancellationToken = default);

@@ -10,6 +10,8 @@ export interface ShortCourseTransfer {
   targetCourseCode: string | null
   targetCourseNameTh: string
   targetCourseNameEn: string | null
+  targetCourseCategoryNameTh: string
+  targetCourseMajorMasterNameTh: string
   targetCourseCredit: number
   transferCredits: number
   status: EntityStatus | string

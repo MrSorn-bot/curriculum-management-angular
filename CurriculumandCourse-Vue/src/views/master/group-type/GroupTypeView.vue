@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { componentTypeService } from '@/services/componentTypeService'
 import { groupTypeService } from '@/services/groupTypeService'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import { useAutoFilter } from '@/composables/useAutoFilter'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -22,6 +23,7 @@ const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 watch(errorMessage, (message) => { if (message) alert.error(message) })
 
 const isFormOpen = ref(false)
@@ -178,7 +180,7 @@ const submitForm = async () => {
 }
 
 const deleteGroupType = async (id: number) => {
-  const confirmed = confirm('ต้องการลบประเภทกลุ่มวิชานี้หรือไม่?')
+  const confirmed = await confirm('ต้องการลบประเภทกลุ่มวิชานี้หรือไม่?')
 
   if (!confirmed) return
 

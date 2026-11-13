@@ -11,18 +11,24 @@ import { isAxiosError } from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import { courseService } from '@/services/courseService'
 import { courseCodeRequestService } from '@/services/courseCodeRequestService'
+import { majorService } from '@/services/majorService'
+import { fetchAllPages } from '@/utils/fetchAllPages'
 
 import type { Course } from '@/models/course'
+import type { Major } from '@/models/major'
 import type {
   CourseCodeRequest,
+  CourseCurriculumUsage,
   CreateCourseCodeRequestRequest,
 } from '@/models/course-code-request'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const { confirm } = useAppConfirm()
 
 const canManage = computed(() =>
   (authStore.user?.roles ?? []).some(
@@ -47,7 +53,10 @@ const isContextual = computed(
 ========================================================= */
 
 const requests = ref<CourseCodeRequest[]>([])
+/* การใช้งานจากโครงสร้างหลักสูตร (รายวิชาที่อยู่ในกลุ่มวิชาของสาขา) – ดึงอัตโนมัติ */
+const curriculumUsages = ref<CourseCurriculumUsage[]>([])
 const courses = ref<Course[]>([])
+const majors = ref<Major[]>([])
 
 const loading = ref(false)
 const saving = ref(false)
@@ -216,8 +225,10 @@ const closeCourseDropdown = () => {
 ========================================================= */
 
 const unitOptions = computed(() => {
-  const values = requests.value
-    .map((item) => item.requesterUnit?.trim())
+  const values = [
+    ...requests.value.map((item) => item.requesterUnit?.trim()),
+    ...curriculumUsages.value.map((item) => item.majorNameTh?.trim()),
+  ]
     .filter(
       (value): value is string =>
         Boolean(value),
@@ -226,6 +237,15 @@ const unitOptions = computed(() => {
   return [...new Set(values)].sort((a, b) =>
     a.localeCompare(b, 'th'),
   )
+})
+
+const requesterUnitOptions = computed(() => {
+  const majorNames = majors.value
+    .map((major) => major.majorNameTh?.trim())
+    .filter((name): name is string => Boolean(name))
+
+  return [...new Set([...unitOptions.value, ...majorNames])]
+    .sort((a, b) => a.localeCompare(b, 'th'))
 })
 
 const filteredUnitOptions = computed(() => {
@@ -293,33 +313,109 @@ watch(unitFilterInput, (value) => {
    FILTER TABLE
 ========================================================= */
 
-const visibleRequests = computed(() => {
-  const courseKeyword =
-    debouncedCourseFilter.value
+/*
+  1 แถว = 1 รายวิชา
+  - curriculumGroups: หลักสูตร/สาขาที่ใช้รายวิชานี้ (ดึงอัตโนมัติจากโครงสร้างหลักสูตร)
+  - requests: หน่วยงานอื่นที่บันทึกเอง
+  ถ้ารายวิชาเดิมถูกใช้ซ้ำ จะไม่เพิ่มแถวใหม่ แต่เพิ่มข้อมูลสาขาเข้าไปในแถวเดิม
+*/
+interface CurriculumUsageGroup {
+  curriculumId: number
+  curriculumCode: string
+  curriculumNameTh: string
+  curriculumYear: number
+  majorNames: string[]
+}
 
-  const unitKeyword =
-    debouncedUnitFilter.value
+interface CourseUsageRow {
+  courseId: number
+  courseCode: string | null
+  courseNameTh: string | null
+  courseYear: number | null
+  curriculumGroups: CurriculumUsageGroup[]
+  majorCount: number
+  requests: CourseCodeRequest[]
+}
 
-  return requests.value.filter((item) => {
+const usageRows = computed<CourseUsageRow[]>(() => {
+  const rows = new Map<number, CourseUsageRow>()
+
+  const rowFor = (
+    courseId: number,
+    courseCode: string | null | undefined,
+    courseNameTh: string | null | undefined,
+    courseYear: number | null | undefined,
+  ) => {
+    let row = rows.get(courseId)
+    if (!row) {
+      row = {
+        courseId,
+        courseCode: courseCode ?? null,
+        courseNameTh: courseNameTh ?? null,
+        courseYear: courseYear ?? null,
+        curriculumGroups: [],
+        majorCount: 0,
+        requests: [],
+      }
+      rows.set(courseId, row)
+    }
+    return row
+  }
+
+  for (const usage of curriculumUsages.value) {
+    const row = rowFor(usage.courseId, usage.courseCode, usage.courseNameTh, usage.courseYear)
+    let group = row.curriculumGroups.find((g) => g.curriculumId === usage.curriculumId)
+    if (!group) {
+      group = {
+        curriculumId: usage.curriculumId,
+        curriculumCode: usage.curriculumCode,
+        curriculumNameTh: usage.curriculumNameTh,
+        curriculumYear: usage.curriculumYear,
+        majorNames: [],
+      }
+      row.curriculumGroups.push(group)
+    }
+    if (!group.majorNames.includes(usage.majorNameTh)) {
+      group.majorNames.push(usage.majorNameTh)
+      row.majorCount += 1
+    }
+  }
+
+  for (const item of requests.value) {
+    rowFor(item.courseId, item.courseCode, item.courseNameTh, item.courseYear).requests.push(item)
+  }
+
+  return [...rows.values()].sort((a, b) =>
+    (a.courseCode ?? '').localeCompare(b.courseCode ?? '', 'th'),
+  )
+})
+
+const rowUnitTexts = (row: CourseUsageRow) => [
+  ...row.curriculumGroups.flatMap((g) => [g.curriculumCode, g.curriculumNameTh, ...g.majorNames]),
+  ...row.requests.map((r) => r.requesterUnit),
+]
+
+const visibleRows = computed(() => {
+  const courseKeyword = debouncedCourseFilter.value
+  const unitKeyword = debouncedUnitFilter.value
+
+  return usageRows.value.filter((row) => {
     /*
       ถ้าเข้าหน้านี้มาจาก Course โดยตรง
       ให้แสดงเฉพาะ Course นั้น
     */
     if (
       contextualCourseId.value !== null &&
-      item.courseId !== contextualCourseId.value
+      row.courseId !== contextualCourseId.value
     ) {
       return false
     }
 
     const courseSearchable = normalizeSearch([
-      item.courseCode,
-      item.courseNameTh,
-      item.courseId,
+      row.courseCode,
+      row.courseNameTh,
+      row.courseId,
     ].filter(Boolean).join(' '))
-
-    const unitSearchable =
-      normalizeSearch(item.requesterUnit)
 
     const matchesCourse =
       !courseKeyword ||
@@ -327,7 +423,7 @@ const visibleRequests = computed(() => {
 
     const matchesUnit =
       !unitKeyword ||
-      unitSearchable.includes(unitKeyword)
+      rowUnitTexts(row).some((text) => normalizeSearch(text).includes(unitKeyword))
 
     return matchesCourse && matchesUnit
   })
@@ -423,6 +519,8 @@ const loadRequests = async () => {
     let pageIndex = 1
     let totalCount = 0
 
+    const usagesPromise = courseCodeRequestService.getCurriculumUsages()
+
     do {
       const response =
         await courseCodeRequestService.getAll({
@@ -438,6 +536,7 @@ const loadRequests = async () => {
     )
 
     requests.value = loadedRequests
+    curriculumUsages.value = (await usagesPromise).data
   } catch {
     errorMessage.value =
       'โหลดข้อมูลการนำรายวิชาไปใช้ไม่สำเร็จ'
@@ -554,6 +653,20 @@ const submitForm = async () => {
     return
   }
 
+  const unitKey = normalizeSearch(form.requesterUnit)
+  const alreadyFromCurriculum = curriculumUsages.value.some(
+    (usage) =>
+      usage.courseId === form.courseId &&
+      normalizeSearch(usage.majorNameTh) === unitKey,
+  )
+
+  if (alreadyFromCurriculum) {
+    errorMessage.value =
+      'สาขานี้ใช้รายวิชานี้ในหลักสูตรอยู่แล้ว (ระบบเพิ่มให้อัตโนมัติจากโครงสร้างหลักสูตร)'
+
+    return
+  }
+
   saving.value = true
 
   try {
@@ -612,11 +725,7 @@ const submitForm = async () => {
 const removeRequest = async (
   id: number,
 ) => {
-  if (
-    !confirm(
-      'ต้องการลบรายการนี้หรือไม่?',
-    )
-  ) {
+  if (!(await confirm('ต้องการลบรายการนี้หรือไม่?'))) {
     return
   }
 
@@ -652,10 +761,14 @@ const formatDate = (
 
 onMounted(async () => {
   try {
-    await Promise.all([
+    const [, , majorItems] = await Promise.all([
       loadCourses(),
       loadRequests(),
+      fetchAllPages((pageIndex) =>
+        majorService.getAll({ pageIndex, pageSize: 100 }),
+      ),
     ])
+    majors.value = majorItems
   } catch {
     errorMessage.value =
       'โหลดข้อมูลสำหรับหน้านี้ไม่สำเร็จ'
@@ -866,10 +979,10 @@ onBeforeUnmount(() => {
 
       <div class="mt-4 flex flex-wrap items-center gap-2 text-base text-slate-500">
         <span>แสดง</span>
-        <strong class="rounded-md bg-blue-50 px-2 py-0.5 text-blue-700">{{ visibleRequests.length }}</strong>
+        <strong class="rounded-md bg-blue-50 px-2 py-0.5 text-blue-700">{{ visibleRows.length }}</strong>
         <span>จาก</span>
-        <strong class="font-semibold text-slate-700">{{ requests.length }}</strong>
-        <span>รายการ</span>
+        <strong class="font-semibold text-slate-700">{{ usageRows.length }}</strong>
+        <span>รายวิชา</span>
       </div>
     </section>
 
@@ -888,75 +1001,110 @@ onBeforeUnmount(() => {
             <tr>
               <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">รหัสรายวิชา</th>
               <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">ชื่อรายวิชา</th>
-              <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">คณะ / สาขา / หน่วยงานที่นำไปใช้</th>
-              <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">วันที่นำไปใช้</th>
-              <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">แหล่งที่มา</th>
-              <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">หมายเหตุ</th>
-              <th v-if="canManage" class="border-b border-slate-200 px-4 py-3 text-right font-semibold">จัดการ</th>
+              <th class="border-b border-slate-200 px-4 py-3 text-left font-semibold">ปีรายวิชา</th>
+              <th class="w-[34%] border-b border-slate-200 px-4 py-3 text-left font-semibold">
+                ใช้ในหลักสูตร / สาขา
+                <span class="block text-sm font-normal text-slate-500">ดึงอัตโนมัติจากโครงสร้างหลักสูตร</span>
+              </th>
+              <th class="w-[30%] border-b border-slate-200 px-4 py-3 text-left font-semibold">
+                หน่วยงานอื่นที่นำไปใช้
+                <span class="block text-sm font-normal text-slate-500">บันทึกเอง</span>
+              </th>
             </tr>
           </thead>
 
           <tbody class="divide-y divide-slate-100">
             <tr v-if="loading">
-              <td
-                :colspan="canManage ? 7 : 6"
-                class="px-4 py-12 text-center text-slate-500"
-              >
+              <td colspan="5" class="px-4 py-12 text-center text-slate-500">
                 กำลังโหลดข้อมูล...
               </td>
             </tr>
 
-            <tr v-else-if="visibleRequests.length === 0">
-              <td
-                :colspan="canManage ? 7 : 6"
-                class="px-4 py-12 text-center text-slate-500"
-              >
+            <tr v-else-if="visibleRows.length === 0">
+              <td colspan="5" class="px-4 py-12 text-center text-slate-500">
                 ไม่พบข้อมูลตามตัวกรอง
               </td>
             </tr>
 
             <tr
-              v-for="item in visibleRequests"
-              :key="item.courseCodeRequestId"
+              v-for="row in visibleRows"
+              :key="row.courseId"
               class="transition hover:bg-blue-50/40"
             >
               <td class="px-4 py-3 align-top">
                 <span class="inline-flex rounded-md bg-blue-50 px-2 py-1 font-bold text-blue-700">
-                  {{ item.courseCode || `#${item.courseId}` }}
+                  {{ row.courseCode || `#${row.courseId}` }}
                 </span>
               </td>
               <td class="px-4 py-3 align-top font-medium text-slate-800">
-                {{ item.courseNameTh || '-' }}
+                {{ row.courseNameTh || '-' }}
               </td>
-              <td class="px-4 py-3 align-top text-slate-700">
-                {{ item.requesterUnit || '-' }}
+              <td class="whitespace-nowrap px-4 py-3 align-top text-slate-700">
+                {{ row.courseYear ?? '-' }}
               </td>
-              <td class="px-4 py-3 align-top text-slate-600">
-                {{ formatDate(item.requestDate) }}
-              </td>
-              <td class="px-4 py-3 align-top text-slate-600">
-                {{ item.sourceDetail || '-' }}
-              </td>
-              <td class="px-4 py-3 align-top text-slate-600">
-                {{ item.remark || '-' }}
-              </td>
-              <td v-if="canManage" class="whitespace-nowrap px-4 py-3 text-right align-top">
-                <div class="inline-flex items-center gap-2">
-                  <button
-                    type="button"
-                    class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-base font-semibold text-amber-700 transition hover:bg-amber-100"
-                    @click="openEditForm(item)"
+
+              <!-- Curriculum usage (auto) -->
+              <td class="px-4 py-3 align-top">
+                <div v-if="row.curriculumGroups.length" class="grid gap-2">
+                  <div
+                    v-for="group in row.curriculumGroups"
+                    :key="group.curriculumId"
+                    class="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2"
                   >
-                    แก้ไข
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded-lg bg-red-600 px-3 py-1.5 text-base font-semibold text-white transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-200"
-                    @click="removeRequest(item.courseCodeRequestId)"
-                  >
-                    ลบ
-                  </button>
+                    <div class="text-sm font-semibold text-emerald-800">
+                      {{ group.curriculumCode }} ({{ group.curriculumYear }}) · {{ group.curriculumNameTh }}
+                    </div>
+                    <div class="mt-1 flex flex-wrap gap-1.5">
+                      <span
+                        v-for="majorName in group.majorNames"
+                        :key="majorName"
+                        class="rounded-full bg-white px-2 py-0.5 text-sm text-slate-700 ring-1 ring-emerald-200"
+                      >
+                        {{ majorName }}
+                      </span>
+                    </div>
+                  </div>
+                  <span class="text-sm text-slate-500">รวม {{ row.majorCount }} สาขา</span>
                 </div>
+                <span v-else class="text-slate-400">-</span>
+              </td>
+
+              <!-- Manual usage records -->
+              <td class="px-4 py-3 align-top">
+                <div v-if="row.requests.length" class="grid gap-2">
+                  <div
+                    v-for="item in row.requests"
+                    :key="item.courseCodeRequestId"
+                    class="rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-medium text-slate-800">{{ item.requesterUnit || '-' }}</div>
+                        <div class="text-sm text-slate-500">
+                          {{ formatDate(item.requestDate) }}
+                          <template v-if="item.remark"> · {{ item.remark }}</template>
+                        </div>
+                      </div>
+                      <div v-if="canManage" class="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          class="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700 transition hover:bg-amber-100"
+                          @click="openEditForm(item)"
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded-md bg-red-600 px-2 py-1 text-sm font-semibold text-white transition hover:bg-red-700"
+                          @click="removeRequest(item.courseCodeRequestId)"
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span v-else class="text-slate-400">-</span>
               </td>
             </tr>
           </tbody>
@@ -1095,12 +1243,12 @@ onBeforeUnmount(() => {
             class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
           <datalist id="usage-unit-suggestions">
-            <option v-for="unit in unitOptions" :key="unit" :value="unit" />
+            <option v-for="unit in requesterUnitOptions" :key="unit" :value="unit" />
           </datalist>
         </label>
 
         <label class="grid gap-1.5 text-base font-semibold text-slate-700">
-          วันที่นำไปใช้
+          วันที่ขอ
           <input
             v-model="form.requestDate"
             type="date"
@@ -1110,15 +1258,6 @@ onBeforeUnmount(() => {
         </label>
 
         <div class="hidden md:block" aria-hidden="true"></div>
-
-        <label class="md:col-span-2 grid gap-1.5 text-base font-semibold text-slate-700">
-          แหล่งที่มา
-          <input
-            v-model="form.sourceDetail"
-            placeholder="ระบุเอกสารหรือแหล่งที่มา"
-            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          />
-        </label>
 
         <label class="md:col-span-2 grid gap-1.5 text-base font-semibold text-slate-700">
           หมายเหตุ

@@ -56,5 +56,9 @@ public class Curriculum
     [Column("description", TypeName = "nvarchar(max)")]
     public string? Description { get; set; }
 
+    // มคอ.2 is one book for the whole curriculum; multiple stored paths are separated with |.
+    [Column("tqf2_file_paths", TypeName = "nvarchar(max)")]
+    public string? Tqf2FilePaths { get; set; }
+
     public ICollection<Major> Majors { get; set; } = new List<Major>();
 }

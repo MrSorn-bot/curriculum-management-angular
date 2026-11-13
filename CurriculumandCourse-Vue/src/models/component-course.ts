@@ -1,4 +1,5 @@
 import type { BaseQueryParams, EntityStatus } from './common'
+import type { CourseType } from './course'
 
 export interface ComponentCourse {
   componentGroupId: number
@@ -20,7 +21,7 @@ export interface ComponentCourse {
   majorMasterNameTh: string
 
   courseStatus: EntityStatus | string
-  courseType: 0 | 1
+  courseType: CourseType
 
   groupTypeId: number
   groupTypeNameTh: string
@@ -59,7 +60,7 @@ export interface ComponentCourseQueryParams extends BaseQueryParams {
   courseCategoryId?: number | null
   credit?: number | null
   status?: EntityStatus | string | null
-  courseType?: 0 | 1 | null
+  courseType?: CourseType | null
   sortBy?: 'courseCode' | 'courseNameTh' | 'credit' | 'courseType' | null
   sortDirection?: 'asc' | 'desc' | null
 }

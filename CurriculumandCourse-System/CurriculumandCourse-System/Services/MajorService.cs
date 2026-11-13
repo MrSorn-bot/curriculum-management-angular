@@ -12,7 +12,6 @@ namespace CurriculumandCourse_System.Services;
 public sealed class MajorService : IMajorService
 {
     private const string CareerFolder = "uploads/majors/career";
-    private const string Tqf2Folder = "uploads/majors/tqf2";
 
     private readonly IGenericRepository<Major> _majorRepository;
     private readonly IGenericRepository<Curriculum> _curriculumRepository;
@@ -124,29 +123,62 @@ public sealed class MajorService : IMajorService
         return await GetByIdAsync(id, cancellationToken);
     }
 
-    public Task<MajorDto?> AddCareerFilesAsync(
+    public async Task<MajorDto?> AddCareerFilesAsync(
         int id,
         IReadOnlyCollection<IFormFile> files,
-        CancellationToken cancellationToken = default) =>
-        AddDocumentFilesAsync(id, files, CareerFolder, isCareer: true, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
 
-    public Task<MajorDto?> AddTqf2FilesAsync(
-        int id,
-        IReadOnlyCollection<IFormFile> files,
-        CancellationToken cancellationToken = default) =>
-        AddDocumentFilesAsync(id, files, Tqf2Folder, isCareer: false, cancellationToken);
+        DocumentFileHelper.ValidatePdfFiles(files);
+        var uploadedPaths = new List<string>();
 
-    public Task<MajorDto?> DeleteCareerFileAsync(
+        try
+        {
+            foreach (var file in files)
+                uploadedPaths.Add(await _fileUpload.UploadFileAsync(file, CareerFolder, cancellationToken));
+
+            entity.CareerFilePaths = DocumentFileHelper.Join(
+                DocumentFileHelper.Split(entity.CareerFilePaths).Concat(uploadedPaths));
+
+            _majorRepository.Update(entity);
+            await _majorRepository.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            DeletePhysicalFiles(uploadedPaths);
+            throw;
+        }
+
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<MajorDto?> DeleteCareerFileAsync(
         int id,
         string filePath,
-        CancellationToken cancellationToken = default) =>
-        DeleteDocumentFileAsync(id, filePath, isCareer: true, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
 
-    public Task<MajorDto?> DeleteTqf2FileAsync(
-        int id,
-        string filePath,
-        CancellationToken cancellationToken = default) =>
-        DeleteDocumentFileAsync(id, filePath, isCareer: false, cancellationToken);
+        var current = DocumentFileHelper.Split(entity.CareerFilePaths);
+        var target = current.FirstOrDefault(path =>
+            string.Equals(path, filePath, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+            throw new ArgumentException("ไม่พบไฟล์นี้ในรายการเอกสารของสาขา");
+
+        entity.CareerFilePaths = DocumentFileHelper.Join(current.Where(path =>
+            !string.Equals(path, target, StringComparison.OrdinalIgnoreCase)));
+
+        _majorRepository.Update(entity);
+        await _majorRepository.SaveChangesAsync(cancellationToken);
+
+        TryDeletePhysicalFile(target);
+        return await GetByIdAsync(id, cancellationToken);
+    }
 
     public async Task<bool> DeleteAsync(
         int id,
@@ -156,9 +188,7 @@ public sealed class MajorService : IMajorService
         if (entity is null)
             return false;
 
-        var filesToDelete = DocumentFileHelper.Split(entity.CareerFilePaths)
-            .Concat(DocumentFileHelper.Split(entity.Tqf2FilePaths))
-            .ToArray();
+        var filesToDelete = DocumentFileHelper.Split(entity.CareerFilePaths).ToArray();
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var scope = _db.Majors.Where(x => x.CurriculumId == entity.CurriculumId);
@@ -193,79 +223,6 @@ public sealed class MajorService : IMajorService
             (x, value) => x.SortOrder = value,
             request.NewOrder,
             cancellationToken);
-    }
-
-    private async Task<MajorDto?> AddDocumentFilesAsync(
-        int id,
-        IReadOnlyCollection<IFormFile> files,
-        string folder,
-        bool isCareer,
-        CancellationToken cancellationToken)
-    {
-        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
-        if (entity is null)
-            return null;
-
-        DocumentFileHelper.ValidatePdfFiles(files);
-        var uploadedPaths = new List<string>();
-
-        try
-        {
-            foreach (var file in files)
-                uploadedPaths.Add(await _fileUpload.UploadFileAsync(file, folder, cancellationToken));
-
-            var existing = DocumentFileHelper.Split(
-                isCareer ? entity.CareerFilePaths : entity.Tqf2FilePaths);
-            var combined = DocumentFileHelper.Join(existing.Concat(uploadedPaths));
-
-            if (isCareer)
-                entity.CareerFilePaths = combined;
-            else
-                entity.Tqf2FilePaths = combined;
-
-            _majorRepository.Update(entity);
-            await _majorRepository.SaveChangesAsync(cancellationToken);
-        }
-        catch
-        {
-            DeletePhysicalFiles(uploadedPaths);
-            throw;
-        }
-
-        return await GetByIdAsync(id, cancellationToken);
-    }
-
-    private async Task<MajorDto?> DeleteDocumentFileAsync(
-        int id,
-        string filePath,
-        bool isCareer,
-        CancellationToken cancellationToken)
-    {
-        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
-        if (entity is null)
-            return null;
-
-        var current = DocumentFileHelper.Split(
-            isCareer ? entity.CareerFilePaths : entity.Tqf2FilePaths);
-
-        var target = current.FirstOrDefault(path =>
-            string.Equals(path, filePath, StringComparison.OrdinalIgnoreCase));
-        if (target is null)
-            throw new ArgumentException("ไม่พบไฟล์นี้ในรายการเอกสารของสาขา");
-
-        var updated = DocumentFileHelper.Join(current.Where(path =>
-            !string.Equals(path, target, StringComparison.OrdinalIgnoreCase)));
-
-        if (isCareer)
-            entity.CareerFilePaths = updated;
-        else
-            entity.Tqf2FilePaths = updated;
-
-        _majorRepository.Update(entity);
-        await _majorRepository.SaveChangesAsync(cancellationToken);
-
-        TryDeletePhysicalFile(target);
-        return await GetByIdAsync(id, cancellationToken);
     }
 
     private void DeletePhysicalFiles(IEnumerable<string> paths)

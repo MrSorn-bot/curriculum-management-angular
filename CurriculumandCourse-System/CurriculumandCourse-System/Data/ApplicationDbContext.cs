@@ -10,14 +10,6 @@ namespace CurriculumandCourse_System.Data
         {
         }
 
-
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            base.OnConfiguring(optionsBuilder);
-
-            optionsBuilder.UseSqlServer("Server=SORN\\SQLEXPRESS;Database=Curriculum5;TrustServerCertificate=True;Trusted_Connection=True;");
-        }
-
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -49,7 +41,7 @@ namespace CurriculumandCourse_System.Data
                 .HasFilter("[major_code] IS NOT NULL");
 
             builder.Entity<Course>()
-                .ToTable(t => t.HasCheckConstraint("CK_Course_CourseType", "[course_type] IN (0, 1)"));
+                .ToTable(t => t.HasCheckConstraint("CK_Course_CourseType", "[course_type] IN (0, 1, 2)"));
 
             builder.Entity<CourseCodeRequest>()
                 .HasOne(x => x.Course)
@@ -72,7 +64,7 @@ namespace CurriculumandCourse_System.Data
             builder.Entity<GroupType>()
                 .HasIndex(x => new
                 {
-                    x.ComponentTypeId, 
+                    x.ComponentTypeId,
                     x.GroupTypeNameTh
                 })
                 .IsUnique();
@@ -133,6 +125,28 @@ namespace CurriculumandCourse_System.Data
                 .HasIndex(x => new { x.OldCurriculumId, x.NewCurriculumId })
                 .IsUnique();
 
+            builder.Entity<CurriculumTransferCourse>()
+                .HasOne(x => x.CurriculumTransfer)
+                .WithMany(x => x.CoursePairs)
+                .HasForeignKey(x => x.CurriculumTransferId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<CurriculumTransferCourse>()
+                .HasOne(x => x.OldCourse)
+                .WithMany()
+                .HasForeignKey(x => x.OldCourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<CurriculumTransferCourse>()
+                .HasOne(x => x.NewCourse)
+                .WithMany()
+                .HasForeignKey(x => x.NewCourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<CurriculumTransferCourse>()
+                .HasIndex(x => new { x.CurriculumTransferId, x.OldCourseId, x.NewCourseId })
+                .IsUnique();
+
             builder.Entity<ShortCourseTransfer>()
                 .HasOne(x => x.SourceCourse)
                 .WithMany()
@@ -158,38 +172,24 @@ namespace CurriculumandCourse_System.Data
             builder.Entity<LecturerMajorRole>()
                 .HasIndex(x => new { x.MajorId, x.SortOrder })
                 .IsUnique();
-
         }
-        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        //{
-        //    base.OnConfiguring(optionsBuilder);
-
-        //    optionsBuilder.UseSqlServer("Server=10.103.0.17,1433;Database=ReportIssue-Native;Trusted_Connection=false;MultipleActiveResultSets=true;TrustServerCertificate=True;User Id=student;Password=Pass@sql;Encrypt=false;");
-
-        //}
 
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
-
         public DbSet<Curriculum> Curriculums { get; set; }
         public DbSet<Major> Majors { get; set; }
         public DbSet<MajorMaster> MajorMasters { get; set; }
         public DbSet<CourseCategory> CourseCategories { get; set; }
         public DbSet<ComponentType> ComponentTypes { get; set; }
         public DbSet<GroupType> GroupTypes { get; set; }
-
         public DbSet<ComponentGroup> ComponentGroups { get; set; }
         public DbSet<ComponentCourse> ComponentCourses { get; set; }
-
         public DbSet<Course> Courses { get; set; }
         public DbSet<CourseCodeRequest> CourseCodeRequests { get; set; }
-
         public DbSet<Lecturer> Lecturers { get; set; }
         public DbSet<LecturerMajorRole> LecturerMajorRoles { get; set; }
         public DbSet<LecturerQualification> LecturerQualifications { get; set; }
-
         public DbSet<CurriculumTransfer> CurriculumTransfers { get; set; }
+        public DbSet<CurriculumTransferCourse> CurriculumTransferCourses { get; set; }
         public DbSet<ShortCourseTransfer> ShortCourseTransfers { get; set; }
-
-
     }
 }

@@ -5,6 +5,7 @@ import type {
   AuthUser,
   ChangePasswordRequest,
   LoginRequest,
+  RegisterRequest,
   UpdateProfileRequest,
 } from '@/models/auth'
 
@@ -54,6 +55,21 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    async register(payload: RegisterRequest) {
+      this.loading = true
+
+      try {
+        const response = await authService.register(payload)
+
+        this.accessToken = response.data.token
+        this.user = response.data.user
+
+        saveToken(response.data.token, false)
+      } finally {
+        this.loading = false
+      }
+    },
+
     async fetchMe() {
       if (!this.accessToken) return
 
@@ -85,6 +101,16 @@ export const useAuthStore = defineStore('auth', {
 
     async changePassword(payload: ChangePasswordRequest) {
       await authService.changePassword(payload)
+    },
+
+    async uploadProfileImage(file: File) {
+      const response = await authService.uploadProfileImage(file)
+      if (this.user) this.user.profileImageUrl = response.data.profileImageUrl
+    },
+
+    async deleteProfileImage() {
+      await authService.deleteProfileImage()
+      if (this.user) this.user.profileImageUrl = null
     },
 
     logout() {

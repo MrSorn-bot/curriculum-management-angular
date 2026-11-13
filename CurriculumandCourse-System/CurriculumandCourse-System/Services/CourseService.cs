@@ -88,6 +88,8 @@ public sealed class CourseService : ICourseService
         if (dto.CourseCode is not null)
             await EnsureCourseCodeAvailableAsync(dto.CourseCode, dto.CourseYear, null, cancellationToken);
 
+        var hours = NormalizeHours(dto.CourseType, dto.LectureHours, dto.PracticeHours, dto.SelfStudyHours);
+
         var entity = new Course
         {
             CourseCategoryId = dto.CourseCategoryId,
@@ -98,9 +100,9 @@ public sealed class CourseService : ICourseService
             CourseYear = dto.CourseYear,
 
             Credit = dto.Credit,
-            LectureHours = dto.LectureHours,
-            PracticeHours = dto.PracticeHours,
-            SelfStudyHours = dto.SelfStudyHours,
+            LectureHours = hours.Lecture,
+            PracticeHours = hours.Practice,
+            SelfStudyHours = hours.SelfStudy,
 
             DescriptionTh = NullIfWhiteSpace(dto.DescriptionTh),
             DescriptionEn = NullIfWhiteSpace(dto.DescriptionEn),
@@ -156,9 +158,8 @@ public sealed class CourseService : ICourseService
         entity.CourseYear = dto.CourseYear;
 
         entity.Credit = dto.Credit;
-        entity.LectureHours = dto.LectureHours;
-        entity.PracticeHours = dto.PracticeHours;
-        entity.SelfStudyHours = dto.SelfStudyHours;
+        (entity.LectureHours, entity.PracticeHours, entity.SelfStudyHours) =
+            NormalizeHours(dto.CourseType, dto.LectureHours, dto.PracticeHours, dto.SelfStudyHours);
 
         entity.DescriptionTh = NullIfWhiteSpace(dto.DescriptionTh);
         entity.DescriptionEn = NullIfWhiteSpace(dto.DescriptionEn);
@@ -286,8 +287,8 @@ public sealed class CourseService : ICourseService
         if (string.IsNullOrWhiteSpace(status))
             throw new ArgumentException("Status is required.");
 
-        if (courseType is not (0 or 1))
-            throw new ArgumentException("CourseType must be 0 or 1.");
+        if (courseType is not (0 or 1 or 2))
+            throw new ArgumentException("CourseType must be 0 (ปกติ), 1 (ระยะสั้น) or 2 (ฝึกงาน).");
     }
 
     private static void NormalizeQuery(CourseQueryParams query)
@@ -301,6 +302,21 @@ public sealed class CourseService : ICourseService
         if (query.CourseYear.HasValue && (query.CourseYear.Value < 2400 || query.CourseYear.Value > 2700))
             throw new ArgumentException("CourseYear must be between 2400 and 2700 when supplied.");
 
+    }
+
+    /// <summary>
+    /// Internships record a single hour count, stored as PracticeHours.
+    /// </summary>
+    private static (int Lecture, int Practice, int SelfStudy) NormalizeHours(
+        byte courseType,
+        int lectureHours,
+        int practiceHours,
+        int selfStudyHours)
+    {
+        if (courseType != 2)
+            return (lectureHours, practiceHours, selfStudyHours);
+
+        return (0, lectureHours + practiceHours + selfStudyHours, 0);
     }
 
     private static void NormalizeDto(CreateCourseDto dto)

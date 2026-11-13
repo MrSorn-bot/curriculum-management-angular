@@ -17,6 +17,8 @@ public sealed class CourseListSpecification
             (!query.CourseType.HasValue ||
              c.CourseType == query.CourseType.Value) &&
 
+            (!query.ExcludeShortCourses || c.CourseType != 1) &&
+
             (!query.CourseYear.HasValue ||
              c.CourseYear == query.CourseYear.Value) &&
 

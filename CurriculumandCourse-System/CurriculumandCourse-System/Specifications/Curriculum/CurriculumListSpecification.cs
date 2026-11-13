@@ -54,7 +54,8 @@ public sealed class CurriculumListSpecification : BaseSpecification<CurriculumMa
             DegreeAbbrTh = c.DegreeAbbrTh,
             DegreeAbbrEn = c.DegreeAbbrEn,
             Status = c.Status,
-            Description = c.Description
+            Description = c.Description,
+            Tqf2FilePaths = c.Tqf2FilePaths
         });
     }
 }

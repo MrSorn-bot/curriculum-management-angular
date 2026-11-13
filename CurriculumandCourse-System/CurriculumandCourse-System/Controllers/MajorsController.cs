@@ -99,18 +99,6 @@ public sealed class MajorsController : ControllerBase
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    [HttpPost("{id:int}/tqf2-files")]
-    [Authorize(Policy = AppPolicies.StaffOnly)]
-    [Consumes("multipart/form-data")]
-    public async Task<ActionResult<MajorDto>> UploadTqf2Files(
-        int id,
-        [FromForm] UploadDocumentFilesDto dto,
-        CancellationToken cancellationToken)
-    {
-        var updated = await _service.AddTqf2FilesAsync(id, dto.Files, cancellationToken);
-        return updated is null ? NotFound() : Ok(updated);
-    }
-
     [HttpDelete("{id:int}/career-files")]
     [Authorize(Policy = AppPolicies.StaffOnly)]
     public async Task<ActionResult<MajorDto>> DeleteCareerFile(
@@ -119,17 +107,6 @@ public sealed class MajorsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var updated = await _service.DeleteCareerFileAsync(id, filePath, cancellationToken);
-        return updated is null ? NotFound() : Ok(updated);
-    }
-
-    [HttpDelete("{id:int}/tqf2-files")]
-    [Authorize(Policy = AppPolicies.StaffOnly)]
-    public async Task<ActionResult<MajorDto>> DeleteTqf2File(
-        int id,
-        [FromQuery] string filePath,
-        CancellationToken cancellationToken)
-    {
-        var updated = await _service.DeleteTqf2FileAsync(id, filePath, cancellationToken);
         return updated is null ? NotFound() : Ok(updated);
     }
 

@@ -6,6 +6,10 @@ import { curriculumService } from '@/services/curriculumService'
 import { majorService } from '@/services/majorService'
 import { useAutoFilter } from '@/composables/useAutoFilter'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
+import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import { Briefcase, FileText } from 'lucide-vue-next'
 import type { Curriculum } from '@/models/curriculum'
 import type { Major } from '@/models/major'
 
@@ -13,6 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 
 const curriculums = ref<Curriculum[]>([])
 const majors = ref<Major[]>([])
@@ -20,6 +25,53 @@ const loading = ref(false)
 const reorderingId = ref<number | null>(null)
 const search = ref('')
 const filterCurriculumId = ref<number | null>(null)
+
+const viewerOpen = ref(false)
+const viewerTitle = ref('')
+const viewerDocuments = ref<DocumentItem[]>([])
+const viewerInitialPath = ref<string | null>(null)
+
+const openMajorDocuments = (item: Major, category?: 'tqf2' | 'career') => {
+  const docs: DocumentItem[] = []
+  const tqf2 = splitStoredFilePaths(item.tqf2FilePaths)
+  const career = splitStoredFilePaths(item.careerFilePaths)
+
+  tqf2.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'tqf2',
+      categoryLabel: 'มคอ.2',
+      title: `มคอ.2 - ${item.majorNameTh}`,
+    })
+  })
+
+  career.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'career',
+      categoryLabel: 'แนวทางอาชีพ',
+      title: `แนวทางอาชีพ - ${item.majorNameTh}`,
+    })
+  })
+
+  if (!docs.length) {
+    alert.info('สาขาวิชานี้ยังไม่มีเอกสารแนบ')
+    return
+  }
+
+  viewerTitle.value = `เอกสารแนบ: ${item.majorNameTh} (${item.majorCode})`
+  viewerDocuments.value = docs
+  if (category === 'tqf2' && tqf2.length) {
+    viewerInitialPath.value = tqf2[0] ?? null
+  } else if (category === 'career' && career.length) {
+    viewerInitialPath.value = career[0] ?? null
+  } else {
+    viewerInitialPath.value = null
+  }
+  viewerOpen.value = true
+}
 
 const canManage = computed(() => authStore.isStaff)
 
@@ -83,7 +135,7 @@ const manageLecturers = (majorId: number) =>
   router.push(`/curriculums/${currentCurriculumId.value}/majors/${majorId}/lecturers`)
 
 const remove = async (item: Major) => {
-  if (!confirm(`ต้องการลบสาขา “${item.majorNameTh}” ออกจากหลักสูตรนี้หรือไม่?`)) {
+  if (!(await confirm(`ต้องการลบสาขา “${item.majorNameTh}” ออกจากหลักสูตรนี้หรือไม่?`))) {
     return
   }
 
@@ -308,31 +360,39 @@ onMounted(async () => {
       </div>
 
       <div v-else class="w-full overflow-x-auto">
-        <table class="w-full min-w-[1040px] border-collapse">
+        <table
+          :class="[
+            'w-full border-collapse',
+            isContextual ? 'min-w-[1360px]' : 'min-w-[1540px]',
+          ]"
+        >
           <thead>
             <tr>
               <th
                 v-if="!isContextual"
-                class="w-[18%] border-b border-slate-200 px-4 py-3 text-left text-base font-semibold text-slate-600"
+                class="min-w-[200px] border-b border-slate-200 px-4 py-3 text-left align-middle text-base font-semibold text-slate-600"
               >
                 หลักสูตร
               </th>
-              <th class="w-[24%] border-b border-slate-200 px-4 py-3 text-left text-base font-semibold text-slate-600">
+              <th class="min-w-[220px] border-b border-slate-200 px-4 py-3 text-left align-middle text-base font-semibold text-slate-600">
                 วิชาเอก / สาขา
               </th>
-              <th class="w-[22%] border-b border-slate-200 px-4 py-3 text-left text-base font-semibold text-slate-600">
+              <th class="min-w-[170px] border-b border-slate-200 px-4 py-3 text-left align-middle text-base font-semibold text-slate-600">
                 ชื่อภาษาอังกฤษ
               </th>
-              <th class="w-[12%] border-b border-slate-200 px-4 py-3 text-center text-base font-semibold text-slate-600">
+              <th class="min-w-[180px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base font-semibold text-slate-600 whitespace-nowrap">
+                เอกสารแนบ (มคอ.2 / อาชีพ)
+              </th>
+              <th class="min-w-[110px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base font-semibold text-slate-600 whitespace-nowrap">
                 หน่วยกิตขั้นต่ำ
               </th>
-              <th class="w-[7%] border-b border-slate-200 px-4 py-3 text-center text-base font-semibold text-slate-600">
+              <th class="min-w-[80px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base font-semibold text-slate-600 whitespace-nowrap">
                 ลำดับ
               </th>
-              <th class="w-[9%] border-b border-slate-200 px-4 py-3 text-center text-base font-semibold text-slate-600">
+              <th class="min-w-[120px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base font-semibold text-slate-600 whitespace-nowrap">
                 สถานะ
               </th>
-              <th class="w-[300px] border-b border-slate-200 px-4 py-3 text-right text-base font-semibold text-slate-600">
+              <th class="min-w-[460px] border-b border-slate-200 px-4 py-3 text-right align-middle text-base font-semibold text-slate-600 whitespace-nowrap">
                 การจัดการ
               </th>
             </tr>
@@ -346,7 +406,7 @@ onMounted(async () => {
             >
               <td
                 v-if="!isContextual"
-                class="border-b border-slate-200 px-4 py-3 align-middle text-base"
+                class="min-w-[200px] border-b border-slate-200 px-4 py-3 align-middle text-base"
               >
                 <div
                   class="max-w-[280px] truncate text-base text-slate-700"
@@ -356,30 +416,63 @@ onMounted(async () => {
                 </div>
               </td>
 
-              <td class="border-b border-slate-200 px-4 py-3 align-middle text-base">
+              <td class="min-w-[220px] border-b border-slate-200 px-4 py-3 align-middle text-base">
                 <div class="font-semibold text-slate-900">{{ item.majorNameTh }}</div>
                 <div class="mt-0.5 text-sm font-medium text-blue-700">{{ item.majorCode }}</div>
               </td>
 
-              <td class="border-b border-slate-200 px-4 py-3 align-middle text-base text-slate-600">
+              <td class="min-w-[170px] border-b border-slate-200 px-4 py-3 align-middle text-base text-slate-600">
                 {{ item.majorNameEn || '-' }}
               </td>
 
-              <td class="border-b border-slate-200 px-4 py-3 text-center align-middle text-base font-medium text-slate-700">
+              <td class="min-w-[180px] border-b border-slate-200 px-4 py-3 text-center align-middle text-sm whitespace-nowrap">
+                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                  <button
+                    v-if="splitStoredFilePaths(item.tqf2FilePaths).length"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition shadow-xs"
+                    title="คลิกเพื่อเปิดดูเอกสาร มคอ.2"
+                    @click="openMajorDocuments(item, 'tqf2')"
+                  >
+                    <FileText :size="13" />
+                    <span>มคอ.2 ({{ splitStoredFilePaths(item.tqf2FilePaths).length }})</span>
+                  </button>
+
+                  <button
+                    v-if="splitStoredFilePaths(item.careerFilePaths).length"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-xs"
+                    title="คลิกเพื่อเปิดดูไฟล์แนวทางอาชีพ"
+                    @click="openMajorDocuments(item, 'career')"
+                  >
+                    <Briefcase :size="13" />
+                    <span>อาชีพ ({{ splitStoredFilePaths(item.careerFilePaths).length }})</span>
+                  </button>
+
+                  <span
+                    v-if="!splitStoredFilePaths(item.tqf2FilePaths).length && !splitStoredFilePaths(item.careerFilePaths).length"
+                    class="text-xs text-slate-400 font-normal"
+                  >
+                    -
+                  </span>
+                </div>
+              </td>
+
+              <td class="min-w-[110px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base font-medium text-slate-700 whitespace-nowrap">
                 {{ item.minTotalCredits }}
               </td>
 
-              <td class="border-b border-slate-200 px-4 py-3 text-center align-middle text-base text-slate-600">
+              <td class="min-w-[80px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base text-slate-600 whitespace-nowrap">
                 <select v-if="currentCurriculumId" :value="item.sortOrder" :disabled="reorderingId !== null" @change="reorder(item, Number(($event.target as HTMLSelectElement).value))">
                   <option v-for="order in majors.length" :key="order" :value="order">{{ order }}</option>
                 </select>
                 <span v-else>{{ item.sortOrder }}</span>
               </td>
 
-              <td class="border-b border-slate-200 px-4 py-3 text-center align-middle text-base">
+              <td class="min-w-[120px] border-b border-slate-200 px-4 py-3 text-center align-middle text-base whitespace-nowrap">
                 <span
                   :class="[
-                    'inline-flex items-center rounded-full px-3 py-1 text-base font-medium',
+                    'inline-flex items-center rounded-full px-3 py-1 text-sm font-medium',
                     item.status === 'ACTIVE'
                       ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200'
                       : 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200',
@@ -389,8 +482,19 @@ onMounted(async () => {
                 </span>
               </td>
 
-              <td class="border-b border-slate-200 px-4 py-3 align-middle text-base">
-                <div class="flex flex-nowrap items-center justify-end gap-2">
+              <td class="min-w-[460px] border-b border-slate-200 px-4 py-3 align-middle text-base whitespace-nowrap">
+                <div class="flex items-center justify-end gap-2">
+                  <!-- <button
+                    v-if="splitStoredFilePaths(item.tqf2FilePaths).length || splitStoredFilePaths(item.careerFilePaths).length"
+                    class="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-base font-medium text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    type="button"
+                    title="เปิดดูเอกสารแนบ มคอ.2 และ แนวทางอาชีพ"
+                    @click="openMajorDocuments(item)"
+                  >
+                    <FileText :size="15" class="text-blue-600" />
+                    <span>เอกสารแนบ</span>
+                  </button> -->
+
                   <button
                     class="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl bg-blue-600 px-3.5 text-base font-medium text-white transition hover:bg-blue-700"
                     type="button"
@@ -431,5 +535,13 @@ onMounted(async () => {
         </table>
       </div>
     </section>
+
+    <!-- Document Viewer Modal -->
+    <DocumentViewerModal
+      v-model="viewerOpen"
+      :title="viewerTitle"
+      :documents="viewerDocuments"
+      :initial-file-path="viewerInitialPath"
+    />
   </section>
 </template>

@@ -3,9 +3,14 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useReportPdf } from '@/composables/useReportPdf'
+import ReportPdfActions from '@/components/ReportPdfActions.vue'
 import { componentGroupService } from '@/services/componentGroupService'
 import { componentTypeService } from '@/services/componentTypeService'
 import { majorService } from '@/services/majorService'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
+import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import { FileText, Eye, Briefcase } from 'lucide-vue-next'
 
 import type { ComponentGroup } from '@/models/component-group'
 import type { ComponentType } from '@/models/component-type'
@@ -14,6 +19,7 @@ import type { Major } from '@/models/major'
 const route = useRoute()
 const router = useRouter()
 const alert = useAppAlert()
+const { openPdf, pdfLoading, pdfError } = useReportPdf()
 
 const majorId = computed(() => {
   const value = Number(route.params.majorId)
@@ -25,6 +31,57 @@ const componentTypes = ref<ComponentType[]>([])
 const componentGroups = ref<ComponentGroup[]>([])
 const loading = ref(false)
 const search = ref('')
+
+const docModalOpen = ref(false)
+const docModalTitle = ref('')
+const docModalFiles = ref<DocumentItem[]>([])
+const docModalInitialPath = ref<string | null>(null)
+
+const majorTqf2Files = computed(() => splitStoredFilePaths(major.value?.tqf2FilePaths))
+const majorCareerFiles = computed(() => splitStoredFilePaths(major.value?.careerFilePaths))
+const hasMajorDocs = computed(() => majorTqf2Files.value.length > 0 || majorCareerFiles.value.length > 0)
+const totalMajorDocsCount = computed(() => majorTqf2Files.value.length + majorCareerFiles.value.length)
+
+const openMajorDocuments = (category?: 'tqf2' | 'career') => {
+  if (!major.value) return
+  const docs: DocumentItem[] = []
+
+  majorTqf2Files.value.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'tqf2',
+      categoryLabel: 'มคอ.2',
+      title: `มคอ.2 - สาขา ${major.value?.majorNameTh}`,
+    })
+  })
+
+  majorCareerFiles.value.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'career',
+      categoryLabel: 'แนวทางอาชีพ',
+      title: `แนวทางอาชีพ - สาขา ${major.value?.majorNameTh}`,
+    })
+  })
+
+  if (!docs.length) {
+    alert.info('สาขาวิชานี้ยังไม่มีเอกสารแนบ')
+    return
+  }
+
+  docModalTitle.value = `เอกสารแนบของสาขา: ${major.value.majorNameTh} (${major.value.majorCode})`
+  docModalFiles.value = docs
+  if (category === 'tqf2' && majorTqf2Files.value.length) {
+    docModalInitialPath.value = majorTqf2Files.value[0] ?? null
+  } else if (category === 'career' && majorCareerFiles.value.length) {
+    docModalInitialPath.value = majorCareerFiles.value[0] ?? null
+  } else {
+    docModalInitialPath.value = null
+  }
+  docModalOpen.value = true
+}
 
 const summaries = computed(() => {
   const keyword = search.value.trim().toLocaleLowerCase('th')
@@ -63,6 +120,13 @@ const backToMajors = () => {
 
   router.push('/majors')
 }
+
+const previewStructurePdf = () =>
+  majorId.value && openPdf(`majors/${majorId.value}/structure`, {}, 'preview')
+const printStructurePdf = () =>
+  majorId.value && openPdf(`majors/${majorId.value}/structure`, {}, 'print')
+const downloadStructurePdf = () =>
+  majorId.value && openPdf(`majors/${majorId.value}/structure`, {})
 
 onMounted(async () => {
   if (!majorId.value) {
@@ -120,14 +184,38 @@ onMounted(async () => {
         </p>
       </div>
 
-      <button
-        class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:bg-blue-100"
-        type="button"
-        @click="backToMajors"
-      >
-        กลับไปหน้าวิชาเอก / สาขา
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="hasMajorDocs"
+          class="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-base font-medium text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          type="button"
+          title="เปิดดูเอกสาร มคอ.2 และ แนวทางอาชีพ ที่แนบไว้ตอนเพิ่มสาขา"
+          @click="openMajorDocuments()"
+        >
+          <FileText class="h-4 w-4 text-blue-600" />
+          <span>เอกสารแนบสาขา ({{ totalMajorDocsCount }})</span>
+        </button>
+
+        <ReportPdfActions
+          v-if="major"
+          :loading="pdfLoading"
+          @preview="previewStructurePdf"
+          @print="printStructurePdf"
+          @download="downloadStructurePdf"
+        />
+        <button
+          class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:bg-blue-100"
+          type="button"
+          @click="backToMajors"
+        >
+          กลับไปหน้าวิชาเอก / สาขา
+        </button>
+      </div>
     </header>
+
+    <p v-if="pdfError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700">
+      {{ pdfError }}
+    </p>
 
     <section v-if="major" class="grid gap-3 sm:grid-cols-3">
       <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
@@ -141,6 +229,37 @@ onMounted(async () => {
       <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <span class="text-base text-slate-500">กลุ่มวิชาที่กำหนดแล้ว</span>
         <strong class="ml-2 text-base font-semibold text-slate-900">{{ totalGroupCount }} กลุ่ม</strong>
+      </div>
+
+      <!-- เอกสารแนบของวิชาเอก (มคอ.2 / แนวทางอาชีพ) -->
+      <div
+        v-if="hasMajorDocs"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 shadow-sm sm:col-span-3"
+      >
+        <div class="flex items-center gap-2">
+          <FileText class="h-4 w-4 text-blue-700 shrink-0" />
+          <span class="text-sm font-semibold text-blue-900">เอกสารที่แนบไว้ตอนเพิ่มวิชาเอก:</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="majorTqf2Files.length"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 shadow-xs hover:bg-amber-50 transition"
+            @click="openMajorDocuments('tqf2')"
+          >
+            <Eye class="h-3.5 w-3.5" />
+            <span>มคอ.2 ({{ majorTqf2Files.length }} ไฟล์)</span>
+          </button>
+          <button
+            v-if="majorCareerFiles.length"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 shadow-xs hover:bg-blue-50 transition"
+            @click="openMajorDocuments('career')"
+          >
+            <Briefcase class="h-3.5 w-3.5" />
+            <span>แนวทางอาชีพ ({{ majorCareerFiles.length }} ไฟล์)</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -206,5 +325,13 @@ onMounted(async () => {
         </div>
       </article>
     </div>
+
+    <!-- Document Viewer Modal -->
+    <DocumentViewerModal
+      v-model="docModalOpen"
+      :title="docModalTitle"
+      :documents="docModalFiles"
+      :initial-file-path="docModalInitialPath"
+    />
   </section>
 </template>

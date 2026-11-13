@@ -9,11 +9,17 @@ namespace CurriculumandCourse_System.Services;
 
 public sealed class CurriculumService : ICurriculumService
 {
-    private readonly IGenericRepository<CurriculumManagement.Models.Curriculum> _repository;
+    private const string Tqf2Folder = "uploads/curriculums/tqf2";
 
-    public CurriculumService(IGenericRepository<CurriculumManagement.Models.Curriculum> repository)
+    private readonly IGenericRepository<CurriculumManagement.Models.Curriculum> _repository;
+    private readonly IFileUpload _fileUpload;
+
+    public CurriculumService(
+        IGenericRepository<CurriculumManagement.Models.Curriculum> repository,
+        IFileUpload fileUpload)
     {
         _repository = repository;
+        _fileUpload = fileUpload;
     }
 
     public async Task<PagedResult<CurriculumDto>> GetAllAsync(
@@ -110,9 +116,88 @@ public sealed class CurriculumService : ICurriculumService
         if (entity is null)
             return false;
 
+        var filesToDelete = DocumentFileHelper.Split(entity.Tqf2FilePaths);
         _repository.Delete(entity);
         await _repository.SaveChangesAsync(cancellationToken);
+        DeletePhysicalFiles(filesToDelete);
         return true;
+    }
+
+    /// <summary>มคอ.2 is a single book per curriculum: a new upload replaces the current file.</summary>
+    public async Task<CurriculumDto?> SetTqf2FileAsync(
+        int id,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        DocumentFileHelper.ValidatePdfFiles([file]);
+        var previousFiles = DocumentFileHelper.Split(entity.Tqf2FilePaths);
+        var uploadedPath = await _fileUpload.UploadFileAsync(file, Tqf2Folder, cancellationToken);
+
+        try
+        {
+            entity.Tqf2FilePaths = uploadedPath;
+            _repository.Update(entity);
+            await _repository.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            TryDeletePhysicalFile(uploadedPath);
+            throw;
+        }
+
+        DeletePhysicalFiles(previousFiles);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<CurriculumDto?> DeleteTqf2FileAsync(
+        int id,
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var current = DocumentFileHelper.Split(entity.Tqf2FilePaths);
+        var target = current.FirstOrDefault(path =>
+            string.Equals(path, filePath, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+            throw new ArgumentException("ไม่พบไฟล์นี้ในรายการเอกสาร มคอ.2 ของหลักสูตร");
+
+        entity.Tqf2FilePaths = DocumentFileHelper.Join(current.Where(path =>
+            !string.Equals(path, target, StringComparison.OrdinalIgnoreCase)));
+
+        _repository.Update(entity);
+        await _repository.SaveChangesAsync(cancellationToken);
+
+        TryDeletePhysicalFile(target);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    private void DeletePhysicalFiles(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+            TryDeletePhysicalFile(path);
+    }
+
+    private void TryDeletePhysicalFile(string path)
+    {
+        try
+        {
+            _fileUpload.DeleteFile(path);
+        }
+        catch (IOException)
+        {
+            // DB data is already correct; stale files can be cleaned up later.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // DB data is already correct; stale files can be cleaned up later.
+        }
     }
 
     private async Task EnsureNotDuplicateAsync(

@@ -60,7 +60,7 @@ public sealed class MajorListSpecification
             MajorNameEn = m.MajorNameEn,
             Description = m.Description,
             CareerFilePaths = m.CareerFilePaths,
-            Tqf2FilePaths = m.Tqf2FilePaths,
+            Tqf2FilePaths = m.Curriculum.Tqf2FilePaths,
             MinTotalCredits = m.MinTotalCredits,
             Status = m.Status,
             SortOrder = m.SortOrder

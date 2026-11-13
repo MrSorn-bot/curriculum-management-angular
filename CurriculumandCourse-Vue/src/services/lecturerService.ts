@@ -1,7 +1,7 @@
 import api from './api'
 import type { PagedResult } from '@/models/common'
 import type { Lecturer, LecturerDetail, LecturerQueryParams, CreateLecturerRequest } from '@/models/lecturer'
-import type { LecturerMajorRole, CreateLecturerMajorRoleRequest, UpdateLecturerMajorRoleRequest } from '@/models/lecturer-major-role'
+import type { LecturerMajorRole, LecturerMajorRoleQueryParams, CreateLecturerMajorRoleRequest, UpdateLecturerMajorRoleRequest } from '@/models/lecturer-major-role'
 import type { LecturerQualification, CreateLecturerQualificationRequest, UpdateLecturerQualificationRequest } from '@/models/lecturer-qualification'
 
 export const lecturerService = {
@@ -19,6 +19,19 @@ export const lecturerService = {
   },
   remove(id: number) {
     return api.delete<void>(`/Lecturers/${id}`)
+  },
+  uploadImage(id: number, file: File) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<Lecturer>(`/Lecturers/${id}/image`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  removeImage(id: number) {
+    return api.delete<Lecturer>(`/Lecturers/${id}/image`)
+  },
+  getRoles(params?: LecturerMajorRoleQueryParams) {
+    return api.get<PagedResult<LecturerMajorRole>>('/LecturerMajorRoles', { params })
   },
   getByMajor(majorId: number, params?: { search?: string | null; pageIndex?: number; pageSize?: number }) {
     return api.get<PagedResult<LecturerMajorRole>>(`/majors/${majorId}/lecturers`, { params })

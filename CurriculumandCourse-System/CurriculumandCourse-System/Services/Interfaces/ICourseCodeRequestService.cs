@@ -10,4 +10,5 @@ public interface ICourseCodeRequestService
     Task<CourseCodeRequestDto> CreateAsync(CreateCourseCodeRequestDto dto, CancellationToken cancellationToken = default);
     Task<CourseCodeRequestDto?> UpdateAsync(int id, UpdateCourseCodeRequestDto dto, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CourseCurriculumUsageDto>> GetCurriculumUsagesAsync(int? courseId, CancellationToken cancellationToken = default);
 }

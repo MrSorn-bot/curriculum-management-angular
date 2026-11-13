@@ -21,5 +21,20 @@ public sealed class ReportsController(IReportService service) : ControllerBase
     [HttpGet("short-courses/pdf")] public Task<IActionResult> ShortCoursePdf([FromQuery] ReportQueryParams q, CancellationToken ct) => Pdf("Short courses", q, ct);
     [HttpGet("curriculum-transfers/pdf")] public Task<IActionResult> CurriculumTransferPdf([FromQuery] ReportQueryParams q, CancellationToken ct) => Pdf("Curriculum transfers", q, ct);
     [HttpGet("credit-transfers/pdf")] public Task<IActionResult> CreditTransferPdf([FromQuery] ReportQueryParams q, CancellationToken ct) => Pdf("Credit transfers", q, ct);
+
+    [HttpGet("majors/{majorId:int}/structure/pdf")]
+    public async Task<IActionResult> MajorStructurePdf(int majorId, CancellationToken ct)
+    {
+        try
+        {
+            var bytes = await service.CreateMajorStructurePdfAsync(majorId, ct);
+            return File(bytes, "application/pdf", $"major-{majorId}-curriculum-structure.pdf");
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = "ไม่พบสาขาวิชาที่ต้องการสร้างรายงาน" });
+        }
+    }
+
     private async Task<IActionResult> Pdf(string title, ReportQueryParams q, CancellationToken ct) => File(await service.CreatePdfAsync(title, q, ct), "application/pdf", $"{title.ToLowerInvariant().Replace(' ', '-')}-report.pdf");
 }

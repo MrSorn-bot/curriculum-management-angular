@@ -31,6 +31,7 @@ export interface AuthUser {
   email: string
   fullName: string | null
   phoneNumber: string | null
+  profileImageUrl?: string | null
   emailConfirmed: boolean
   isActive: boolean
   createdAt: string
