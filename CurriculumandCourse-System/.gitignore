@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Local secrets (connection string, JWT key, seed admin) - never commit
+**/appsettings.Secrets.json

@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Core.Interfaces;
 using CurriculumandCourse_System.Constants;
 using CurriculumandCourse_System.Data;
@@ -18,8 +18,24 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// DbContext
-builder.Services.AddDbContext<ApplicationDbContext>();
+// รหัสผ่านและคีย์ลับอยู่ใน appsettings.Secrets.json (ไม่ขึ้น git) ดูตัวอย่างที่ appsettings.Secrets.example.json
+// โหลดก่อน environment variables เพื่อให้ env var (เช่น Jwt__Key) ยัง override ได้บน server
+var configSources = builder.Configuration.Sources;
+// ใช้ตัวสุดท้าย เพราะตัวแรกคือ env vars แบบ DOTNET_/ASPNETCORE_ ที่อยู่ก่อน appsettings.json
+var envVarsIndex = configSources.ToList().FindLastIndex(
+    s => s is Microsoft.Extensions.Configuration.EnvironmentVariables.EnvironmentVariablesConfigurationSource);
+configSources.Insert(
+    envVarsIndex >= 0 ? envVarsIndex : configSources.Count,
+    new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = "appsettings.Secrets.json",
+        Optional = true,
+        ReloadOnChange = true
+    });
+
+// DbContext (แก้ไขให้อ่าน Connection String จาก appsettings.json)
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
@@ -73,15 +89,17 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(AppPolicies.AdminOnly, policy =>
         policy.RequireRole(AppRoles.Admin));
 });
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("VueClient", policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
+        policy.AllowAnyOrigin() // หรือเปลี่ยนมาอนุญาตทุก Origin ไปก่อนชั่วคราวเพื่อความง่ายในการทดสอบ
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
 });
+
 // Repository
 builder.Services.AddScoped(
     typeof(IGenericRepository<>),
@@ -90,38 +108,21 @@ builder.Services.AddScoped(
 // Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
-
 builder.Services.AddScoped<ICurriculumService, CurriculumService>();
 builder.Services.AddScoped<IMajorService, MajorService>();
 builder.Services.AddScoped<IMajorMasterService, MajorMasterService>();
 builder.Services.AddScoped<ICourseCategoryService, CourseCategoryService>();
-
 builder.Services.AddScoped<IComponentTypeService, ComponentTypeService>();
 builder.Services.AddScoped<IGroupTypeService, GroupTypeService>();
-
-builder.Services.AddScoped<
-    IComponentGroupService,
-    ComponentGroupService>();
+builder.Services.AddScoped<IComponentGroupService, ComponentGroupService>();
 builder.Services.AddScoped<IComponentGroupSyncService, ComponentGroupSyncService>();
 builder.Services.AddScoped<IComponentGroupCopyService, ComponentGroupCopyService>();
-
-builder.Services.AddScoped<
-    IComponentCourseService,
-    ComponentCourseService>();
-
+builder.Services.AddScoped<IComponentCourseService, ComponentCourseService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<ICourseCodeRequestService, CourseCodeRequestService>();
-
 builder.Services.AddScoped<ILecturerService, LecturerService>();
-
-builder.Services.AddScoped<
-    ILecturerMajorRoleService,
-    LecturerMajorRoleService>();
-
-builder.Services.AddScoped<
-    ILecturerQualificationService,
-    LecturerQualificationService>();
-
+builder.Services.AddScoped<ILecturerMajorRoleService, LecturerMajorRoleService>();
+builder.Services.AddScoped<ILecturerQualificationService, LecturerQualificationService>();
 builder.Services.AddScoped<ICurriculumTransferService, CurriculumTransferService>();
 builder.Services.AddScoped<IShortCourseTransferService, ShortCourseTransferService>();
 builder.Services.AddScoped<ISimilarityCheckService, SimilarityCheckService>();
@@ -130,7 +131,7 @@ builder.Services.AddScoped<IReportService, ReportService>();
 // File uploads for PDF documents. Individual PDF files are limited by the service to 50 MB.
 builder.Services.Configure<FormOptions>(options =>
 {
-    options.MultipartBodyLengthLimit = 100L * 1024L * 1024L;
+    options.MultipartBodyLengthLimit = 110L * 1024L * 1024L;
 });
 
 builder.Services.AddScoped<IFileUpload, FileUpload>();
@@ -182,6 +183,8 @@ app.UseExceptionHandler(errorApp =>
             InvalidOperationException => (StatusCodes.Status409Conflict, error.Message),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
                 (StatusCodes.Status409Conflict, "A record with the same unique value already exists."),
+            DbUpdateException { InnerException: SqlException { Number: 547 } sql } when sql.Message.Contains("CHECK constraint") =>
+                (StatusCodes.Status400BadRequest, "The value is not allowed by a database rule. The database may need the latest migration."),
             DbUpdateException { InnerException: SqlException { Number: 547 } } =>
                 (StatusCodes.Status409Conflict, "The record cannot be changed because it is still referenced by related data."),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
@@ -211,8 +214,15 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// Sub-path ตอน publish ขึ้น server (App:PathBase ใน appsettings หรือ env var App__PathBase)
+// UsePathBase รับได้ทั้ง request ที่มี prefix และไม่มี prefix จึงรันแบบปกติที่ http://localhost:5100/ ได้ด้วย
+var pathBase = builder.Configuration["App:PathBase"]?.Trim().TrimEnd('/');
+if (!string.IsNullOrEmpty(pathBase))
+{
+    app.UsePathBase(pathBase.StartsWith('/') ? pathBase : "/" + pathBase);
+}
 app.UseStaticFiles();
-
+app.UseRouting();
 app.UseHttpsRedirection();
 
 app.UseCors("VueClient");
@@ -221,5 +231,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// เพิ่มบรรทัดนี้ สำหรับจัดการ Vue Router บน Production ไม่ให้ Error 404
+app.MapFallbackToFile("index.html");
 
 app.Run();
