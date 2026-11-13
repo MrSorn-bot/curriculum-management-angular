@@ -1,13 +1,19 @@
-```vue
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { curriculumService } from '@/services/curriculumService'
+import { majorService } from '@/services/majorService'
+import { curriculumTransferService } from '@/services/curriculumTransferService'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import { useAutoFilter } from '@/composables/useAutoFilter'
 import { useAuthStore } from '@/stores/auth'
 import { useReportPdf } from '@/composables/useReportPdf'
+import ReportPdfActions from '@/components/ReportPdfActions.vue'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
+import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import { FileText } from 'lucide-vue-next'
 
 import { DEGREE_LEVELS, degreeLevelLabel } from '@/constants/appConstants'
 
@@ -32,7 +38,77 @@ const errorMessage = ref('')
 
 const { openPdf, pdfLoading, pdfError } = useReportPdf()
 
+const docModalOpen = ref(false)
+const docModalTitle = ref('')
+const docModalFiles = ref<DocumentItem[]>([])
+const docLoading = ref(false)
+
+const openCurriculumDocuments = async (curriculum: Curriculum) => {
+  docLoading.value = true
+  try {
+    const [majorsRes, oldTransfersRes, newTransfersRes] = await Promise.all([
+      majorService.getAll({ curriculumId: curriculum.curriculumId, pageSize: 100 }),
+      curriculumTransferService.getAll({ oldCurriculumId: curriculum.curriculumId, pageSize: 50 }).catch(() => ({ data: { data: [] } })),
+      curriculumTransferService.getAll({ newCurriculumId: curriculum.curriculumId, pageSize: 50 }).catch(() => ({ data: { data: [] } })),
+    ])
+
+    const docs: DocumentItem[] = splitStoredFilePaths(curriculum.tqf2FilePaths).map((p) => ({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'tqf2',
+      categoryLabel: 'มคอ.2',
+      title: `มคอ.2 - หลักสูตร ${curriculum.curriculumNameTh}`,
+    }))
+
+    for (const major of majorsRes.data.data) {
+      const career = splitStoredFilePaths(major.careerFilePaths)
+
+      career.forEach((p) => {
+        docs.push({
+          filePath: p,
+          fileName: storedFileName(p),
+          category: 'career',
+          categoryLabel: 'แนวทางอาชีพ',
+          title: `แนวทางอาชีพ - สาขา ${major.majorNameTh}`,
+        })
+      })
+    }
+
+    const transferMap = new Map<number, any>()
+    for (const t of [...(oldTransfersRes.data?.data || []), ...(newTransfersRes.data?.data || [])]) {
+      transferMap.set(t.curriculumTransferId, t)
+    }
+
+    for (const transfer of transferMap.values()) {
+      const comparisons = splitStoredFilePaths(transfer.comparisonFilePaths)
+      comparisons.forEach((p) => {
+        docs.push({
+          filePath: p,
+          fileName: storedFileName(p),
+          category: 'comparison',
+          categoryLabel: 'เทียบหลักสูตร',
+          title: `เทียบหลักสูตร: ${transfer.oldCurriculumCode} -> ${transfer.newCurriculumCode}`,
+        })
+      })
+    }
+
+    if (!docs.length) {
+      alert.info(`หลักสูตร “${curriculum.curriculumNameTh}” ยังไม่มีเอกสารแนบ (มคอ.2, แนวทางอาชีพ หรือเทียบหลักสูตร)`)
+      return
+    }
+
+    docModalTitle.value = `เอกสารแนบของหลักสูตร: ${curriculum.curriculumNameTh} (${curriculum.curriculumCode})`
+    docModalFiles.value = docs
+    docModalOpen.value = true
+  } catch {
+    alert.error('ไม่สามารถโหลดเอกสารของหลักสูตรได้')
+  } finally {
+    docLoading.value = false
+  }
+}
+
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 
 watch(errorMessage, (message) => {
   if (message) alert.error(message)
@@ -41,6 +117,46 @@ watch(errorMessage, (message) => {
 const isFormOpen = ref(false)
 
 const editingId = ref<number | null>(null)
+
+const tqf2File = ref<File | null>(null)
+const existingTqf2Files = ref<string[]>([])
+const tqf2InputKey = ref(0)
+
+const selectTqf2File = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0] ?? null
+  tqf2File.value =
+    file && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'))
+      ? file
+      : null
+}
+
+const previewTqf2File = (filePath: string) => {
+  docModalTitle.value = 'เอกสาร มคอ.2'
+  docModalFiles.value = [
+    {
+      filePath,
+      fileName: storedFileName(filePath),
+      category: 'tqf2',
+      categoryLabel: 'มคอ.2',
+      title: storedFileName(filePath),
+    },
+  ]
+  docModalOpen.value = true
+}
+
+const removeTqf2File = async (filePath: string) => {
+  if (!editingId.value) return
+  if (!(await confirm(`ต้องการลบไฟล์ “${storedFileName(filePath)}” หรือไม่?`))) return
+
+  try {
+    const response = await curriculumService.deleteTqf2File(editingId.value, filePath)
+    existingTqf2Files.value = splitStoredFilePaths(response.data.tqf2FilePaths)
+    alert.success('ลบไฟล์สำเร็จ')
+    await loadCurriculums()
+  } catch {
+    alert.error('ลบไฟล์ไม่สำเร็จ')
+  }
+}
 
 const search = ref('')
 
@@ -272,6 +388,12 @@ const resetForm = () => {
   form.status = 'ACTIVE'
 
   form.description = null
+
+  tqf2File.value = null
+
+  existingTqf2Files.value = []
+
+  tqf2InputKey.value++
 }
 
 /**
@@ -371,6 +493,12 @@ const openEditForm = (item: Curriculum) => {
 
   form.description = item.description
 
+  tqf2File.value = null
+
+  existingTqf2Files.value = splitStoredFilePaths(item.tqf2FilePaths)
+
+  tqf2InputKey.value++
+
   /**
    * ตรวจสอบว่าข้อมูลเดิมเป็น
    * วิทยาศาสตร์ / ครุศาสตร์ / กำหนดเอง
@@ -384,6 +512,8 @@ const openEditForm = (item: Curriculum) => {
  * submit form
  */
 const submitForm = async () => {
+  let savedId: number
+
   try {
     if (editingId.value) {
       const payload: UpdateCurriculumRequest = {
@@ -418,23 +548,34 @@ const submitForm = async () => {
         editingId.value,
         payload,
       )
+      savedId = editingId.value
     } else {
-      await curriculumService.create(form)
+      const created = await curriculumService.create(form)
+      savedId = created.data.curriculumId
     }
-
-    isFormOpen.value = false
-
-    await loadCurriculums()
   } catch {
     errorMessage.value = 'บันทึกข้อมูลไม่สำเร็จ'
+    return
   }
+
+  if (tqf2File.value) {
+    try {
+      await curriculumService.uploadTqf2File(savedId, tqf2File.value)
+    } catch {
+      errorMessage.value = 'บันทึกหลักสูตรแล้ว แต่แนบไฟล์ มคอ.2 ไม่สำเร็จ'
+    }
+  }
+
+  isFormOpen.value = false
+
+  await loadCurriculums()
 }
 
 /**
  * ลบหลักสูตร
  */
 const deleteCurriculum = async (id: number) => {
-  const confirmed = confirm(
+  const confirmed = await confirm(
     'ต้องการลบหลักสูตรนี้หรือไม่?',
   )
 
@@ -495,36 +636,13 @@ onMounted(() => {
         </p>
       </div>
 
-      <div
-        class="flex flex-wrap items-center gap-2"
-      >
-        <button
-          type="button"
-          :disabled="pdfLoading"
-          class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-          @click="previewPdf"
-        >
-          ตัวอย่างก่อนพิมพ์ PDF
-        </button>
-
-        <button
-          type="button"
-          :disabled="pdfLoading"
-          class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-          @click="printPdf"
-        >
-          พิมพ์ PDF
-        </button>
-
-        <button
-          type="button"
-          :disabled="pdfLoading"
-          class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-base font-medium text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-          @click="exportPdf"
-        >
-          โหลด PDF
-        </button>
-
+      <div class="flex flex-wrap items-center gap-2">
+        <ReportPdfActions
+          :loading="pdfLoading"
+          @preview="previewPdf"
+          @print="printPdf"
+          @download="exportPdf"
+        />
         <button
           v-if="canManage"
           type="button"
@@ -645,7 +763,7 @@ onMounted(() => {
               </th>
 
               <th
-                class="whitespace-nowrap px-4 py-4 text-left text-base font-semibold text-slate-700"
+                class="whitespace-nowrap px-4 py-4 text-center text-base font-semibold text-slate-700"
               >
                 สถานะ
               </th>
@@ -732,11 +850,11 @@ onMounted(() => {
 </td>
 
               <td
-                class="whitespace-nowrap px-4 py-4"
+                class="whitespace-nowrap px-4 py-4 text-center"
               >
                 <span
                   :class="[
-                    'inline-flex items-center rounded-full px-3 py-1 text-base font-medium',
+                    'inline-flex items-center rounded-full px-3 py-1 text-sm font-medium',
                     item.status === 'ACTIVE'
                       ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200'
                       : 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200',
@@ -754,8 +872,18 @@ onMounted(() => {
                 class="whitespace-nowrap px-4 py-4 text-right"
               >
                 <div
-                  class="flex flex-wrap items-center justify-end gap-2"
+                  class="flex items-center justify-end gap-2"
                 >
+                  <!-- <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-base font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                    title="ดูเอกสารแนบ มคอ.2 / แนวทางอาชีพ / เทียบหลักสูตร"
+                    @click="openCurriculumDocuments(item)"
+                  >
+                    <FileText class="h-4 w-4 text-blue-600" />
+                    <span>เอกสารแนบ</span>
+                  </button> -->
+
                   <button
                     type="button"
                     class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-medium text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
@@ -765,6 +893,7 @@ onMounted(() => {
                       )
                     "
                   >
+                  
                     จัดการสาขา
                   </button>
 
@@ -1117,6 +1246,56 @@ onMounted(() => {
             />
           </div>
 
+          <!-- TQF2 File -->
+          <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
+            <div class="mb-3">
+              <h3 class="m-0 text-base font-bold text-slate-900">ไฟล์ มคอ.2</h3>
+              <p class="mt-1 text-sm font-normal text-slate-500">
+                เล่ม มคอ.2 ของหลักสูตรนี้ แนบครั้งเดียวใช้ร่วมกันทุกวิชาเอก / สาขา · PDF 1 ไฟล์
+              </p>
+            </div>
+
+            <div v-if="existingTqf2Files.length" class="mb-3 grid gap-2">
+              <div
+                v-for="filePath in existingTqf2Files"
+                :key="filePath"
+                class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
+              >
+                <span class="min-w-0 truncate font-medium text-slate-800" :title="storedFileName(filePath)">
+                  {{ storedFileName(filePath) }}
+                </span>
+                <div class="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                    title="เปิดดูเอกสาร"
+                    @click="previewTqf2File(filePath)"
+                  >
+                    <FileText class="h-4 w-4" />
+                    เปิดดู
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+                    @click="removeTqf2File(filePath)"
+                  >
+                    ลบ
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <input
+              :key="tqf2InputKey"
+              type="file"
+              accept=".pdf,application/pdf"
+              @change="selectTqf2File"
+            />
+            <p v-if="tqf2File" class="mt-2 text-sm font-normal text-slate-500">
+              เลือก {{ tqf2File.name }} (จะอัปโหลดเมื่อกดบันทึก{{ existingTqf2Files.length ? ' และแทนที่ไฟล์เดิม' : '' }})
+            </p>
+          </section>
+
           <!-- Buttons -->
           <div
             class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5 md:col-span-2"
@@ -1139,6 +1318,13 @@ onMounted(() => {
         </form>
       </div>
     </div>
+
+    <!-- Document Viewer Modal -->
+    <DocumentViewerModal
+      v-model="docModalOpen"
+      :title="docModalTitle"
+      :documents="docModalFiles"
+    />
   </section>
 </template>
 

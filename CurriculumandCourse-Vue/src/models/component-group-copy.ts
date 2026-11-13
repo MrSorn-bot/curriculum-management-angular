@@ -9,6 +9,20 @@ export interface CopyCandidate {
   effectiveCopyAllowed: boolean
   courseCount: number
   minCredits: number
+  alreadyExistsInTarget?: boolean
+  targetCourseCount?: number
+  newCourseCount?: number
+  duplicateCourseCount?: number
+  courses: CopyCourse[]
+}
+
+export interface CopyCourse {
+  courseId: number
+  courseCode?: string | null
+  courseNameTh: string
+  credit: number
+  /** กลุ่มในวิชาเอกปลายทางที่มีรายวิชานี้อยู่แล้ว (null = ยังไม่มีในวิชาเอก) */
+  existingGroupTypeNameTh?: string | null
 }
 
 export interface StructureCopySource {
@@ -26,4 +40,9 @@ export interface StructureCopyPreview {
   sources: StructureCopySource[]
 }
 
-export interface CopyStructureResult { createdGroupCount: number; createdCourseRelationCount: number }
+export interface CopyStructureResult {
+  createdGroupCount: number
+  createdCourseRelationCount: number
+  skippedDuplicateCourseCount?: number
+  message?: string
+}

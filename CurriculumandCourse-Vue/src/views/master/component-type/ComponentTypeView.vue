@@ -9,6 +9,7 @@ import { useRouter } from 'vue-router'
 import { componentTypeService } from '@/services/componentTypeService'
 
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 
 import { useAutoFilter } from '@/composables/useAutoFilter'
 
@@ -43,6 +44,7 @@ const saving = ref(false)
 const errorMessage = ref('')
 
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 
 
 
@@ -346,7 +348,7 @@ const submitForm = async () => {
 
 const deleteComponentType = async (id: number) => {
 
-  const confirmed = confirm('ต้องการลบหมวดวิชานี้หรือไม่?')
+  const confirmed = await confirm('ต้องการลบหมวดวิชานี้หรือไม่?')
 
   if (!confirmed) return
 
@@ -670,7 +672,7 @@ onMounted(loadComponentTypes)
 
         v-model="search"
 
-        class="min-w-0 flex-1"
+        class="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
 
         type="search"
 
@@ -732,13 +734,13 @@ onMounted(loadComponentTypes)
 
           >
 
-            <td class="px-4 py-3">
+            <td class="px-4 py-3 align-middle text-left">
 
               <strong>{{ item.componentTypeNameTh }}</strong>
 
             </td>
 
-            <td class="px-4 py-3 text-center">
+            <td class="px-4 py-3 text-center align-middle">
 
               <span class="inline-flex min-w-8 items-center justify-center rounded-lg bg-slate-100 px-2.5 py-1 text-base font-medium text-slate-700">
 
@@ -748,7 +750,7 @@ onMounted(loadComponentTypes)
 
             </td>
 
-                        <td class="px-4 py-3 text-center">
+                        <td class="px-4 py-3 text-center align-middle">
 
               <span
 
@@ -772,7 +774,7 @@ onMounted(loadComponentTypes)
 
             </td>
 
-            <td class="px-4 py-3 text-center">
+            <td class="px-4 py-3 text-center align-middle">
 
               <span class="inline-flex rounded-full px-2.5 py-1 text-base font-semibold" :class="item.isFreeElective ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-600'">
 

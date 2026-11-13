@@ -79,6 +79,46 @@ public sealed class CurriculumsController : ControllerBase
         }
     }
 
+    [HttpPost("{id:int}/tqf2-files")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<CurriculumDto>> UploadTqf2File(
+        int id,
+        [FromForm] UploadDocumentFilesDto dto,
+        CancellationToken cancellationToken)
+    {
+        if (dto.Files.Count != 1)
+            return BadRequest(new { message = "มคอ.2 ของหลักสูตรแนบได้ 1 ไฟล์ (ไฟล์ใหม่จะแทนที่ไฟล์เดิม)" });
+
+        try
+        {
+            var updated = await _service.SetTqf2FileAsync(id, dto.Files[0], cancellationToken);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/tqf2-files")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<ActionResult<CurriculumDto>> DeleteTqf2File(
+        int id,
+        [FromQuery] string filePath,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await _service.DeleteTqf2FileAsync(id, filePath, cancellationToken);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Policy = AppPolicies.StaffOnly)]
     public async Task<IActionResult> Delete(

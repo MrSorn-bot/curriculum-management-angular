@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useReportPdf } from '@/composables/useReportPdf'
 import { getApiErrorMessage } from '@/utils/apiError'
+import ReportPdfActions from '@/components/ReportPdfActions.vue'
 import { majorMasterService } from '@/services/majorMasterService'
 import { courseCategoryService } from '@/services/courseCategoryService'
 import { courseService } from '@/services/courseService'
@@ -22,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const alert = useAppAlert()
+const { openPdf, pdfLoading, pdfError } = useReportPdf()
 const canManage = computed(() => auth.isStaff)
 
 const masters = ref<MajorMaster[]>([])
@@ -31,7 +34,7 @@ const masterId = ref<number | null>(null)
 const categoryId = ref<number | null>(null)
 const masterSearch = ref('')
 const search = ref('')
-const status = ref('ALL')
+const status = ref<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
 const loadingMasters = ref(false)
 const loadingCategories = ref(false)
 const loadingCourses = ref(false)
@@ -64,6 +67,21 @@ const updateUrl = async () => {
       courseCategoryId: categoryId.value ?? undefined,
     },
   })
+}
+
+const courseReportParams = () => ({
+  majorMasterId: masterId.value,
+  courseCategoryId: categoryId.value,
+  search: search.value.trim() || null,
+  status: status.value === 'ALL' ? null : status.value,
+})
+
+const previewCoursePdf = () => openPdf('courses', courseReportParams(), 'preview')
+const printCoursePdf = () => openPdf('courses', courseReportParams(), 'print')
+const downloadCoursePdf = () => openPdf('courses', courseReportParams())
+
+const setCourseStatus = (value: string) => {
+  status.value = value === 'ACTIVE' || value === 'INACTIVE' ? value : 'ALL'
 }
 
 const loadMasters = async () => {
@@ -112,7 +130,7 @@ const loadCourses = async () => {
   try {
     courses.value = (await courseService.getAll({
       courseCategoryId: categoryId.value,
-      courseType: 0,
+      excludeShortCourses: true,
       status: status.value === 'ALL' ? null : status.value,
       search: search.value.trim() || null,
       pageIndex: 1,
@@ -321,7 +339,18 @@ onBeforeUnmount(() => {
         <h1 class="m-0 text-2xl font-bold tracking-tight">รายวิชา</h1>
         <p class="mt-1.5 text-base text-slate-500">เลือกวิชาเอก / สาขา → ประเภทรายวิชา → รายวิชา</p>
       </div>
+      <ReportPdfActions
+        v-if="selectedCategory"
+        :loading="pdfLoading"
+        @preview="previewCoursePdf"
+        @print="printCoursePdf"
+        @download="downloadCoursePdf"
+      />
     </header>
+
+    <p v-if="pdfError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700">
+      {{ pdfError }}
+    </p>
 
     <CourseStepNavigation
       :step="currentStep"
@@ -374,7 +403,7 @@ onBeforeUnmount(() => {
       :search="search"
       :status="status"
       @update:search="search = $event"
-      @update:status="status = $event"
+      @update:status="setCourseStatus"
       @create="openCourse()"
       @detail="showCourseDetail"
       @edit="openCourse"

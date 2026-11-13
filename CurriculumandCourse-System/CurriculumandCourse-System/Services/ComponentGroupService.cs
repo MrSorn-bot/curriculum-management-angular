@@ -82,7 +82,6 @@ public sealed class ComponentGroupService : IComponentGroupService
             dto.GroupTypeId,
             cancellationToken);
         await EnsureNoDuplicateAsync(dto.MajorId, dto.GroupTypeId, null, cancellationToken);
-        await EnsureSingleCoreGroupAsync(dto.MajorId, dto.GroupTypeId, null, cancellationToken);
 
         var entity = new ComponentGroup
         {
@@ -96,6 +95,29 @@ public sealed class ComponentGroupService : IComponentGroupService
         await _componentGroupRepository.SaveChangesAsync(cancellationToken);
 
         return (await GetByIdAsync(entity.ComponentGroupId, cancellationToken))!;
+    }
+
+    public async Task<IReadOnlyList<ComponentGroupDto>> CreateRangeAsync(
+        IEnumerable<CreateComponentGroupDto> dtos,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dtos);
+
+        var requests = dtos.ToList();
+        if (requests.Count == 0)
+            throw new ArgumentException("At least one component group is required.", nameof(dtos));
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var created = new List<ComponentGroupDto>(requests.Count);
+
+        foreach (var request in requests)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            created.Add(await CreateAsync(request, cancellationToken));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return created;
     }
 
     public async Task<ComponentGroupDto?> UpdateAsync(
@@ -118,7 +140,6 @@ public sealed class ComponentGroupService : IComponentGroupService
             dto.GroupTypeId,
             cancellationToken);
         await EnsureNoDuplicateAsync(dto.MajorId, dto.GroupTypeId, id, cancellationToken);
-        await EnsureSingleCoreGroupAsync(dto.MajorId, dto.GroupTypeId, id, cancellationToken);
 
         entity.MajorId = dto.MajorId;
         entity.GroupTypeId = dto.GroupTypeId;
@@ -215,20 +236,6 @@ public sealed class ComponentGroupService : IComponentGroupService
             new ComponentGroupByMajorAndGroupTypeSpecification(majorId, groupTypeId, excludeId), cancellationToken);
         if (existing is not null)
             throw new ArgumentException("มีหมวด/กลุ่มวิชานี้อยู่ในสาขาที่เลือกแล้ว");
-    }
-
-    private async Task EnsureSingleCoreGroupAsync(int majorId, int groupTypeId, int? excludeId, CancellationToken cancellationToken)
-    {
-        var isCore = await _db.GroupTypes.AsNoTracking()
-            .Where(x => x.GroupTypeId == groupTypeId).Select(x => x.IsCore)
-            .SingleAsync(cancellationToken);
-        if (!isCore) return;
-
-        var exists = await _db.ComponentGroups.AsNoTracking().AnyAsync(x =>
-            x.MajorId == majorId && (!excludeId.HasValue || x.ComponentGroupId != excludeId.Value) &&
-            x.GroupType.IsCore, cancellationToken);
-        if (exists)
-            throw new ArgumentException("วิชาเอก / สาขานี้มีกลุ่มวิชาแกนอยู่แล้ว");
     }
 
     private static void NormalizeQuery(ComponentGroupQueryParams query)

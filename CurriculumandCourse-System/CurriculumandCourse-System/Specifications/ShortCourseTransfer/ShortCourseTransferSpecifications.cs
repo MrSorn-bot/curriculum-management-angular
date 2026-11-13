@@ -22,6 +22,8 @@ public sealed class ShortCourseTransferByIdSpecification : BaseSpecification<Mod
             TargetCourseCode = x.TargetCourse.CourseCode,
             TargetCourseNameTh = x.TargetCourse.CourseNameTh,
             TargetCourseNameEn = x.TargetCourse.CourseNameEn,
+            TargetCourseCategoryNameTh = x.TargetCourse.CourseCategory.NameTh,
+            TargetCourseMajorMasterNameTh = x.TargetCourse.CourseCategory.MajorMaster.NameTh,
             TargetCourseCredit = x.TargetCourse.Credit,
             TransferCredits = x.TransferCredits,
             Status = x.Status
@@ -77,6 +79,8 @@ public sealed class ShortCourseTransferListSpecification : BaseSpecification<Mod
             TargetCourseCode = x.TargetCourse.CourseCode,
             TargetCourseNameTh = x.TargetCourse.CourseNameTh,
             TargetCourseNameEn = x.TargetCourse.CourseNameEn,
+            TargetCourseCategoryNameTh = x.TargetCourse.CourseCategory.NameTh,
+            TargetCourseMajorMasterNameTh = x.TargetCourse.CourseCategory.MajorMaster.NameTh,
             TargetCourseCredit = x.TargetCourse.Credit,
             TransferCredits = x.TransferCredits,
             Status = x.Status

@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { courseService } from '@/services/courseService'
 import { majorMasterService } from '@/services/majorMasterService'
 import { courseCategoryService } from '@/services/courseCategoryService'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { getApiErrorMessage } from '@/utils/apiError'
 
 import type { CreateCourseRequest } from '@/models/course'
+import {
+  COURSE_TYPE_OPTIONS,
+  DEFAULT_COURSE_HOURS,
+  defaultCredit,
+  internshipHoursFields,
+  totalCourseHours,
+} from '@/utils/courseDisplay'
 import type { MajorMaster } from '@/models/major-master'
 import type { CourseCategory } from '@/models/course-category'
+
+// Short courses are managed from their own page, so this form offers normal and internship only.
+const courseTypeOptions = COURSE_TYPE_OPTIONS.filter((option) => option.value !== 1)
 
 const route = useRoute()
 const router = useRouter()
@@ -39,15 +50,27 @@ const form = reactive<CreateCourseRequest>({
   courseNameTh: '',
   courseNameEn: null,
   courseYear: null,
-  credit: 0,
-  lectureHours: 0,
-  practiceHours: 0,
-  selfStudyHours: 0,
+  credit: defaultCredit(0),
+  ...DEFAULT_COURSE_HOURS,
   descriptionTh: null,
   descriptionEn: null,
   status: 'ACTIVE',
   courseType: 0,
 })
+
+// Internships record only credit and internship hours.
+const isInternship = computed(() => form.courseType === 2)
+const internshipHours = ref(0)
+
+// On a new course, switching type swaps in that type's default credit (3 normal / 6 internship).
+watch(
+  () => form.courseType,
+  (courseType, previousType) => {
+    if (!courseId && form.credit === defaultCredit(previousType)) {
+      form.credit = defaultCredit(courseType)
+    }
+  },
+)
 
 const selectedMaster = computed(
   () =>
@@ -170,7 +193,7 @@ const load = async () => {
     const { data } =
       await courseService.getById(courseId)
 
-    if (data.courseType !== 0) {
+    if (data.courseType === 1) {
       alert.error(
         'รายการนี้เป็นหลักสูตรระยะสั้น กรุณาจัดการจากหน้าหลักสูตรระยะสั้น',
       )
@@ -219,8 +242,12 @@ const load = async () => {
       status:
         data.status,
 
-      courseType: 0,
+      courseType:
+        data.courseType,
     })
+
+    internshipHours.value =
+      totalCourseHours(data)
 
     selectedMajorMasterId.value =
       data.majorMasterId
@@ -280,11 +307,28 @@ const save = async () => {
     return
   }
 
+  if (
+    isInternship.value &&
+    (
+      !Number.isFinite(internshipHours.value) ||
+      internshipHours.value < 0
+    )
+  ) {
+    alert.error(
+      'จำนวนชั่วโมงฝึกงานต้องเป็นศูนย์หรือมากกว่า',
+    )
+    return
+  }
+
   saving.value = true
 
   try {
     const payload: CreateCourseRequest = {
       ...form,
+
+      ...(isInternship.value
+        ? internshipHoursFields(internshipHours.value)
+        : {}),
 
       courseCode:
         code,
@@ -303,8 +347,6 @@ const save = async () => {
       descriptionEn:
         form.descriptionEn?.trim() ||
         null,
-
-      courseType: 0,
     }
 
     if (courseId) {
@@ -325,9 +367,12 @@ const save = async () => {
     )
 
     await backToCourses()
-  } catch {
+  } catch (error) {
     alert.error(
-      'บันทึกข้อมูลรายวิชาไม่สำเร็จ กรุณาตรวจสอบข้อมูลที่ซ้ำกัน',
+      getApiErrorMessage(
+        error,
+        'บันทึกข้อมูลรายวิชาไม่สำเร็จ',
+      ),
     )
   } finally {
     saving.value = false
@@ -719,6 +764,30 @@ onMounted(load)
               </option>
             </select>
           </label>
+
+          <!-- Course Type -->
+          <label
+            class="grid gap-2 text-base
+                   font-semibold text-slate-700
+                   md:max-w-md"
+          >
+            <span>
+              ประเภทวิชา
+            </span>
+
+            <select
+              v-model.number="form.courseType"
+              :class="selectClass"
+            >
+              <option
+                v-for="option in courseTypeOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
         </div>
       </section>
 
@@ -736,7 +805,11 @@ onMounted(load)
             class="m-0 text-lg font-bold
                    text-slate-900"
           >
-            หน่วยกิตและชั่วโมงเรียน
+            {{
+              isInternship
+                ? 'หน่วยกิตและชั่วโมงฝึกงาน'
+                : 'หน่วยกิตและชั่วโมงเรียน'
+            }}
           </h2>
 
           <p
@@ -771,6 +844,25 @@ onMounted(load)
             />
           </label>
 
+          <label
+            v-if="isInternship"
+            class="grid gap-2 text-base
+                   font-semibold text-slate-700"
+          >
+            <span>
+              จำนวนชั่วโมงฝึกงาน
+            </span>
+
+            <input
+              v-model.number="internshipHours"
+              :class="inputClass"
+              min="0"
+              type="number"
+              required
+            />
+          </label>
+
+          <template v-else>
           <label
             class="grid gap-2 text-base
                    font-semibold text-slate-700"
@@ -827,6 +919,7 @@ onMounted(load)
               required
             />
           </label>
+          </template>
         </div>
       </section>
 

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CurriculumandCourse_System.Migrations
 {
     /// <inheritdoc />
-    public partial class inits : Migration
+    public partial class sss : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -82,6 +82,7 @@ namespace CurriculumandCourse_System.Migrations
                     curriculum_name_en = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     curriculum_year = table.Column<short>(type: "smallint", nullable: false),
                     start_academic_year = table.Column<short>(type: "smallint", nullable: false),
+                    council_approval_date = table.Column<DateOnly>(type: "date", nullable: true),
                     degree_level = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     degree_name_th = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     degree_name_en = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -122,7 +123,7 @@ namespace CurriculumandCourse_System.Migrations
                 {
                     major_master_id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    major_code = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    major_code = table.Column<string>(type: "nvarchar(450)", nullable: true),
                     name_th = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     name_en = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     description = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -263,6 +264,34 @@ namespace CurriculumandCourse_System.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CurriculumTransfer",
+                columns: table => new
+                {
+                    curriculum_transfer_id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    old_curriculum_id = table.Column<int>(type: "int", nullable: false),
+                    new_curriculum_id = table.Column<int>(type: "int", nullable: false),
+                    comparison_file_paths = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    status = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CurriculumTransfer", x => x.curriculum_transfer_id);
+                    table.ForeignKey(
+                        name: "FK_CurriculumTransfer_Curriculum_new_curriculum_id",
+                        column: x => x.new_curriculum_id,
+                        principalTable: "Curriculum",
+                        principalColumn: "curriculum_id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CurriculumTransfer_Curriculum_old_curriculum_id",
+                        column: x => x.old_curriculum_id,
+                        principalTable: "Curriculum",
+                        principalColumn: "curriculum_id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "LecturerQualification",
                 columns: table => new
                 {
@@ -322,6 +351,7 @@ namespace CurriculumandCourse_System.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     curriculum_id = table.Column<int>(type: "int", nullable: false),
                     major_master_id = table.Column<int>(type: "int", nullable: false),
+                    major_code = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
                     major_name_th = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     major_name_en = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     description = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -405,34 +435,6 @@ namespace CurriculumandCourse_System.Migrations
                         column: x => x.major_id,
                         principalTable: "Major",
                         principalColumn: "major_id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "CurriculumTransfer",
-                columns: table => new
-                {
-                    curriculum_transfer_id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    old_curriculum_id = table.Column<int>(type: "int", nullable: false),
-                    new_curriculum_id = table.Column<int>(type: "int", nullable: false),
-                    comparison_file_paths = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    status = table.Column<string>(type: "nvarchar(max)", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CurriculumTransfer", x => x.curriculum_transfer_id);
-                    table.ForeignKey(
-                        name: "FK_CurriculumTransfer_Curriculum_new_curriculum_id",
-                        column: x => x.new_curriculum_id,
-                        principalTable: "Curriculum",
-                        principalColumn: "curriculum_id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CurriculumTransfer_Curriculum_old_curriculum_id",
-                        column: x => x.old_curriculum_id,
-                        principalTable: "Curriculum",
-                        principalColumn: "curriculum_id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -643,7 +645,6 @@ namespace CurriculumandCourse_System.Migrations
                 table: "CourseCodeRequests",
                 column: "status");
 
-
             migrationBuilder.CreateIndex(
                 name: "IX_Curriculum_curriculum_code_curriculum_year",
                 table: "Curriculum",
@@ -690,6 +691,12 @@ namespace CurriculumandCourse_System.Migrations
                 column: "lecturer_id");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Major_curriculum_id_major_code",
+                table: "Major",
+                columns: new[] { "curriculum_id", "major_code" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Major_curriculum_id_major_master_id",
                 table: "Major",
                 columns: new[] { "curriculum_id", "major_master_id" },
@@ -710,7 +717,8 @@ namespace CurriculumandCourse_System.Migrations
                 name: "IX_MajorMaster_major_code",
                 table: "MajorMaster",
                 column: "major_code",
-                unique: true);
+                unique: true,
+                filter: "[major_code] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ShortCourseTransfer_component_group_id",
@@ -754,6 +762,9 @@ namespace CurriculumandCourse_System.Migrations
                 name: "CourseCodeRequests");
 
             migrationBuilder.DropTable(
+                name: "CurriculumTransfer");
+
+            migrationBuilder.DropTable(
                 name: "LecturerMajorRole");
 
             migrationBuilder.DropTable(
@@ -767,9 +778,6 @@ namespace CurriculumandCourse_System.Migrations
 
             migrationBuilder.DropTable(
                 name: "AspNetUsers");
-
-            migrationBuilder.DropTable(
-                name: "CurriculumTransfer");
 
             migrationBuilder.DropTable(
                 name: "Lecturer");

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { isAxiosError } from 'axios'
-import { CalendarDays, LockKeyhole, Mail, Phone, ShieldCheck, UserRound } from 'lucide-vue-next'
+import { CalendarDays, Camera, LockKeyhole, Mail, Phone, ShieldCheck, Trash2, UserRound } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { resolveBackendUrl } from '@/config/apiConfig'
 
 const authStore = useAuthStore()
 
@@ -41,6 +42,57 @@ const displayName = computed(
 )
 
 const avatarInitial = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
+
+const profileImageSrc = computed(() => resolveBackendUrl(authStore.user?.profileImageUrl))
+const imageInput = ref<HTMLInputElement | null>(null)
+const savingImage = ref(false)
+const imageMessage = ref('')
+const imageError = ref('')
+const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp']
+
+const onImageSelected = async (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  target.value = ''
+  if (!file) return
+
+  imageMessage.value = ''
+  imageError.value = ''
+
+  if (!allowedImageTypes.includes(file.type)) {
+    imageError.value = 'รองรับเฉพาะไฟล์ JPG, PNG และ WEBP'
+    return
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    imageError.value = 'ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5 MB'
+    return
+  }
+
+  savingImage.value = true
+  try {
+    await authStore.uploadProfileImage(file)
+    imageMessage.value = 'อัปโหลดรูปโปรไฟล์เรียบร้อยแล้ว'
+  } catch (error) {
+    imageError.value = apiMessage(error, 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ')
+  } finally {
+    savingImage.value = false
+  }
+}
+
+const removeImage = async () => {
+  imageMessage.value = ''
+  imageError.value = ''
+  savingImage.value = true
+  try {
+    await authStore.deleteProfileImage()
+    imageMessage.value = 'ลบรูปโปรไฟล์เรียบร้อยแล้ว'
+  } catch (error) {
+    imageError.value = apiMessage(error, 'ลบรูปโปรไฟล์ไม่สำเร็จ')
+  } finally {
+    savingImage.value = false
+  }
+}
 
 const roleText = computed(() => {
   const labels: Record<string, string> = {
@@ -139,11 +191,49 @@ const changePassword = async () => {
     <div class="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside class="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="flex flex-col items-center text-center">
+          <img
+            v-if="profileImageSrc"
+            :src="profileImageSrc"
+            :alt="displayName"
+            class="h-20 w-20 rounded-full border border-slate-200 bg-slate-100 object-cover"
+          />
           <div
+            v-else
             class="flex h-20 w-20 items-center justify-center rounded-full bg-blue-50 text-2xl font-bold text-blue-700"
           >
             {{ avatarInitial }}
           </div>
+          <input
+            ref="imageInput"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            class="hidden"
+            @change="onImageSelected"
+          />
+          <div class="mt-3 flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              :disabled="savingImage"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-base font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              @click="imageInput?.click()"
+            >
+              <Camera :size="16" aria-hidden="true" />
+              {{ savingImage ? 'กำลังบันทึก...' : profileImageSrc ? 'เปลี่ยนรูป' : 'เพิ่มรูป' }}
+            </button>
+            <button
+              v-if="profileImageSrc"
+              type="button"
+              :disabled="savingImage"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-base font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+              @click="removeImage"
+            >
+              <Trash2 :size="16" aria-hidden="true" />
+              ลบรูป
+            </button>
+          </div>
+          <p class="mt-1.5 text-sm text-slate-400">ไม่บังคับ · JPG, PNG, WEBP ไม่เกิน 5 MB</p>
+          <p v-if="imageError" class="mt-2 text-base text-red-600">{{ imageError }}</p>
+          <p v-if="imageMessage" class="mt-2 text-base text-emerald-600">{{ imageMessage }}</p>
           <h2 class="mt-4 text-xl font-bold text-slate-900">{{ displayName }}</h2>
           <p class="mt-1 text-base text-slate-500">{{ roleText }}</p>
           <span

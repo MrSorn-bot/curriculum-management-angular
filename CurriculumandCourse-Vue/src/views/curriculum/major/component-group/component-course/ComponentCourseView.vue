@@ -8,11 +8,13 @@ import { componentCourseService } from '@/services/componentCourseService'
 import { courseService } from '@/services/courseService'
 import { useAutoFilter } from '@/composables/useAutoFilter'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import { majorMasterService } from '@/services/majorMasterService'
 
 import type { ComponentGroup } from '@/models/component-group'
 import type { ComponentCourse, CreateComponentCourseRequest } from '@/models/component-course'
-import type { Course } from '@/models/course'
+import type { Course, CourseType } from '@/models/course'
+import { courseTypeLabel } from '@/utils/courseDisplay'
 import type { MajorMaster } from '@/models/major-master'
 
 const route = useRoute()
@@ -26,7 +28,7 @@ const majorMasters = ref<MajorMaster[]>([])
 const items = ref<ComponentCourse[]>([])
 
 const filterComponentGroupId = ref<number | null>(null)
-const filterCourseType = ref<0 | 1 | null>(0)
+const filterCourseType = ref<CourseType | null>(null)
 const filterMajorMasterId = ref<number | null>(null)
 const filterCredit = ref<number | null>(null)
 const filterStatus = ref<string | null>(null)
@@ -49,6 +51,7 @@ const saving = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 
 watch(errorMessage, (message) => {
   if (message) alert.error(message)
@@ -131,7 +134,7 @@ const modalCourses = computed(() => {
       .toLowerCase()
 
     return (
-      course.courseType === 0 &&
+      course.courseType !== 1 &&
       (!showOnlyAvailable.value || !alreadyAdded) &&
       (!keyword || displayText.includes(keyword)) &&
       (modalMajorMasterId.value === null || course.majorMasterId === modalMajorMasterId.value) &&
@@ -168,7 +171,7 @@ const loadMasters = async () => {
       pageSize: 100,
     }),
     courseService.getAll({
-      courseType: 0,
+      excludeShortCourses: true,
       pageIndex: 1,
       pageSize: 500,
     }),
@@ -294,7 +297,7 @@ const toggleCourse = (courseId: number, checked: boolean) => {
 
   if (!course) return
 
-  if (checked && course.courseType !== 0) {
+  if (checked && course.courseType === 1) {
     modalErrorMessage.value = 'ไม่สามารถเพิ่มหลักสูตรระยะสั้นเข้าโครงสร้างรายวิชาได้'
     return
   }
@@ -313,7 +316,7 @@ const toggleAllVisibleCourses = (checked: boolean) => {
     const nextIds = [...selectedCourseIds.value]
     for (const course of visibleAvailableCourses) {
       if (nextIds.includes(course.courseId)) continue
-      if (course.courseType !== 0) continue
+      if (course.courseType === 1) continue
 
       nextIds.push(course.courseId)
     }
@@ -361,7 +364,7 @@ const submit = async () => {
 
     const selectedCourses = selectedCoursePreview.value
 
-    if (selectedCourses.some((course) => course.courseType !== 0)) {
+    if (selectedCourses.some((course) => course.courseType === 1)) {
       modalErrorMessage.value = 'ไม่สามารถเพิ่มหลักสูตรระยะสั้นเข้าโครงสร้างรายวิชาได้'
       return
     }
@@ -374,7 +377,7 @@ const submit = async () => {
 
       const course = courses.value.find((item) => item.courseId === courseId)
 
-      if (!course || course.courseType !== 0) {
+      if (!course || course.courseType === 1) {
         skippedCount += 1
         continue
       }
@@ -411,7 +414,7 @@ const submit = async () => {
 }
 
 const remove = async (groupId: number, courseId: number) => {
-  if (!confirm('ต้องการนำรายวิชานี้ออกจากโครงสร้างหรือไม่?')) return
+  if (!(await confirm('ต้องการนำรายวิชานี้ออกจากโครงสร้างหรือไม่?'))) return
 
   try {
     await componentCourseService.remove(groupId, courseId)
@@ -428,9 +431,7 @@ const groupLabel = (id: number) => {
   return group ? `${group.majorNameTh} / ${group.groupTypeNameTh}` : `ID: ${id}`
 }
 
-const typeLabel = (value: 0 | 1) => {
-  return value === 1 ? 'ระยะสั้น' : 'ปกติ'
-}
+const typeLabel = courseTypeLabel
 
 const ownerLabel = (item: ComponentCourse) => {
   return item.majorMasterNameTh ?? '-'
@@ -456,7 +457,7 @@ const courseLabelById = (courseId: number) => {
 
 const clearFilters = async () => {
   search.value = ''
-  filterCourseType.value = 0
+  filterCourseType.value = null
   filterMajorMasterId.value = null
   filterCredit.value = null
   filterStatus.value = null

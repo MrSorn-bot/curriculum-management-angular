@@ -36,18 +36,8 @@ export const majorService = {
     })
   },
 
-  uploadTqf2Files(id: number, files: File[]) {
-    return api.post<Major>(`/Majors/${id}/tqf2-files`, toFileFormData(files), {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-  },
-
   deleteCareerFile(id: number, filePath: string) {
     return api.delete<Major>(`/Majors/${id}/career-files`, { params: { filePath } })
-  },
-
-  deleteTqf2File(id: number, filePath: string) {
-    return api.delete<Major>(`/Majors/${id}/tqf2-files`, { params: { filePath } })
   },
 
   reorder(id: number, newOrder: number) {

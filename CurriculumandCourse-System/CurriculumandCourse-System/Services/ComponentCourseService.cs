@@ -88,8 +88,8 @@ public sealed class ComponentCourseService : IComponentCourseService
         if (isFreeElective)
             throw new InvalidOperationException("Free-elective categories do not accept courses.");
 
-        if (course.CourseType != 0)
-            throw new ArgumentException("Only normal courses (CourseType = 0) can be added to a component group.");
+        if (course.CourseType == 1)
+            throw new ArgumentException("Short courses (CourseType = 1) cannot be added to a component group.");
 
         var duplicateSpec = new ComponentCourseByKeySpecification(
             dto.ComponentGroupId,

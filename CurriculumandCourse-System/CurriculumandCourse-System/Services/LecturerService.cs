@@ -18,17 +18,24 @@ public sealed class LecturerService : ILecturerService
     private readonly IGenericRepository<LecturerMajorRole> _lecturerMajorRoleRepository;
     private readonly IGenericRepository<LecturerQualification> _lecturerQualificationRepository;
     private readonly ApplicationDbContext _db;
+    private readonly IFileUpload _fileUpload;
+
+    private const string ImageFolder = "uploads/lecturers";
+    private const long MaxImageFileSize = 5L * 1024L * 1024L;
+    private static readonly string[] AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 
     public LecturerService(
         IGenericRepository<Lecturer> lecturerRepository,
         IGenericRepository<LecturerMajorRole> lecturerMajorRoleRepository,
         IGenericRepository<LecturerQualification> lecturerQualificationRepository,
-        ApplicationDbContext db)
+        ApplicationDbContext db,
+        IFileUpload fileUpload)
     {
         _lecturerRepository = lecturerRepository;
         _lecturerMajorRoleRepository = lecturerMajorRoleRepository;
         _lecturerQualificationRepository = lecturerQualificationRepository;
         _db = db;
+        _fileUpload = fileUpload;
     }
 
     public async Task<PagedResult<LecturerDto>> GetAllAsync(
@@ -239,9 +246,86 @@ public sealed class LecturerService : ILecturerService
                 "ไม่สามารถลบอาจารย์ได้ เพราะมีข้อมูลคุณวุฒิการศึกษาอยู่");
         }
 
+        var imagePath = entity.ImagePath;
         _lecturerRepository.Delete(entity);
         await _lecturerRepository.SaveChangesAsync(cancellationToken);
+        TryDeletePhysicalFile(imagePath);
         return true;
+    }
+
+    public async Task<LecturerDto?> UploadImageAsync(
+        int id,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateImageFile(file);
+
+        var entity = await _db.Lecturers.FirstOrDefaultAsync(x => x.LecturerId == id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var uploadedPath = await _fileUpload.UploadFileAsync(file, ImageFolder, cancellationToken);
+        var previousPath = entity.ImagePath;
+        try
+        {
+            entity.ImagePath = uploadedPath;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            TryDeletePhysicalFile(uploadedPath);
+            throw;
+        }
+
+        TryDeletePhysicalFile(previousPath);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<LecturerDto?> DeleteImageAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _db.Lecturers.FirstOrDefaultAsync(x => x.LecturerId == id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var previousPath = entity.ImagePath;
+        if (previousPath is not null)
+        {
+            entity.ImagePath = null;
+            await _db.SaveChangesAsync(cancellationToken);
+            TryDeletePhysicalFile(previousPath);
+        }
+
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    private static void ValidateImageFile(IFormFile? file)
+    {
+        if (file is null || file.Length == 0)
+            throw new ArgumentException("กรุณาเลือกไฟล์รูปภาพ");
+
+        if (file.Length > MaxImageFileSize)
+            throw new ArgumentException("ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5 MB");
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(extension))
+            throw new ArgumentException("รองรับเฉพาะไฟล์รูปภาพ .jpg, .jpeg, .png, .webp, .gif");
+    }
+
+    private void TryDeletePhysicalFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            _fileUpload.DeleteFile(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The database row is already updated; an orphaned file is harmless.
+        }
     }
 
     private static void ValidateDto(
@@ -360,6 +444,7 @@ public sealed class LecturerService : ILecturerService
     {
         LecturerId = lecturer.LecturerId, PrefixTh = lecturer.PrefixTh, LecturerNameTh = lecturer.LecturerNameTh, LecturerNameEn = lecturer.LecturerNameEn,
         Position = lecturer.Position, AcademicRank = lecturer.AcademicRank, Email = lecturer.Email, Phone = lecturer.Phone, Status = lecturer.Status,
+        ImagePath = lecturer.ImagePath,
         Qualifications = lecturer.Qualifications.OrderByDescending(x => x.GraduationYear).Select(x => new LecturerQualificationDto {
             QualificationId = x.QualificationId, LecturerId = x.LecturerId, LecturerNameTh = lecturer.LecturerNameTh, LecturerNameEn = lecturer.LecturerNameEn,
             DegreeLevel = x.DegreeLevel, DegreeNameTh = x.DegreeNameTh, DegreeNameEn = x.DegreeNameEn, MajorFieldTh = x.MajorFieldTh,
@@ -367,7 +452,7 @@ public sealed class LecturerService : ILecturerService
         }).ToList(),
         MajorRoles = lecturer.LecturerMajorRoles.OrderBy(x => x.SortOrder).Select(x => new LecturerMajorRoleDto {
             LecturerMajorRoleId = x.LecturerMajorRoleId, LecturerId = x.LecturerId, LecturerNameTh = lecturer.LecturerNameTh, LecturerNameEn = lecturer.LecturerNameEn,
-            AcademicRank = lecturer.AcademicRank,
+            PrefixTh = lecturer.PrefixTh, AcademicRank = lecturer.AcademicRank, LecturerImagePath = lecturer.ImagePath, LecturerStatus = lecturer.Status,
             MajorId = x.MajorId, MajorNameTh = x.Major.MajorNameTh, MajorNameEn = x.Major.MajorNameEn, CurriculumId = x.Major.CurriculumId,
             CurriculumCode = x.Major.Curriculum.CurriculumCode, CurriculumNameTh = x.Major.Curriculum.CurriculumNameTh, RoleType = x.RoleType,
             StartDate = x.StartDate, Remark = x.Remark, SortOrder = x.SortOrder

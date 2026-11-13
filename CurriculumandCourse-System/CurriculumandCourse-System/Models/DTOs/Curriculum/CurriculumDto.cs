@@ -16,4 +16,5 @@ public sealed class CurriculumDto
     public string? DegreeAbbrEn { get; set; }
     public string Status { get; set; } = "ACTIVE";
     public string? Description { get; set; }
+    public string? Tqf2FilePaths { get; set; }
 }

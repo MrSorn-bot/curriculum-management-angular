@@ -10,6 +10,7 @@ export interface Lecturer {
   email: string | null
   phone: string | null
   status: EntityStatus | string
+  imagePath?: string | null
   roleCount?: number
   majorCount?: number
 }

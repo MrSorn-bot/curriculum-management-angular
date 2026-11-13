@@ -44,6 +44,7 @@ public sealed class CourseCodeRequestSpecification
             CourseId = x.CourseId,
             CourseCode = x.Course.CourseCode,
             CourseNameTh = x.Course.CourseNameTh,
+            CourseYear = x.Course.CourseYear,
             RequesterUnit = x.RequesterUnit,
             RequestDate = x.RequestDate,
             SourceDetail = x.SourceDetail,
@@ -65,6 +66,7 @@ public sealed class CourseCodeRequestByIdSpecification
             CourseId = x.CourseId,
             CourseCode = x.Course.CourseCode,
             CourseNameTh = x.Course.CourseNameTh,
+            CourseYear = x.Course.CourseYear,
             RequesterUnit = x.RequesterUnit,
             RequestDate = x.RequestDate,
             SourceDetail = x.SourceDetail,
@@ -84,5 +86,28 @@ public sealed class DuplicateCourseCodeRequestSpecification
             x.RequesterUnit.Trim().ToUpper() == requesterUnit.Trim().ToUpper() &&
             (!excludeId.HasValue || x.CourseCodeRequestId != excludeId.Value))
     {
+    }
+}
+
+/// <summary>(course, major) usages derived from the curriculum structure; may repeat per component group.</summary>
+public sealed class CourseCurriculumUsageSpecification
+    : BaseSpecification<ComponentCourse, CourseCurriculumUsageDto>
+{
+    public CourseCurriculumUsageSpecification(int? courseId)
+        : base(x => !courseId.HasValue || x.CourseId == courseId.Value)
+    {
+        ApplySelect(x => new CourseCurriculumUsageDto
+        {
+            CourseId = x.CourseId,
+            CourseCode = x.Course.CourseCode,
+            CourseNameTh = x.Course.CourseNameTh,
+            CourseYear = x.Course.CourseYear,
+            MajorId = x.ComponentGroup.MajorId,
+            MajorNameTh = x.ComponentGroup.Major.MajorNameTh,
+            CurriculumId = x.ComponentGroup.Major.CurriculumId,
+            CurriculumCode = x.ComponentGroup.Major.Curriculum.CurriculumCode,
+            CurriculumNameTh = x.ComponentGroup.Major.Curriculum.CurriculumNameTh,
+            CurriculumYear = x.ComponentGroup.Major.Curriculum.CurriculumYear
+        });
     }
 }

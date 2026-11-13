@@ -37,6 +37,9 @@ public class Lecturer
     [Column("status")]
     public string Status { get; set; } = "ACTIVE";
 
+    [Column("image_path")]
+    public string? ImagePath { get; set; }
+
     public ICollection<LecturerMajorRole> LecturerMajorRoles { get; set; } = new List<LecturerMajorRole>();
     public ICollection<LecturerQualification> Qualifications { get; set; } = new List<LecturerQualification>();
 }

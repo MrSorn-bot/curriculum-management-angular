@@ -24,4 +24,5 @@ public class CurriculumTransfer
 
     public Curriculum OldCurriculum { get; set; } = null!;
     public Curriculum NewCurriculum { get; set; } = null!;
+    public ICollection<CurriculumTransferCourse> CoursePairs { get; set; } = new List<CurriculumTransferCourse>();
 }

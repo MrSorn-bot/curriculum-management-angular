@@ -19,7 +19,8 @@ public sealed class LecturerByIdSpecification
             AcademicRank = l.AcademicRank,
             Email = l.Email,
             Phone = l.Phone,
-            Status = l.Status
+            Status = l.Status,
+            ImagePath = l.ImagePath
             ,RoleCount = l.LecturerMajorRoles.Count
             ,MajorCount = l.LecturerMajorRoles.Select(x => x.MajorId).Distinct().Count()
         });

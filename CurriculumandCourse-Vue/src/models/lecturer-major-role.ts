@@ -3,9 +3,12 @@ import type { BaseQueryParams, DateOnlyString } from './common'
 export interface LecturerMajorRole {
   lecturerMajorRoleId: number
   lecturerId: number
+  prefixTh?: string | null
   lecturerNameTh: string
   lecturerNameEn: string | null
   academicRank: string | null
+  lecturerImagePath?: string | null
+  lecturerStatus?: string
   majorId: number
   majorNameTh: string
   majorNameEn: string | null

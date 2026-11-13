@@ -162,4 +162,33 @@ public sealed class LecturersController : ControllerBase
             return Conflict(new { message = ex.Message });
         }
     }
+
+    [HttpPost("{id:int}/image")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<LecturerDto>> UploadImage(
+        int id,
+        [FromForm] UploadLecturerImageDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await _service.UploadImageAsync(id, dto.File!, cancellationToken);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/image")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<ActionResult<LecturerDto>> DeleteImage(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var updated = await _service.DeleteImageAsync(id, cancellationToken);
+        return updated is null ? NotFound() : Ok(updated);
+    }
 }

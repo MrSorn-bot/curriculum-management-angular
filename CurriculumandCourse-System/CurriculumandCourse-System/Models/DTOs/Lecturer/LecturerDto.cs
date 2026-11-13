@@ -11,6 +11,7 @@ public class LecturerDto
     public string? Email { get; init; }
     public string? Phone { get; init; }
     public string Status { get; init; } = string.Empty;
+    public string? ImagePath { get; init; }
     public int RoleCount { get; init; }
     public int MajorCount { get; init; }
 }
