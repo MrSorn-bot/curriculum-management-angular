@@ -16,7 +16,7 @@ public sealed class AuthService : IAuthService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
-    private readonly IWebHostEnvironment _environment;
+    private readonly UploadStorage _storage;
     private readonly UserSessionValidator _sessions;
     private readonly UnknownLoginAttemptTracker _unknownLoginAttempts;
 
@@ -38,14 +38,14 @@ public sealed class AuthService : IAuthService
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
-        IWebHostEnvironment environment,
+        UploadStorage storage,
         UserSessionValidator sessions,
         UnknownLoginAttemptTracker unknownLoginAttempts)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
-        _environment = environment;
+        _storage = storage;
         _sessions = sessions;
         _unknownLoginAttempts = unknownLoginAttempts;
     }
@@ -435,21 +435,17 @@ public sealed class AuthService : IAuthService
             throw new ArgumentException("Profile image size must not exceed 5 MB.");
 
         var extension = Path.GetExtension(image.FileName);
+        // The mobile app matches this English text ("only jpg"), so keep it unchanged.
         if (!AllowedProfileImageTypes.TryGetValue(extension, out var expectedContentType) ||
-            !string.Equals(image.ContentType, expectedContentType, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(image.ContentType, expectedContentType, StringComparison.OrdinalIgnoreCase) ||
+            !FileSignature.IsImage(image, extension))
         {
             throw new ArgumentException("Only JPG, PNG, and WEBP image files are supported.");
         }
     }
 
-    private string GetProfileImageDirectory()
-    {
-        var webRootPath = string.IsNullOrWhiteSpace(_environment.WebRootPath)
-            ? Path.Combine(_environment.ContentRootPath, "wwwroot")
-            : _environment.WebRootPath;
-
-        return Path.Combine(webRootPath, "uploads", "profiles");
-    }
+    private string GetProfileImageDirectory() =>
+        _storage.ToPhysicalPath(ProfileImageUrlPrefix);
 
     private void DeleteProfileImageFile(string? profileImageUrl)
     {

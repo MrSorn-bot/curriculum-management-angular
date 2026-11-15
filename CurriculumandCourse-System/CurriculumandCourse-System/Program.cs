@@ -159,6 +159,7 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 110L * 1024L * 1024L;
 });
 
+builder.Services.AddSingleton<UploadStorage>();
 builder.Services.AddScoped<IFileUpload, FileUpload>();
 
 // Controllers / Swagger
@@ -251,6 +252,19 @@ if (!string.IsNullOrEmpty(pathBase))
 if (builder.Configuration.GetValue("App:UseHttpsRedirection", false))
 {
     app.UseHttpsRedirection();
+}
+
+// A10: ถ้าตั้ง App:UploadRoot ไฟล์อัปโหลดจะอยู่นอกโฟลเดอร์ publish (ไม่หายตอน publish ใหม่)
+// URL ยังเป็น /uploads/... เหมือนเดิม; ไฟล์เก่าที่ยังไม่ได้ย้ายจะหาเจอจาก wwwroot/uploads ด้วย UseStaticFiles ตัวถัดไป
+var uploadStorage = app.Services.GetRequiredService<UploadStorage>();
+if (uploadStorage.IsExternal)
+{
+    Directory.CreateDirectory(uploadStorage.Root);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadStorage.Root),
+        RequestPath = UploadStorage.RequestPath
+    });
 }
 app.UseStaticFiles();
 app.UseRouting();

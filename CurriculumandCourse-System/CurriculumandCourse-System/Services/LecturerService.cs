@@ -311,6 +311,9 @@ public sealed class LecturerService : ILecturerService
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!AllowedImageExtensions.Contains(extension))
             throw new ArgumentException("รองรับเฉพาะไฟล์รูปภาพ .jpg, .jpeg, .png, .webp, .gif");
+
+        if (!FileSignature.IsImage(file, extension))
+            throw new ArgumentException("เนื้อหาไฟล์ไม่ตรงกับนามสกุลรูปภาพ กรุณาเลือกไฟล์รูปภาพที่ถูกต้อง");
     }
 
     private void TryDeletePhysicalFile(string? path)
