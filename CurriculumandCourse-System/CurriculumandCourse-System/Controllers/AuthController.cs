@@ -63,7 +63,7 @@ public sealed class AuthController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -93,7 +93,7 @@ public sealed class AuthController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -118,7 +118,7 @@ public sealed class AuthController : ControllerBase
         {
             return Unauthorized(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return BadRequest(new { message = ex.Message });
         }

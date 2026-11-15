@@ -159,7 +159,7 @@ public sealed class GroupTypeService : IGroupTypeService
 
         if (usedByGroup is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบประเภทกลุ่มวิชานี้ได้ เพราะมีกลุ่มวิชาในโครงสร้างหลักสูตรใช้งานอยู่");
         }
 
@@ -189,7 +189,7 @@ public sealed class GroupTypeService : IGroupTypeService
 
         if (componentType is null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่พบหมวดวิชาที่ระบุ");
         }
     }
@@ -213,7 +213,7 @@ public sealed class GroupTypeService : IGroupTypeService
 
         if (duplicate is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ชื่อกลุ่มวิชาหรือลำดับนี้ถูกใช้งานแล้วในหมวดวิชานี้");
         }
     }
@@ -224,13 +224,13 @@ public sealed class GroupTypeService : IGroupTypeService
         int sortOrder)
     {
         if (componentTypeId <= 0)
-            throw new ArgumentException("ComponentTypeId is required.");
+            throw new ArgumentException("กรุณาเลือกประเภทหมวดวิชา");
 
         if (string.IsNullOrWhiteSpace(groupTypeNameTh))
-            throw new ArgumentException("GroupTypeNameTh is required.");
+            throw new ArgumentException("กรุณากรอกชื่อประเภทกลุ่มวิชา");
 
         if (sortOrder < 0)
-            throw new ArgumentException("SortOrder cannot be negative.");
+            throw new ArgumentException("ลำดับต้องไม่ติดลบ");
     }
 
     private static void NormalizeQuery(GroupTypeQueryParams query)

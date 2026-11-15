@@ -189,7 +189,7 @@ public sealed class MajorService : IMajorService
             return false;
 
         if (await _db.ComponentGroups.AnyAsync(x => x.MajorId == id, cancellationToken))
-            throw new InvalidOperationException("ไม่สามารถลบสาขาวิชานี้ได้ เพราะยังมีกลุ่มวิชาในโครงสร้างหลักสูตรอยู่");
+            throw new BusinessRuleException("ไม่สามารถลบสาขาวิชานี้ได้ เพราะยังมีกลุ่มวิชาในโครงสร้างหลักสูตรอยู่");
 
         var filesToDelete = DocumentFileHelper.Split(entity.CareerFilePaths).ToArray();
 
@@ -255,11 +255,11 @@ public sealed class MajorService : IMajorService
         CancellationToken cancellationToken)
     {
         if (curriculumId <= 0)
-            throw new ArgumentException("CurriculumId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุหลักสูตร");
 
         var curriculum = await _curriculumRepository.GetByIdAsync(curriculumId, cancellationToken);
         if (curriculum is null)
-            throw new ArgumentException($"CurriculumId '{curriculumId}' does not exist.");
+            throw new ArgumentException($"ไม่พบหลักสูตรรหัส {curriculumId}");
     }
 
     private static void ValidateDto(
@@ -269,16 +269,16 @@ public sealed class MajorService : IMajorService
         int minTotalCredits)
     {
         if (curriculumId <= 0)
-            throw new ArgumentException("CurriculumId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุหลักสูตร");
 
         if (majorMasterId <= 0)
-            throw new ArgumentException("MajorMasterId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุสาขาวิชาหลัก");
 
         if (string.IsNullOrWhiteSpace(majorCode) || majorCode.Trim().Length > 30)
-            throw new ArgumentException("MajorCode is required and must be at most 30 characters.");
+            throw new ArgumentException("กรุณากรอกรหัสสาขาวิชา (ไม่เกิน 30 ตัวอักษร)");
 
         if (minTotalCredits < 0)
-            throw new ArgumentException("MinTotalCredits cannot be negative.");
+            throw new ArgumentException("หน่วยกิตรวมขั้นต่ำต้องไม่ติดลบ");
     }
 
     private async Task EnsureMajorCodeAvailableAsync(
@@ -293,7 +293,7 @@ public sealed class MajorService : IMajorService
                      x.MajorId != excludedMajorId &&
                      x.MajorCode == normalizedCode,
                 cancellationToken))
-            throw new InvalidOperationException("MajorCode already exists in this curriculum.");
+            throw new BusinessRuleException("รหัสสาขาวิชานี้มีอยู่แล้วในหลักสูตรนี้");
     }
 
     private async Task<MajorMaster> GetMajorMasterAsync(
@@ -302,7 +302,7 @@ public sealed class MajorService : IMajorService
     {
         var entity = await _majorMasterRepository.GetByIdAsync(id, cancellationToken);
         if (entity is null)
-            throw new ArgumentException($"MajorMasterId '{id}' does not exist.");
+            throw new ArgumentException($"ไม่พบสาขาวิชาหลักรหัส {id}");
         return entity;
     }
 
@@ -313,7 +313,7 @@ public sealed class MajorService : IMajorService
             : status.Trim().ToUpperInvariant();
 
         if (value is not ("ACTIVE" or "INACTIVE"))
-            throw new ArgumentException("Status must be ACTIVE or INACTIVE.");
+            throw new ArgumentException("สถานะต้องเป็น ACTIVE หรือ INACTIVE");
 
         return value;
     }

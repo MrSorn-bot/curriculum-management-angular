@@ -38,7 +38,7 @@ public sealed class ComponentGroupsController : ControllerBase
         CancellationToken cancellationToken)
     {
         try { return Ok(await _copyService.GetPreviewAsync(targetMajorId, cancellationToken)); }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -49,7 +49,7 @@ public sealed class ComponentGroupsController : ControllerBase
         CancellationToken cancellationToken)
     {
         try { return Ok(await _copyService.CopyAsync(request, cancellationToken)); }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -65,7 +65,7 @@ public sealed class ComponentGroupsController : ControllerBase
                 componentTypeId,
                 cancellationToken));
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         {
             return BadRequest(new { message = ex.Message });
         }
@@ -81,7 +81,7 @@ public sealed class ComponentGroupsController : ControllerBase
         {
             return Ok(await _syncService.SyncAsync(request, cancellationToken));
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         {
             return BadRequest(new { message = ex.Message });
         }
@@ -94,7 +94,7 @@ public sealed class ComponentGroupsController : ControllerBase
         CancellationToken cancellationToken)
     {
         try { return Ok(await _syncService.SyncSelectedGroupsAsync(request, cancellationToken)); }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -141,7 +141,7 @@ public sealed class ComponentGroupsController : ControllerBase
                 new { id = created.ComponentGroupId },
                 created);
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         {
             _logger.LogWarning(
                 ex,
@@ -175,7 +175,7 @@ public sealed class ComponentGroupsController : ControllerBase
 
             return Ok(created);
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         {
             _logger.LogWarning(
                 ex,
@@ -200,7 +200,7 @@ public sealed class ComponentGroupsController : ControllerBase
             var updated = await _service.UpdateAsync(id, dto, cancellationToken);
             return updated is null ? NotFound() : Ok(updated);
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or BusinessRuleException)
         {
             return BadRequest(new { message = ex.Message });
         }
@@ -218,7 +218,7 @@ public sealed class ComponentGroupsController : ControllerBase
                 ? NoContent()
                 : NotFound();
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }

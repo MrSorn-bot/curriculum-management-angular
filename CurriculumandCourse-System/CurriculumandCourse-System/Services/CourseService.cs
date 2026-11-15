@@ -66,7 +66,7 @@ public sealed class CourseService : ICourseService
             conflicts.Add("การเทียบโอนหลักสูตรระยะสั้น ในฐานะรายวิชาปลายทาง (ต้องเป็นรายวิชาปกติ)");
 
         if (conflicts.Count > 0)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถเปลี่ยนประเภทรายวิชาได้ เพราะรายวิชานี้ถูกใช้งานอยู่ใน: " + string.Join(", ", conflicts));
     }
 
@@ -245,7 +245,7 @@ public sealed class CourseService : ICourseService
 
         if (usedIn.Count > 0)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบรายวิชานี้ได้ เพราะมีการใช้งานอยู่ใน: " + string.Join(", ", usedIn));
         }
 
@@ -260,7 +260,7 @@ public sealed class CourseService : ICourseService
         CancellationToken cancellationToken)
     {
         if (courseCategoryId <= 0)
-            throw new ArgumentException("CourseCategoryId is required.");
+            throw new ArgumentException("กรุณาเลือกหมวดวิชา");
 
         var category = await _courseCategoryRepository.GetByIdAsync(
             courseCategoryId,
@@ -269,7 +269,7 @@ public sealed class CourseService : ICourseService
         if (category is null)
         {
             throw new ArgumentException(
-                $"CourseCategoryId '{courseCategoryId}' does not exist.");
+                $"ไม่พบหมวดวิชารหัส {courseCategoryId}");
         }
     }
 
@@ -290,8 +290,8 @@ public sealed class CourseService : ICourseService
 
         if (duplicate is not null)
         {
-            throw new InvalidOperationException(
-                $"CourseCode '{courseCode}' already exists for the specified CourseYear.");
+            throw new BusinessRuleException(
+                $"รหัสวิชา '{courseCode}' มีอยู่แล้วในปีที่ระบุ");
         }
     }
 
@@ -308,40 +308,40 @@ public sealed class CourseService : ICourseService
         byte courseType)
     {
         if (courseCategoryId <= 0)
-            throw new ArgumentException("CourseCategoryId is required.");
+            throw new ArgumentException("กรุณาเลือกหมวดวิชา");
 
         if (string.IsNullOrWhiteSpace(courseCode))
-            throw new ArgumentException("CourseCode is required.");
+            throw new ArgumentException("กรุณากรอกรหัสวิชา");
 
         if (courseType == 1 && courseCode is "0" or "1" or "2")
             throw new ArgumentException("ห้ามใช้รหัสชั่วคราว 0, 1 หรือ 2 สำหรับหลักสูตรระยะสั้น");
 
         if (string.IsNullOrWhiteSpace(courseNameTh))
-            throw new ArgumentException("CourseNameTh is required.");
+            throw new ArgumentException("กรุณากรอกชื่อรายวิชาภาษาไทย");
 
         if (courseYear.HasValue && (courseYear.Value < 2400 || courseYear.Value > 2700))
-            throw new ArgumentException("CourseYear must be between 2400 and 2700 when supplied.");
+            throw new ArgumentException("ปีของรายวิชาต้องอยู่ระหว่าง 2400 ถึง 2700");
 
         if (credit < 0)
-            throw new ArgumentException("Credit cannot be negative.");
+            throw new ArgumentException("หน่วยกิตต้องไม่ติดลบ");
 
         if (courseType == 1 && credit != 0)
-            throw new ArgumentException("Credit must be 0 for short courses.");
+            throw new ArgumentException("หลักสูตรระยะสั้นต้องมีหน่วยกิตเป็น 0");
 
         if (lectureHours < 0)
-            throw new ArgumentException("LectureHours cannot be negative.");
+            throw new ArgumentException("ชั่วโมงบรรยายต้องไม่ติดลบ");
 
         if (practiceHours < 0)
-            throw new ArgumentException("PracticeHours cannot be negative.");
+            throw new ArgumentException("ชั่วโมงปฏิบัติต้องไม่ติดลบ");
 
         if (selfStudyHours < 0)
-            throw new ArgumentException("SelfStudyHours cannot be negative.");
+            throw new ArgumentException("ชั่วโมงศึกษาด้วยตนเองต้องไม่ติดลบ");
 
         if (string.IsNullOrWhiteSpace(status))
-            throw new ArgumentException("Status is required.");
+            throw new ArgumentException("กรุณาระบุสถานะ");
 
         if (courseType is not (0 or 1 or 2))
-            throw new ArgumentException("CourseType must be 0 (ปกติ), 1 (ระยะสั้น) or 2 (ฝึกงาน).");
+            throw new ArgumentException("ประเภทรายวิชาต้องเป็น 0 (ปกติ), 1 (ระยะสั้น) หรือ 2 (ฝึกงาน)");
     }
 
     private static void NormalizeQuery(CourseQueryParams query)
@@ -353,7 +353,7 @@ public sealed class CourseService : ICourseService
             query.Status = query.Status.Trim();
 
         if (query.CourseYear.HasValue && (query.CourseYear.Value < 2400 || query.CourseYear.Value > 2700))
-            throw new ArgumentException("CourseYear must be between 2400 and 2700 when supplied.");
+            throw new ArgumentException("ปีของรายวิชาต้องอยู่ระหว่าง 2400 ถึง 2700");
 
     }
 

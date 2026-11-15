@@ -105,7 +105,7 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         var requests = dtos.ToList();
         if (requests.Count == 0)
-            throw new ArgumentException("At least one component group is required.", nameof(dtos));
+            throw new ArgumentException("กรุณาเลือกกลุ่มวิชาอย่างน้อย 1 กลุ่ม", nameof(dtos));
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var created = new List<ComponentGroupDto>(requests.Count);
@@ -166,13 +166,13 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         if (usedByCourse is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบกลุ่มวิชานี้ได้ เพราะมีรายวิชาในโครงสร้างใช้งานอยู่");
         }
 
         if (await _db.ShortCourseTransfers.AnyAsync(x => x.ComponentGroupId == id, cancellationToken))
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบกลุ่มวิชานี้ได้ เพราะมีการเทียบโอนหลักสูตรระยะสั้นที่ใช้กลุ่มวิชานี้อยู่");
         }
 
@@ -206,7 +206,7 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         if (major is null)
             throw new ArgumentException(
-                $"MajorId '{majorId}' does not exist.");
+                $"ไม่พบสาขาวิชารหัส {majorId}");
 
         var groupType = await _groupTypeRepository.GetByIdAsync(
             groupTypeId,
@@ -214,7 +214,7 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         if (groupType is null)
             throw new ArgumentException(
-                $"GroupTypeId '{groupTypeId}' does not exist.");
+                $"ไม่พบประเภทกลุ่มวิชารหัส {groupTypeId}");
     }
 
     private static void ValidateDto(
@@ -224,16 +224,16 @@ public sealed class ComponentGroupService : IComponentGroupService
         int sortOrder)
     {
         if (majorId <= 0)
-            throw new ArgumentException("MajorId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุสาขาวิชา");
 
         if (groupTypeId <= 0)
-            throw new ArgumentException("GroupTypeId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุประเภทกลุ่มวิชา");
 
         if (minCredits < 0)
-            throw new ArgumentException("MinCredits cannot be negative.");
+            throw new ArgumentException("หน่วยกิตขั้นต่ำต้องไม่ติดลบ");
 
         if (sortOrder < 0)
-            throw new ArgumentException("SortOrder cannot be negative.");
+            throw new ArgumentException("ลำดับต้องไม่ติดลบ");
     }
 
     private async Task EnsureNoDuplicateAsync(int majorId, int groupTypeId, int? excludeId, CancellationToken cancellationToken)

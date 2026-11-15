@@ -233,7 +233,7 @@ public sealed class ShortCourseTransferService : IShortCourseTransferService
         if (source.CourseType != 1) throw new ArgumentException("รายวิชาต้นทางไม่ใช่หลักสูตร/รายวิชาระยะสั้น");
         await ValidateTargetAsync(sourceId, targetId, transferCredits, ct);
         if (await _repository.FirstOrDefaultAsync(new ShortCourseTransferDuplicateSpecification(sourceId, targetId, excludeId), ct) is not null)
-            throw new InvalidOperationException("รายการเทียบโอนนี้มีอยู่แล้ว");
+            throw new BusinessRuleException("รายการเทียบโอนนี้มีอยู่แล้ว");
     }
 
     private async Task<Course> ValidateTargetAsync(int sourceId, int targetId, int transferCredits, CancellationToken ct)

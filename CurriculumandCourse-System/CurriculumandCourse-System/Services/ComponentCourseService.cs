@@ -86,10 +86,10 @@ public sealed class ComponentCourseService : IComponentCourseService
             .SingleAsync(cancellationToken);
 
         if (isFreeElective)
-            throw new InvalidOperationException("Free-elective categories do not accept courses.");
+            throw new BusinessRuleException("หมวดวิชาเลือกเสรีไม่สามารถเพิ่มรายวิชาได้");
 
         if (course.CourseType == 1)
-            throw new ArgumentException("Short courses (CourseType = 1) cannot be added to a component group.");
+            throw new ArgumentException("ไม่สามารถเพิ่มหลักสูตรระยะสั้นลงในกลุ่มวิชาของโครงสร้างหลักสูตรได้");
 
         var duplicateSpec = new ComponentCourseByKeySpecification(
             dto.ComponentGroupId,
@@ -101,7 +101,7 @@ public sealed class ComponentCourseService : IComponentCourseService
 
         if (duplicate is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "รายวิชานี้อยู่ในกลุ่มวิชาที่ระบุแล้ว");
         }
 
@@ -155,7 +155,7 @@ public sealed class ComponentCourseService : IComponentCourseService
         if (componentGroup is null)
         {
             throw new ArgumentException(
-                $"ComponentGroupId '{componentGroupId}' does not exist.");
+                $"ไม่พบกลุ่มวิชารหัส {componentGroupId}");
         }
 
         var course = await _courseRepository.GetByIdAsync(
@@ -165,7 +165,7 @@ public sealed class ComponentCourseService : IComponentCourseService
         if (course is null)
         {
             throw new ArgumentException(
-                $"CourseId '{courseId}' does not exist.");
+                $"ไม่พบรายวิชารหัส {courseId}");
         }
 
         return (componentGroup, course);
@@ -174,10 +174,10 @@ public sealed class ComponentCourseService : IComponentCourseService
     private static void ValidateIds(int componentGroupId, int courseId)
     {
         if (componentGroupId <= 0)
-            throw new ArgumentException("ComponentGroupId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุกลุ่มวิชา");
 
         if (courseId <= 0)
-            throw new ArgumentException("CourseId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุรายวิชา");
     }
 
     private static void NormalizeQuery(ComponentCourseQueryParams query)
@@ -189,7 +189,7 @@ public sealed class ComponentCourseService : IComponentCourseService
             query.Status = query.Status.Trim();
 
         if (query.CourseYear.HasValue && (query.CourseYear.Value < 2400 || query.CourseYear.Value > 2700))
-            throw new ArgumentException("CourseYear must be between 2400 and 2700 when supplied.");
+            throw new ArgumentException("ปีของรายวิชาต้องอยู่ระหว่าง 2400 ถึง 2700");
 
     }
 }

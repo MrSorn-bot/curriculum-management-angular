@@ -117,7 +117,7 @@ public sealed class ComponentTypeService : IComponentTypeService
 
         if (usedByComponent is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบประเภทหมวดวิชานี้ได้ เพราะมีโครงสร้างหลักสูตรใช้งานอยู่");
         }
 
@@ -138,7 +138,7 @@ public sealed class ComponentTypeService : IComponentTypeService
     private static void ValidateDto(string componentTypeNameTh)
     {
         if (string.IsNullOrWhiteSpace(componentTypeNameTh))
-            throw new ArgumentException("ComponentTypeNameTh is required.");
+            throw new ArgumentException("กรุณากรอกชื่อประเภทหมวดวิชา");
 
     }
 

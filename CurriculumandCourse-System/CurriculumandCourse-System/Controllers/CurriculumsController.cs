@@ -47,7 +47,7 @@ public sealed class CurriculumsController : ControllerBase
             var created = await _service.CreateAsync(dto, cancellationToken);
             return CreatedAtAction(nameof(GetById), new { id = created.CurriculumId }, created);
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -69,7 +69,7 @@ public sealed class CurriculumsController : ControllerBase
             var updated = await _service.UpdateAsync(id, dto, cancellationToken);
             return updated is null ? NotFound() : Ok(updated);
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }

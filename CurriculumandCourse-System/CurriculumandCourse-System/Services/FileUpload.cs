@@ -17,7 +17,7 @@ public sealed class FileUpload : IFileUpload
         CancellationToken cancellationToken = default)
     {
         if (file is null || file.Length == 0)
-            throw new ArgumentException("File is empty.");
+            throw new ArgumentException("ไฟล์ที่อัปโหลดต้องไม่เป็นไฟล์ว่าง");
 
         var normalizedFolder = NormalizeFolder(folder);
         var folderPath = _storage.ToPhysicalPath(normalizedFolder);

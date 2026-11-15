@@ -116,10 +116,10 @@ public sealed class UserService : IUserService
         await EnsureRoleExistsAsync(dto.Role);
 
         if (await _userManager.FindByNameAsync(dto.UserName) is not null)
-            throw new InvalidOperationException($"UserName '{dto.UserName}' already exists.");
+            throw new BusinessRuleException($"ชื่อผู้ใช้ '{dto.UserName}' ถูกใช้งานแล้ว");
 
         if (await _userManager.FindByEmailAsync(dto.Email) is not null)
-            throw new InvalidOperationException($"Email '{dto.Email}' already exists.");
+            throw new BusinessRuleException($"อีเมล '{dto.Email}' ถูกใช้งานแล้ว");
 
         var user = new ApplicationUser
         {
@@ -203,12 +203,12 @@ public sealed class UserService : IUserService
     private async Task EnsureRoleExistsAsync(string role)
     {
         if (string.IsNullOrWhiteSpace(role))
-            throw new ArgumentException("Role is required.");
+            throw new ArgumentException("กรุณาระบุบทบาทผู้ใช้");
 
         if (!AppRoles.All.Contains(role))
         {
             throw new ArgumentException(
-                $"Role must be one of: {string.Join(", ", AppRoles.All)}.");
+                $"บทบาทผู้ใช้ต้องเป็นหนึ่งใน: {string.Join(", ", AppRoles.All)}.");
         }
 
         if (!await _roleManager.RoleExistsAsync(role))
@@ -237,16 +237,16 @@ public sealed class UserService : IUserService
     private static void ValidateCreateDto(CreateUserDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.UserName))
-            throw new ArgumentException("UserName is required.");
+            throw new ArgumentException("กรุณากรอกชื่อผู้ใช้");
 
         if (string.IsNullOrWhiteSpace(dto.Email))
-            throw new ArgumentException("Email is required.");
+            throw new ArgumentException("กรุณากรอกอีเมล");
 
         if (string.IsNullOrWhiteSpace(dto.Password))
-            throw new ArgumentException("Password is required.");
+            throw new ArgumentException("กรุณากรอกรหัสผ่าน");
 
         if (string.IsNullOrWhiteSpace(dto.Role))
-            throw new ArgumentException("Role is required.");
+            throw new ArgumentException("กรุณาระบุบทบาทผู้ใช้");
     }
 
     private static void Normalize(UserQueryParams query)
@@ -281,6 +281,6 @@ public sealed class UserService : IUserService
             return;
 
         var message = string.Join(", ", result.Errors.Select(x => x.Description));
-        throw new InvalidOperationException(message);
+        throw new BusinessRuleException(message);
     }
 }

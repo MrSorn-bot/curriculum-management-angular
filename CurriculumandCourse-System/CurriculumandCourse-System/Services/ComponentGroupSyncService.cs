@@ -229,7 +229,7 @@ public sealed class ComponentGroupSyncService : IComponentGroupSyncService
             cancellationToken);
         if (groupTypes.Count == 0)
         {
-            throw new InvalidOperationException("หมวดวิชานี้ยังไม่มีกลุ่มวิชา");
+            throw new BusinessRuleException("หมวดวิชานี้ยังไม่มีกลุ่มวิชา");
         }
 
         return new ComponentSource(componentType, groupTypes);
