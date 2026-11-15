@@ -1,4 +1,5 @@
 using CurriculumandCourse_System.Constants;
+using CurriculumandCourse_System.Data;
 using CurriculumandCourse_System.Models.DTOs.Common;
 using CurriculumandCourse_System.Models.DTOs.User;
 using CurriculumandCourse_System.Services.Interfaces;
@@ -13,15 +14,18 @@ public sealed class UserService : IUserService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly UserSessionValidator _sessions;
+    private readonly ApplicationDbContext _db;
 
     public UserService(
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
-        UserSessionValidator sessions)
+        UserSessionValidator sessions,
+        ApplicationDbContext db)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _sessions = sessions;
+        _db = db;
     }
 
     public async Task<PagedResult<UserDto>> GetAllAsync(
@@ -142,6 +146,7 @@ public sealed class UserService : IUserService
     public async Task<UserDto?> UpdateRoleAsync(
         string id,
         UpdateUserRoleDto dto,
+        string? actingUserId,
         CancellationToken cancellationToken = default)
     {
         dto.Role = dto.Role?.Trim() ?? string.Empty;
@@ -151,16 +156,32 @@ public sealed class UserService : IUserService
         if (user is null)
             return null;
 
-        var oldRoles = await _userManager.GetRolesAsync(user);
-        if (oldRoles.Count > 0)
-            ThrowIfFailed(await _userManager.RemoveFromRolesAsync(user, oldRoles));
+        if (dto.Role != AppRoles.Admin)
+        {
+            EnsureNotSelf(user, actingUserId, "ไม่สามารถลดสิทธิ์ผู้ดูแลระบบของบัญชีตัวเองได้");
+            await EnsureNotLastActiveAdminAsync(user);
+        }
 
-        ThrowIfFailed(await _userManager.AddToRoleAsync(user, dto.Role));
-        user.UpdatedAt = DateTime.UtcNow;
-        ThrowIfFailed(await _userManager.UpdateAsync(user));
+        // Remove + add must succeed together, or the user could be left with no role at all.
+        // UserManager shares this scoped DbContext, so its saves join the transaction.
+        await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var oldRoles = await _userManager.GetRolesAsync(user);
+            if (oldRoles.Count > 0)
+                ThrowIfFailed(await _userManager.RemoveFromRolesAsync(user, oldRoles));
 
-        // Old tokens still carry the old role claims; force a fresh login.
-        await _sessions.RevokeTokensAsync(user);
+            ThrowIfFailed(await _userManager.AddToRoleAsync(user, dto.Role));
+            user.UpdatedAt = DateTime.UtcNow;
+            ThrowIfFailed(await _userManager.UpdateAsync(user));
+
+            // Old tokens still carry the old role claims; force a fresh login.
+            await _sessions.RevokeTokensAsync(user);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        // A request between the cache clear and the commit could have cached the old stamp.
+        _sessions.Invalidate(user.Id);
 
         return await MapToDtoAsync(user);
     }
@@ -168,11 +189,18 @@ public sealed class UserService : IUserService
     public async Task<UserDto?> UpdateStatusAsync(
         string id,
         UpdateUserStatusDto dto,
+        string? actingUserId,
         CancellationToken cancellationToken = default)
     {
         var user = await _userManager.FindByIdAsync(id);
         if (user is null)
             return null;
+
+        if (!dto.IsActive)
+        {
+            EnsureNotSelf(user, actingUserId, "ไม่สามารถปิดใช้งานบัญชีของตัวเองได้");
+            await EnsureNotLastActiveAdminAsync(user);
+        }
 
         var wasActive = user.IsActive;
         user.IsActive = dto.IsActive;
@@ -189,15 +217,40 @@ public sealed class UserService : IUserService
 
     public async Task<bool> DeleteAsync(
         string id,
+        string? actingUserId,
         CancellationToken cancellationToken = default)
     {
         var user = await _userManager.FindByIdAsync(id);
         if (user is null)
             return false;
 
+        EnsureNotSelf(user, actingUserId, "ไม่สามารถลบบัญชีของตัวเองได้");
+        await EnsureNotLastActiveAdminAsync(user);
+
         ThrowIfFailed(await _userManager.DeleteAsync(user));
         _sessions.Invalidate(user.Id);
         return true;
+    }
+
+    private static void EnsureNotSelf(ApplicationUser target, string? actingUserId, string message)
+    {
+        if (!string.IsNullOrEmpty(actingUserId) && string.Equals(target.Id, actingUserId, StringComparison.Ordinal))
+            throw new BusinessRuleException(message);
+    }
+
+    /// <summary>
+    /// The system must always keep at least one active Admin; otherwise nobody can manage users
+    /// (recovery would need SeedAdmin in config and a restart).
+    /// </summary>
+    private async Task EnsureNotLastActiveAdminAsync(ApplicationUser target)
+    {
+        if (!target.IsActive || !await _userManager.IsInRoleAsync(target, AppRoles.Admin))
+            return;
+
+        var admins = await _userManager.GetUsersInRoleAsync(AppRoles.Admin);
+        if (!admins.Any(admin => admin.IsActive && admin.Id != target.Id))
+            throw new BusinessRuleException(
+                "ไม่สามารถดำเนินการได้ เพราะระบบต้องมีผู้ดูแลระบบ (Admin) ที่ใช้งานอยู่อย่างน้อย 1 คน");
     }
 
     private async Task EnsureRoleExistsAsync(string role)
