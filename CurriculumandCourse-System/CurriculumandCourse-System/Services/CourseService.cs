@@ -1,9 +1,11 @@
 using Core.Interfaces;
+using CurriculumandCourse_System.Data;
 using CurriculumandCourse_System.Models.DTOs.Common;
 using CurriculumandCourse_System.Models.DTOs.Course;
 using CurriculumandCourse_System.Services.Interfaces;
 using CurriculumandCourse_System.Specifications.SpecCourse;
 using CurriculumManagement.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace CurriculumandCourse_System.Services;
 
@@ -12,15 +14,60 @@ public sealed class CourseService : ICourseService
     private readonly IGenericRepository<Course> _courseRepository;
     private readonly IGenericRepository<CourseCategory> _courseCategoryRepository;
     private readonly IGenericRepository<ComponentCourse> _componentCourseRepository;
+    private readonly ApplicationDbContext _db;
 
     public CourseService(
         IGenericRepository<Course> courseRepository,
         IGenericRepository<CourseCategory> courseCategoryRepository,
-        IGenericRepository<ComponentCourse> componentCourseRepository)
+        IGenericRepository<ComponentCourse> componentCourseRepository,
+        ApplicationDbContext db)
     {
         _courseRepository = courseRepository;
         _courseCategoryRepository = courseCategoryRepository;
         _componentCourseRepository = componentCourseRepository;
+        _db = db;
+    }
+
+    private const byte RegularCourse = 0;
+    private const byte ShortCourse = 1;
+
+    /// <summary>Where a course is referenced; drives both the type-change and delete guards.</summary>
+    private sealed record CourseUsage(
+        bool InStructure,
+        bool AsShortTransferSource,
+        bool AsShortTransferTarget,
+        bool InCurriculumTransfer,
+        bool HasCodeRequests);
+
+    private async Task<CourseUsage> GetUsageAsync(int courseId, CancellationToken ct) => new(
+        await _db.ComponentCourses.AnyAsync(x => x.CourseId == courseId, ct),
+        await _db.ShortCourseTransfers.AnyAsync(x => x.SourceCourseId == courseId, ct),
+        await _db.ShortCourseTransfers.AnyAsync(x => x.TargetCourseId == courseId, ct),
+        await _db.CurriculumTransferCourses.AnyAsync(x => x.OldCourseId == courseId || x.NewCourseId == courseId, ct),
+        await _db.CourseCodeRequests.AnyAsync(x => x.CourseId == courseId, ct));
+
+    /// <summary>
+    /// A3: the type of a course already in use must stay compatible with every place that uses it.
+    /// Structures and curriculum transfers hold regular/internship courses only, short-course
+    /// transfers need a short-course source and a regular target.
+    /// </summary>
+    private async Task EnsureCourseTypeChangeAllowedAsync(int courseId, byte newType, CancellationToken ct)
+    {
+        var usage = await GetUsageAsync(courseId, ct);
+        var conflicts = new List<string>();
+
+        if (newType == ShortCourse && usage.InStructure)
+            conflicts.Add("โครงสร้างหลักสูตร (ห้ามมีหลักสูตรระยะสั้น)");
+        if (newType == ShortCourse && usage.InCurriculumTransfer)
+            conflicts.Add("การเทียบโอนระหว่างหลักสูตร (ห้ามมีหลักสูตรระยะสั้น)");
+        if (newType != ShortCourse && usage.AsShortTransferSource)
+            conflicts.Add("การเทียบโอนหลักสูตรระยะสั้น ในฐานะรายวิชาต้นทาง (ต้องเป็นหลักสูตรระยะสั้น)");
+        if (newType != RegularCourse && usage.AsShortTransferTarget)
+            conflicts.Add("การเทียบโอนหลักสูตรระยะสั้น ในฐานะรายวิชาปลายทาง (ต้องเป็นรายวิชาปกติ)");
+
+        if (conflicts.Count > 0)
+            throw new InvalidOperationException(
+                "ไม่สามารถเปลี่ยนประเภทรายวิชาได้ เพราะรายวิชานี้ถูกใช้งานอยู่ใน: " + string.Join(", ", conflicts));
     }
 
     public async Task<PagedResult<CourseDto>> GetAllAsync(
@@ -150,6 +197,9 @@ public sealed class CourseService : ICourseService
         if (dto.CourseCode is not null)
             await EnsureCourseCodeAvailableAsync(dto.CourseCode, dto.CourseYear, id, cancellationToken);
 
+        if (entity.CourseType != dto.CourseType)
+            await EnsureCourseTypeChangeAllowedAsync(id, dto.CourseType, cancellationToken);
+
         entity.CourseCategoryId = dto.CourseCategoryId;
 
         entity.CourseCode = dto.CourseCode;
@@ -184,16 +234,19 @@ public sealed class CourseService : ICourseService
         if (entity is null)
             return false;
 
-        var usageSpec = new ComponentCourseUsingCourseSpecification(id);
+        // A4: check every table that references a course, so the user gets a clear Thai
+        // message instead of a foreign-key error from the database.
+        var usage = await GetUsageAsync(id, cancellationToken);
+        var usedIn = new List<string>();
+        if (usage.InStructure) usedIn.Add("โครงสร้างหลักสูตร");
+        if (usage.AsShortTransferSource || usage.AsShortTransferTarget) usedIn.Add("การเทียบโอนหลักสูตรระยะสั้น");
+        if (usage.InCurriculumTransfer) usedIn.Add("การเทียบโอนระหว่างหลักสูตร");
+        if (usage.HasCodeRequests) usedIn.Add("คำขอรหัสวิชา");
 
-        var usedByComponent = await _componentCourseRepository.FirstOrDefaultAsync(
-            usageSpec,
-            cancellationToken);
-
-        if (usedByComponent is not null)
+        if (usedIn.Count > 0)
         {
             throw new InvalidOperationException(
-                "ไม่สามารถลบรายวิชานี้ได้ เพราะมีการใช้งานอยู่ในโครงสร้างหลักสูตร");
+                "ไม่สามารถลบรายวิชานี้ได้ เพราะมีการใช้งานอยู่ใน: " + string.Join(", ", usedIn));
         }
 
         _courseRepository.Delete(entity);

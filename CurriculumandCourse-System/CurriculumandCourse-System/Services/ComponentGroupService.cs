@@ -170,6 +170,12 @@ public sealed class ComponentGroupService : IComponentGroupService
                 "ไม่สามารถลบกลุ่มวิชานี้ได้ เพราะมีรายวิชาในโครงสร้างใช้งานอยู่");
         }
 
+        if (await _db.ShortCourseTransfers.AnyAsync(x => x.ComponentGroupId == id, cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "ไม่สามารถลบกลุ่มวิชานี้ได้ เพราะมีการเทียบโอนหลักสูตรระยะสั้นที่ใช้กลุ่มวิชานี้อยู่");
+        }
+
         var componentTypeId = await _db.GroupTypes.Where(x => x.GroupTypeId == entity.GroupTypeId).Select(x => x.ComponentTypeId).SingleAsync(cancellationToken);
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         _componentGroupRepository.Delete(entity);

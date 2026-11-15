@@ -1,5 +1,7 @@
 using Core.Interfaces;
+using CurriculumandCourse_System.Data;
 using CurriculumManagement.Models;
+using Microsoft.EntityFrameworkCore;
 using CurriculumandCourse_System.Models.DTOs.Curriculum;
 using CurriculumandCourse_System.Services.Interfaces;
 using CurriculumandCourse_System.Specifications.Curriculum;
@@ -13,13 +15,16 @@ public sealed class CurriculumService : ICurriculumService
 
     private readonly IGenericRepository<CurriculumManagement.Models.Curriculum> _repository;
     private readonly IFileUpload _fileUpload;
+    private readonly ApplicationDbContext _db;
 
     public CurriculumService(
         IGenericRepository<CurriculumManagement.Models.Curriculum> repository,
-        IFileUpload fileUpload)
+        IFileUpload fileUpload,
+        ApplicationDbContext db)
     {
         _repository = repository;
         _fileUpload = fileUpload;
+        _db = db;
     }
 
     public async Task<PagedResult<CurriculumDto>> GetAllAsync(
@@ -115,6 +120,13 @@ public sealed class CurriculumService : ICurriculumService
         var entity = await _repository.GetByIdAsync(id, cancellationToken);
         if (entity is null)
             return false;
+
+        if (await _db.Majors.AnyAsync(x => x.CurriculumId == id, cancellationToken))
+            throw new InvalidOperationException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะยังมีสาขาวิชาอยู่ในหลักสูตร");
+
+        if (await _db.CurriculumTransfers.AnyAsync(
+                x => x.OldCurriculumId == id || x.NewCurriculumId == id, cancellationToken))
+            throw new InvalidOperationException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะมีการเทียบโอนระหว่างหลักสูตรที่ใช้หลักสูตรนี้อยู่");
 
         var filesToDelete = DocumentFileHelper.Split(entity.Tqf2FilePaths);
         _repository.Delete(entity);
