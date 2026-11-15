@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using System.ComponentModel.DataAnnotations;
 
 namespace CurriculumandCourse_System.Models.DTOs.CurriculumTransfer;
@@ -66,13 +67,11 @@ public class CreateCurriculumTransferDto
 
 public sealed class UpdateCurriculumTransferDto : CreateCurriculumTransferDto { }
 
-public sealed class CurriculumTransferQueryParams
+public sealed class CurriculumTransferQueryParams : PagingQueryParams
 {
     public int? OldCurriculumId { get; set; }
     public int? NewCurriculumId { get; set; }
     public string? Status { get; set; }
     public string? Search { get; set; }
     public string? Sort { get; set; }
-    public int PageIndex { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
 }
