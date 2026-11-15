@@ -38,7 +38,15 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // Identity
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        // ใส่รหัสผิดติดกัน 5 ครั้ง ล็อก 15 นาที (ปรับได้ที่ Auth:Lockout:* ใน appsettings)
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts =
+            builder.Configuration.GetValue("Auth:Lockout:MaxFailedAttempts", 5);
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(
+            builder.Configuration.GetValue("Auth:Lockout:Minutes", 15));
+    })
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
@@ -87,6 +95,7 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<UserSessionValidator>();
+builder.Services.AddSingleton<UnknownLoginAttemptTracker>();
 
 // Policies
 builder.Services.AddAuthorization(options =>
