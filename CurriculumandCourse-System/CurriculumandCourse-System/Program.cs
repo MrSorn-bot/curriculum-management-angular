@@ -246,9 +246,14 @@ if (!string.IsNullOrEmpty(pathBase))
 {
     app.UsePathBase(pathBase.StartsWith('/') ? pathBase : "/" + pathBase);
 }
+// A9: server ปัจจุบันใช้ HTTP; ถ้าเปิด redirect เอง POST/PUT จาก client จะโดน 307/308 และแอปมือถือไม่ตาม
+// เปิดเฉพาะเมื่อตั้ง App:UseHttpsRedirection=true และต้องอยู่ก่อน UseStaticFiles เพื่อให้ไฟล์ static ถูก redirect ด้วย
+if (builder.Configuration.GetValue("App:UseHttpsRedirection", false))
+{
+    app.UseHttpsRedirection();
+}
 app.UseStaticFiles();
 app.UseRouting();
-app.UseHttpsRedirection();
 
 app.UseCors("VueClient");
 
@@ -257,7 +262,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// เพิ่มบรรทัดนี้ สำหรับจัดการ Vue Router บน Production ไม่ให้ Error 404
+// A8: path ใต้ /api ที่ไม่มี endpoint ต้องได้ 404 JSON ไม่ใช่ index.html + 200
+// (route ที่มี literal "api" มีความสำคัญกว่า fallback แบบ catch-all ด้านล่าง; PathBase ถูกตัดออกก่อนถึง routing แล้ว)
+app.MapFallback("api/{**path}", () => Results.Json(
+    new { message = "ไม่พบ API ที่เรียกใช้ กรุณาตรวจสอบ URL" },
+    statusCode: StatusCodes.Status404NotFound));
+
+// path อื่นทั้งหมดส่งให้ Vue Router จัดการ
 app.MapFallbackToFile("index.html");
 
 app.Run();
