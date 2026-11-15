@@ -180,7 +180,7 @@ public sealed class LecturerMajorRoleService : ILecturerMajorRoleService
         if (lecturer is null)
         {
             throw new ArgumentException(
-                $"LecturerId '{lecturerId}' does not exist.");
+                $"ไม่พบอาจารย์รหัส {lecturerId}");
         }
     }
 
@@ -195,7 +195,7 @@ public sealed class LecturerMajorRoleService : ILecturerMajorRoleService
         if (major is null)
         {
             throw new ArgumentException(
-                $"MajorId '{majorId}' does not exist.");
+                $"ไม่พบสาขาวิชารหัส {majorId}");
         }
     }
 
@@ -220,7 +220,7 @@ public sealed class LecturerMajorRoleService : ILecturerMajorRoleService
 
         if (duplicate is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ข้อมูลบทบาทอาจารย์ในสาขานี้ซ้ำกัน");
         }
     }
@@ -232,16 +232,16 @@ public sealed class LecturerMajorRoleService : ILecturerMajorRoleService
         DateOnly startDate)
     {
         if (lecturerId <= 0)
-            throw new ArgumentException("LecturerId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุอาจารย์");
 
         if (majorId <= 0)
-            throw new ArgumentException("MajorId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุสาขาวิชา");
 
         if (string.IsNullOrWhiteSpace(roleType))
-            throw new ArgumentException("RoleType is required.");
+            throw new ArgumentException("กรุณาระบุบทบาท");
 
         if (startDate == default)
-            throw new ArgumentException("StartDate is required.");
+            throw new ArgumentException("กรุณาระบุวันที่เริ่ม");
 
     }
 

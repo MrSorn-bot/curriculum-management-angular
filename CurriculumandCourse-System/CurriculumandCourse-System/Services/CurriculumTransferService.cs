@@ -97,7 +97,7 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
                 new CurriculumTransferHasCoursesSpecification(id),
                 cancellationToken) is not null)
         {
-            throw new InvalidOperationException("รายการนี้มีการจับคู่รายวิชาแล้ว กรุณาลบคู่รายวิชาก่อนเปลี่ยนหลักสูตร");
+            throw new BusinessRuleException("รายการนี้มีการจับคู่รายวิชาแล้ว กรุณาลบคู่รายวิชาก่อนเปลี่ยนหลักสูตร");
         }
 
         entity.OldCurriculumId = dto.OldCurriculumId;
@@ -240,7 +240,7 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
         if (await _coursePairs.FirstOrDefaultAsync(
                 new CurriculumTransferCourseDuplicateSpecification(id, dto.OldCourseId, dto.NewCourseId),
                 cancellationToken) is not null)
-            throw new InvalidOperationException("คู่รายวิชานี้ถูกจับคู่ไว้แล้ว");
+            throw new BusinessRuleException("คู่รายวิชานี้ถูกจับคู่ไว้แล้ว");
 
         await _coursePairs.AddAsync(new CurriculumTransferCourse
         {
@@ -333,7 +333,7 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
                 new CurriculumTransferDuplicateSpecification(oldId, newId, excludeId),
                 cancellationToken) is not null)
         {
-            throw new InvalidOperationException("มีรายการเอกสารการเทียบสำหรับคู่หลักสูตรนี้อยู่แล้ว");
+            throw new BusinessRuleException("มีรายการเอกสารการเทียบสำหรับคู่หลักสูตรนี้อยู่แล้ว");
         }
     }
 
@@ -353,7 +353,7 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
 
         return result is "ACTIVE" or "INACTIVE"
             ? result
-            : throw new ArgumentException("Status must be ACTIVE or INACTIVE.");
+            : throw new ArgumentException("สถานะต้องเป็น ACTIVE หรือ INACTIVE");
     }
 
     private void DeletePhysicalFiles(IEnumerable<string> paths)

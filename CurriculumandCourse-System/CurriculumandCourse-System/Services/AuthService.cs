@@ -98,19 +98,19 @@ public sealed class AuthService : IAuthService
         Normalize(dto);
 
         if (string.IsNullOrWhiteSpace(dto.UserName))
-            throw new ArgumentException("UserName is required.");
+            throw new ArgumentException("กรุณากรอกชื่อผู้ใช้");
 
         if (string.IsNullOrWhiteSpace(dto.Email))
-            throw new ArgumentException("Email is required.");
+            throw new ArgumentException("กรุณากรอกอีเมล");
 
         if (string.IsNullOrWhiteSpace(dto.Password))
-            throw new ArgumentException("Password is required.");
+            throw new ArgumentException("กรุณากรอกรหัสผ่าน");
 
         if (await _userManager.FindByNameAsync(dto.UserName) is not null)
-            throw new InvalidOperationException($"UserName '{dto.UserName}' already exists.");
+            throw new BusinessRuleException($"ชื่อผู้ใช้ '{dto.UserName}' ถูกใช้งานแล้ว");
 
         if (await _userManager.FindByEmailAsync(dto.Email) is not null)
-            throw new InvalidOperationException($"Email '{dto.Email}' already exists.");
+            throw new BusinessRuleException($"อีเมล '{dto.Email}' ถูกใช้งานแล้ว");
 
         var user = new ApplicationUser
         {
@@ -164,7 +164,7 @@ public sealed class AuthService : IAuthService
 
         var userWithEmail = await _userManager.FindByEmailAsync(email);
         if (userWithEmail is not null && userWithEmail.Id != user.Id)
-            throw new InvalidOperationException("อีเมลนี้ถูกใช้งานโดยบัญชีอื่นแล้ว");
+            throw new BusinessRuleException("อีเมลนี้ถูกใช้งานโดยบัญชีอื่นแล้ว");
 
         user.Email = email;
         user.EmailConfirmed = true;
@@ -211,7 +211,7 @@ public sealed class AuthService : IAuthService
                 throw new ArgumentException("รหัสผ่านปัจจุบันไม่ถูกต้อง");
 
             var message = string.Join(", ", result.Errors.Select(error => error.Description));
-            throw new InvalidOperationException(message);
+            throw new BusinessRuleException(message);
         }
 
         user.UpdatedAt = DateTime.UtcNow;
@@ -484,6 +484,6 @@ public sealed class AuthService : IAuthService
             return;
 
         var message = string.Join(", ", result.Errors.Select(x => x.Description));
-        throw new InvalidOperationException(message);
+        throw new BusinessRuleException(message);
     }
 }

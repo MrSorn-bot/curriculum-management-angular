@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using Core.Interfaces;
+using CurriculumandCourse_System;
 using CurriculumandCourse_System.Constants;
 using CurriculumandCourse_System.Data;
 using CurriculumandCourse_System.Data.Seed;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -48,7 +50,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             builder.Configuration.GetValue("Auth:Lockout:Minutes", 15));
     })
     .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddErrorDescriber<ThaiIdentityErrorDescriber>();
 
 // JWT
 var jwtKey = builder.Configuration["Jwt:Key"]
@@ -163,7 +166,30 @@ builder.Services.AddSingleton<UploadStorage>();
 builder.Services.AddScoped<IFileUpload, FileUpload>();
 
 // Controllers / Swagger
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // A12: model validation ตอบเป็น ProblemDetails ภาษาอังกฤษ (title) — คงรูปแบบเดิมไว้ (errors ไม่เปลี่ยน)
+        // แต่เพิ่ม field "message" ภาษาไทย ซึ่ง Vue (message ?? title) และแอปมือถืออ่านเป็นอันดับแรก
+        var defaultFactory = options.InvalidModelStateResponseFactory;
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var result = defaultFactory(context);
+            if (result is ObjectResult { Value: ProblemDetails problem })
+            {
+                var fields = context.ModelState
+                    .Where(x => x.Value?.Errors.Count > 0)
+                    .Select(x => x.Key.TrimStart('$', '.'))
+                    .Where(x => x.Length > 0)
+                    .Distinct()
+                    .ToArray();
+                problem.Extensions["message"] = fields.Length == 0
+                    ? "ข้อมูลที่ส่งมาไม่ถูกต้อง"
+                    : "ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณาตรวจสอบ: " + string.Join(", ", fields);
+            }
+            return result;
+        };
+    });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -203,17 +229,24 @@ app.UseExceptionHandler(errorApp =>
             .GetRequiredService<ILoggerFactory>()
             .CreateLogger("ApiExceptionHandler");
 
+        // A13: แยกความผิดของผู้ใช้ (ข้อความแสดงได้) ออกจากความผิดพลาดภายใน (ซ่อนข้อความ + log)
+        // ลำดับสำคัญ: BusinessRuleException สืบทอดจาก InvalidOperationException จึงต้องมาก่อน
         var (statusCode, message) = error switch
         {
             ArgumentException => (StatusCodes.Status400BadRequest, error.Message),
-            InvalidOperationException => (StatusCodes.Status409Conflict, error.Message),
+            BusinessRuleException => (StatusCodes.Status409Conflict, error.Message),
+            KeyNotFoundException => (StatusCodes.Status404NotFound,
+                error is NotFoundException ? error.Message : "ไม่พบข้อมูลที่ต้องการ"),
+            DbUpdateConcurrencyException =>
+                (StatusCodes.Status409Conflict, "ข้อมูลถูกแก้ไขโดยผู้ใช้อื่นแล้ว กรุณาโหลดข้อมูลใหม่แล้วลองอีกครั้ง"),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
-                (StatusCodes.Status409Conflict, "A record with the same unique value already exists."),
+                (StatusCodes.Status409Conflict, "มีข้อมูลนี้อยู่ในระบบแล้ว (ข้อมูลซ้ำ)"),
             DbUpdateException { InnerException: SqlException { Number: 547 } sql } when sql.Message.Contains("CHECK constraint") =>
-                (StatusCodes.Status400BadRequest, "The value is not allowed by a database rule. The database may need the latest migration."),
+                (StatusCodes.Status400BadRequest, "ค่าที่ระบุไม่เป็นไปตามกฎของฐานข้อมูล (ฐานข้อมูลอาจต้องอัปเดต migration ล่าสุด)"),
             DbUpdateException { InnerException: SqlException { Number: 547 } } =>
-                (StatusCodes.Status409Conflict, "The record cannot be changed because it is still referenced by related data."),
-            _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
+                (StatusCodes.Status409Conflict, "ไม่สามารถแก้ไขหรือลบข้อมูลนี้ได้ เพราะยังมีข้อมูลอื่นอ้างอิงอยู่"),
+            // InvalidOperationException ทั่วไป (config หาย, EF ผิดพลาด ฯลฯ) ตกมาที่นี่ = 500
+            _ => (StatusCodes.Status500InternalServerError, "เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้งหรือติดต่อผู้ดูแลระบบ")
         };
 
         if (statusCode == StatusCodes.Status500InternalServerError)

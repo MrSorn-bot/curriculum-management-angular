@@ -95,7 +95,7 @@ public sealed class ComponentTypesController : ControllerBase
                 ? NoContent()
                 : NotFound();
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }

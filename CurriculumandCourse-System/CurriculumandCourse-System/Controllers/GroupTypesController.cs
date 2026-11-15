@@ -95,7 +95,7 @@ public sealed class GroupTypesController : ControllerBase
                 ? NoContent()
                 : NotFound();
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }

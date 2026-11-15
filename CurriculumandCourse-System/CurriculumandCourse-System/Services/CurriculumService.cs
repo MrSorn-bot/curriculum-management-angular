@@ -122,11 +122,11 @@ public sealed class CurriculumService : ICurriculumService
             return false;
 
         if (await _db.Majors.AnyAsync(x => x.CurriculumId == id, cancellationToken))
-            throw new InvalidOperationException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะยังมีสาขาวิชาอยู่ในหลักสูตร");
+            throw new BusinessRuleException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะยังมีสาขาวิชาอยู่ในหลักสูตร");
 
         if (await _db.CurriculumTransfers.AnyAsync(
                 x => x.OldCurriculumId == id || x.NewCurriculumId == id, cancellationToken))
-            throw new InvalidOperationException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะมีการเทียบโอนระหว่างหลักสูตรที่ใช้หลักสูตรนี้อยู่");
+            throw new BusinessRuleException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะมีการเทียบโอนระหว่างหลักสูตรที่ใช้หลักสูตรนี้อยู่");
 
         var filesToDelete = DocumentFileHelper.Split(entity.Tqf2FilePaths);
         _repository.Delete(entity);
@@ -222,8 +222,8 @@ public sealed class CurriculumService : ICurriculumService
         var duplicate = await _repository.FirstOrDefaultAsync(spec, cancellationToken);
 
         if (duplicate is not null)
-            throw new InvalidOperationException(
-                $"Curriculum code '{code}' for year {year} already exists.");
+            throw new BusinessRuleException(
+                $"รหัสหลักสูตร '{code}' ปี {year} มีอยู่แล้ว");
     }
 
     private static string NormalizeDegreeLevel(string? degreeLevel)
@@ -233,7 +233,7 @@ public sealed class CurriculumService : ICurriculumService
             : degreeLevel.Trim().ToUpperInvariant();
 
         if (value is not ("BACHELOR" or "MASTER" or "DOCTORATE"))
-            throw new ArgumentException("DegreeLevel must be BACHELOR, MASTER, or DOCTORATE.");
+            throw new ArgumentException("ระดับปริญญาต้องเป็น BACHELOR, MASTER หรือ DOCTORATE");
 
         return value;
     }
@@ -245,7 +245,7 @@ public sealed class CurriculumService : ICurriculumService
             : status.Trim().ToUpperInvariant();
 
         if (value is not ("ACTIVE" or "INACTIVE"))
-            throw new ArgumentException("Status must be ACTIVE or INACTIVE.");
+            throw new ArgumentException("สถานะต้องเป็น ACTIVE หรือ INACTIVE");
 
         return value;
     }

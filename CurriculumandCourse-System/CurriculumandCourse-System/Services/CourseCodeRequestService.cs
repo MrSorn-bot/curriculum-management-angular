@@ -125,7 +125,7 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
     private async Task EnsureCourseExistsAsync(int courseId, CancellationToken cancellationToken)
     {
         if (await _courseRepository.GetByIdAsync(courseId, cancellationToken) is null)
-            throw new ArgumentException($"CourseId '{courseId}' does not exist.");
+            throw new ArgumentException($"ไม่พบรายวิชารหัส {courseId}");
     }
 
     private async Task EnsureNotDuplicateAsync(
@@ -138,13 +138,13 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
             new DuplicateCourseCodeRequestSpecification(courseId, requesterUnit.Trim(), excludeId),
             cancellationToken);
         if (duplicate is not null)
-            throw new ArgumentException("This course already has a usage record for the specified unit.");
+            throw new ArgumentException("รายวิชานี้มีคำขอใช้ของหน่วยงานนี้อยู่แล้ว");
     }
 
     private static void Validate(int courseId, string requesterUnit)
     {
-        if (courseId <= 0) throw new ArgumentException("CourseId is invalid.");
-        if (string.IsNullOrWhiteSpace(requesterUnit)) throw new ArgumentException("RequesterUnit is required.");
+        if (courseId <= 0) throw new ArgumentException("รายวิชาที่ระบุไม่ถูกต้อง");
+        if (string.IsNullOrWhiteSpace(requesterUnit)) throw new ArgumentException("กรุณาระบุหน่วยงานที่ขอใช้");
     }
 
     private static void NormalizeQuery(CourseCodeRequestQueryParams query)
