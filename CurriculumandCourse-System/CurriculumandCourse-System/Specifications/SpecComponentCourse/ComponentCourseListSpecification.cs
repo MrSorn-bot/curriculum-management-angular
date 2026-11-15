@@ -30,16 +30,16 @@ public sealed class ComponentCourseListSpecification
         var descending = string.Equals(query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
         switch (sortBy)
         {
-            case "courseCode": if (descending) ApplyOrderByDescending(cc => cc.Course.CourseCode); else ApplyOrderBy(cc => cc.Course.CourseCode); break;
+            case "courseCode": if (descending) ApplyOrderByDescending(cc => cc.Course.CourseCode!); else ApplyOrderBy(cc => cc.Course.CourseCode!); break;
             case "courseNameTh": if (descending) ApplyOrderByDescending(cc => cc.Course.CourseNameTh); else ApplyOrderBy(cc => cc.Course.CourseNameTh); break;
             case "credit": if (descending) ApplyOrderByDescending(cc => cc.Course.Credit); else ApplyOrderBy(cc => cc.Course.Credit); break;
             case "courseType": if (descending) ApplyOrderByDescending(cc => cc.Course.CourseType); else ApplyOrderBy(cc => cc.Course.CourseType); break;
-            case "courseCodeDesc": ApplyOrderByDescending(cc => cc.Course.CourseCode); break;
+            case "courseCodeDesc": ApplyOrderByDescending(cc => cc.Course.CourseCode!); break;
             case "courseNameAsc": ApplyOrderBy(cc => cc.Course.CourseNameTh); break;
             case "courseNameDesc": ApplyOrderByDescending(cc => cc.Course.CourseNameTh); break;
             case "creditsAsc": ApplyOrderBy(cc => cc.Course.Credit); break;
             case "creditsDesc": ApplyOrderByDescending(cc => cc.Course.Credit); break;
-            default: ApplyOrderBy(cc => cc.Course.CourseCode); break;
+            default: ApplyOrderBy(cc => cc.Course.CourseCode!); break;
         }
         ApplyPaging(query.Skip(), query.PageSize);
         ApplySelect(cc => new ComponentCourseDto

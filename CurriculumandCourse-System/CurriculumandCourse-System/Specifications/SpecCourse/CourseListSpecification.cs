@@ -34,7 +34,7 @@ public sealed class CourseListSpecification
         switch (query.Sort)
         {
             case "courseCodeDesc":
-                ApplyOrderByDescending(c => c.CourseCode);
+                ApplyOrderByDescending(c => c.CourseCode!);
                 break;
 
             case "courseNameAsc":
@@ -61,7 +61,7 @@ public sealed class CourseListSpecification
                 break;
 
             default:
-                ApplyOrderBy(c => c.CourseCode);
+                ApplyOrderBy(c => c.CourseCode!);
                 break;
         }
 

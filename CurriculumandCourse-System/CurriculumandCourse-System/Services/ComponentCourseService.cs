@@ -74,7 +74,7 @@ public sealed class ComponentCourseService : IComponentCourseService
 
         var isFreeElective = await _db.ComponentGroups
             .Where(x => x.ComponentGroupId == dto.ComponentGroupId)
-            .Select(x => x.GroupType.ComponentType.IsFreeElective)
+            .Select(x => x.GroupType.ComponentType!.IsFreeElective) // translated to SQL; FK is required
             .SingleAsync(cancellationToken);
 
         if (isFreeElective)

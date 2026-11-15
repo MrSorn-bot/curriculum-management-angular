@@ -141,7 +141,11 @@ public sealed class ComponentGroupCopyService : IComponentGroupCopyService
                     }
                 }
 
-                if (!sourceGroup.GroupType.ComponentType.IsFreeElective && sourceGroup.ComponentCourses.Count > 0)
+                // Loaded via Include(GroupType).ThenInclude(ComponentType) and the FK is required.
+                var sourceComponentType = sourceGroup.GroupType.ComponentType
+                    ?? throw new InvalidOperationException("The group type is missing its component type.");
+
+                if (!sourceComponentType.IsFreeElective && sourceGroup.ComponentCourses.Count > 0)
                 {
                     foreach (var relation in sourceGroup.ComponentCourses)
                     {
