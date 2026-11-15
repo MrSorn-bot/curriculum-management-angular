@@ -1,6 +1,7 @@
 using CurriculumManagement.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace CurriculumandCourse_System.Data
 {
@@ -13,6 +14,17 @@ namespace CurriculumandCourse_System.Data
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            // ค่าเวลาที่บันทึกด้วย DateTime.UtcNow จะถูกอ่านกลับจาก SQL Server เป็น Kind=Unspecified
+            // แล้ว serialize ออกไปโดยไม่มี "Z" ทำให้ client (UTC+7) แสดงเวลาคลาด 7 ชั่วโมง
+            // ระบุให้ชัดว่าเป็น UTC (ไม่เปลี่ยน schema ไม่ต้องมี migration)
+            // RequestDate ของ CourseCodeRequest เป็น "วันที่" ที่ผู้ใช้กรอก ไม่ใช่เวลา UTC จึงไม่แปลง
+            var utc = new ValueConverter<DateTime, DateTime>(
+                value => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value,
+                value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+            builder.Entity<ApplicationUser>().Property(x => x.CreatedAt).HasConversion(utc);
+            builder.Entity<ApplicationUser>().Property(x => x.UpdatedAt).HasConversion(utc);
+
             builder.Entity<Curriculum>()
                 .ToTable(t => t.HasCheckConstraint(
                     "CK_Curriculum_DegreeLevel",
