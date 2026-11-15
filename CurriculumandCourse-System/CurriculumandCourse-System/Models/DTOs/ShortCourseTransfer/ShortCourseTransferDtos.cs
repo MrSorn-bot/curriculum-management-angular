@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using System.ComponentModel.DataAnnotations;
 
 namespace CurriculumandCourse_System.Models.DTOs.ShortCourseTransfer;
@@ -82,7 +83,7 @@ public sealed class TargetCourseOptionDto
     public bool AlreadyAdded { get; set; }
 }
 
-public sealed class ShortCourseTransferQueryParams
+public sealed class ShortCourseTransferQueryParams : PagingQueryParams
 {
     public int? SourceCourseId { get; set; }
     public int? TargetCourseId { get; set; }
@@ -90,16 +91,12 @@ public sealed class ShortCourseTransferQueryParams
     public string? Search { get; set; }
     public string? SortBy { get; set; }
     public string? SortDirection { get; set; }
-    public int PageIndex { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
 }
 
-public sealed class ShortCourseTransferSourceQueryParams
+public sealed class ShortCourseTransferSourceQueryParams : PagingQueryParams
 {
     public string? Search { get; set; }
     public string? Status { get; set; }
     public string? SortBy { get; set; }
     public string? SortDirection { get; set; }
-    public int PageIndex { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
 }
