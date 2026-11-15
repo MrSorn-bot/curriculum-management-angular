@@ -188,6 +188,9 @@ public sealed class MajorService : IMajorService
         if (entity is null)
             return false;
 
+        if (await _db.ComponentGroups.AnyAsync(x => x.MajorId == id, cancellationToken))
+            throw new InvalidOperationException("ไม่สามารถลบสาขาวิชานี้ได้ เพราะยังมีกลุ่มวิชาในโครงสร้างหลักสูตรอยู่");
+
         var filesToDelete = DocumentFileHelper.Split(entity.CareerFilePaths).ToArray();
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
