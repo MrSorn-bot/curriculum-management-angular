@@ -35,16 +35,8 @@ public sealed class CurriculumService : ICurriculumService
         var data = await _repository.ListAsync<CurriculumDto>(spec, cancellationToken);
         var totalCount = await _repository.CountAsync(spec, cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<CurriculumDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<CurriculumDto?> GetByIdAsync(

@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumManagement.Models;
 using CurriculumandCourse_System.Models.DTOs.Curriculum;
@@ -35,9 +36,7 @@ public sealed class CurriculumListSpecification : BaseSpecification<CurriculumMa
                 break;
         }
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
 
         ApplySelect(c => new CurriculumDto
         {

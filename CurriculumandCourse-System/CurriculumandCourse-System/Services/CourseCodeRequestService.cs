@@ -52,13 +52,7 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
         var data = await _requestRepository.ListAsync<CourseCodeRequestDto>(spec, cancellationToken);
         var totalCount = await _requestRepository.CountAsync(spec, cancellationToken);
 
-        return new PagedResult<CourseCodeRequestDto>
-        {
-            PageIndex = query.PageIndex < 1 ? 1 : query.PageIndex,
-            PageSize = query.PageSize < 1 ? 20 : query.PageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<CourseCodeRequestDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

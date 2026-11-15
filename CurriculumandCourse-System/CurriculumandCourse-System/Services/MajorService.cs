@@ -43,16 +43,8 @@ public sealed class MajorService : IMajorService
         var data = await _majorRepository.ListAsync<MajorDto>(spec, cancellationToken);
         var totalCount = await _majorRepository.CountAsync(spec, cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<MajorDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<MajorDto?> GetByIdAsync(
