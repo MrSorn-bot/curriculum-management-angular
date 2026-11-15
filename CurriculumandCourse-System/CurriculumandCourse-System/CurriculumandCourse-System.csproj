@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CurriculumandCourse-System.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\..\CurriculumandCourse-Vue\src\assets\fonts\Sarabun-Regular.ttf">
       <Link>wwwroot/fonts/Sarabun-Regular.ttf</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
