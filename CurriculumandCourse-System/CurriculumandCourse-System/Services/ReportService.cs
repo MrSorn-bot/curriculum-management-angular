@@ -788,73 +788,56 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
         _ => value
     };
 
-    private async Task<List<CurriculumReportDto>> AllCurriculums(ReportQueryParams q, CancellationToken ct)
-    {
-        var exportQuery = CloneForExport(q);
-        var result = new List<CurriculumReportDto>();
-        PagedResult<CurriculumReportDto> page;
-        do
-        {
-            page = await GetCurriculumsAsync(exportQuery, ct);
-            result.AddRange(page.Data);
-            exportQuery.PageIndex++;
-        } while (result.Count < page.TotalCount);
-        return result;
-    }
+    private Task<List<CurriculumReportDto>> AllCurriculums(ReportQueryParams q, CancellationToken ct) =>
+        CollectAllPagesAsync(q, GetCurriculumsAsync, ct);
 
-    private async Task<List<CourseReportDto>> AllCourses(ReportQueryParams q, CancellationToken ct)
-    {
-        var exportQuery = CloneForExport(q);
-        var result = new List<CourseReportDto>();
-        PagedResult<CourseReportDto> page;
-        do
-        {
-            page = await GetCoursesAsync(exportQuery, ct);
-            result.AddRange(page.Data);
-            exportQuery.PageIndex++;
-        } while (result.Count < page.TotalCount);
-        return result;
-    }
+    private Task<List<CourseReportDto>> AllCourses(ReportQueryParams q, CancellationToken ct) =>
+        CollectAllPagesAsync(q, GetCoursesAsync, ct);
 
-    private async Task<List<ShortCourseReportDto>> AllShortCourses(ReportQueryParams q, CancellationToken ct)
-    {
-        var exportQuery = CloneForExport(q);
-        var result = new List<ShortCourseReportDto>();
-        PagedResult<ShortCourseReportDto> page;
-        do
-        {
-            page = await GetShortCoursesAsync(exportQuery, ct);
-            result.AddRange(page.Data);
-            exportQuery.PageIndex++;
-        } while (result.Count < page.TotalCount);
-        return result;
-    }
+    private Task<List<ShortCourseReportDto>> AllShortCourses(ReportQueryParams q, CancellationToken ct) =>
+        CollectAllPagesAsync(q, GetShortCoursesAsync, ct);
 
-    private async Task<List<CurriculumTransferReportDto>> AllTransfers(ReportQueryParams q, CancellationToken ct)
-    {
-        var exportQuery = CloneForExport(q);
-        var result = new List<CurriculumTransferReportDto>();
-        PagedResult<CurriculumTransferReportDto> page;
-        do
-        {
-            page = await GetCurriculumTransfersAsync(exportQuery, ct);
-            result.AddRange(page.Data);
-            exportQuery.PageIndex++;
-        } while (result.Count < page.TotalCount);
-        return result;
-    }
+    private Task<List<CurriculumTransferReportDto>> AllTransfers(ReportQueryParams q, CancellationToken ct) =>
+        CollectAllPagesAsync(q, GetCurriculumTransfersAsync, ct);
 
-    private async Task<List<CreditTransferReportDto>> AllCredits(ReportQueryParams q, CancellationToken ct)
+    private Task<List<CreditTransferReportDto>> AllCredits(ReportQueryParams q, CancellationToken ct) =>
+        CollectAllPagesAsync(q, GetCreditTransfersAsync, ct);
+
+    /// <summary>Upper bound on rows in one PDF export (200 pages of 100).</summary>
+    internal const int MaxExportRows = 20_000;
+
+    /// <summary>
+    /// Reads every page of a report for PDF export. Stops on an empty page (rows deleted mid-export,
+    /// or a count that does not match the data) and refuses exports above <see cref="MaxExportRows"/>,
+    /// so it can never loop forever.
+    /// </summary>
+    internal static async Task<List<T>> CollectAllPagesAsync<T>(
+        ReportQueryParams q,
+        Func<ReportQueryParams, CancellationToken, Task<PagedResult<T>>> fetchPage,
+        CancellationToken ct)
     {
         var exportQuery = CloneForExport(q);
-        var result = new List<CreditTransferReportDto>();
-        PagedResult<CreditTransferReportDto> page;
-        do
+        var maxPages = MaxExportRows / exportQuery.PageSize;
+        var result = new List<T>();
+
+        for (var pageNumber = 1; pageNumber <= maxPages; pageNumber++)
         {
-            page = await GetCreditTransfersAsync(exportQuery, ct);
+            var page = await fetchPage(exportQuery, ct);
+
+            if (page.TotalCount > MaxExportRows)
+                throw new ArgumentException(
+                    $"ข้อมูลมีมากเกินกว่าจะส่งออกเป็น PDF ไฟล์เดียว (สูงสุด {MaxExportRows:N0} รายการ) กรุณากรองข้อมูลให้แคบลง");
+
+            if (page.Data.Count == 0)
+                break;
+
             result.AddRange(page.Data);
+            if (result.Count >= page.TotalCount)
+                break;
+
             exportQuery.PageIndex++;
-        } while (result.Count < page.TotalCount);
+        }
+
         return result;
     }
 
