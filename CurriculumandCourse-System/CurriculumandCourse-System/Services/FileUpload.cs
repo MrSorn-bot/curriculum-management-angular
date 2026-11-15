@@ -4,11 +4,11 @@ namespace CurriculumandCourse_System.Services;
 
 public sealed class FileUpload : IFileUpload
 {
-    private readonly IWebHostEnvironment _environment;
+    private readonly UploadStorage _storage;
 
-    public FileUpload(IWebHostEnvironment environment)
+    public FileUpload(UploadStorage storage)
     {
-        _environment = environment;
+        _storage = storage;
     }
 
     public async Task<string> UploadFileAsync(
@@ -20,8 +20,7 @@ public sealed class FileUpload : IFileUpload
             throw new ArgumentException("File is empty.");
 
         var normalizedFolder = NormalizeFolder(folder);
-        var webRoot = GetWebRoot();
-        var folderPath = SafeCombine(webRoot, normalizedFolder);
+        var folderPath = _storage.ToPhysicalPath(normalizedFolder);
         Directory.CreateDirectory(folderPath);
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
@@ -36,7 +35,7 @@ public sealed class FileUpload : IFileUpload
             FileShare.None);
         await file.CopyToAsync(stream, cancellationToken);
 
-        return $"/{normalizedFolder.Replace('\\', '/')}/{fileName}";
+        return $"/{normalizedFolder}/{fileName}";
     }
 
     public bool DeleteFile(string filePath)
@@ -44,28 +43,22 @@ public sealed class FileUpload : IFileUpload
         if (string.IsNullOrWhiteSpace(filePath))
             return false;
 
-        var relativePath = filePath.Trim().TrimStart('/', '\\');
-        if (relativePath.Length == 0)
+        string fullPath;
+        try
+        {
+            fullPath = _storage.ToPhysicalPath(filePath);
+        }
+        catch (ArgumentException)
+        {
+            // Only files under /uploads can ever be deleted through here.
             return false;
-
-        var webRoot = GetWebRoot();
-        var fullPath = SafeCombine(webRoot, relativePath);
+        }
 
         if (!File.Exists(fullPath))
             return false;
 
         File.Delete(fullPath);
         return true;
-    }
-
-    private string GetWebRoot()
-    {
-        var webRoot = string.IsNullOrWhiteSpace(_environment.WebRootPath)
-            ? Path.Combine(_environment.ContentRootPath, "wwwroot")
-            : _environment.WebRootPath;
-
-        Directory.CreateDirectory(webRoot);
-        return Path.GetFullPath(webRoot);
     }
 
     private static string NormalizeFolder(string folder)
@@ -82,20 +75,8 @@ public sealed class FileUpload : IFileUpload
         if (parts.Length == 0 || parts.Any(part => part is "." or ".."))
             throw new ArgumentException("Invalid upload folder.");
 
-        return string.Join(Path.DirectorySeparatorChar, parts);
-    }
-
-    private static string SafeCombine(string root, string relativePath)
-    {
-        var rootFullPath = Path.GetFullPath(root)
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-
-        var candidate = Path.GetFullPath(Path.Combine(rootFullPath, relativePath));
-        if (!candidate.StartsWith(rootFullPath, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Invalid file path.");
-
-        return candidate;
+        // URL form ("uploads/a/b"); UploadStorage maps it to disk.
+        return string.Join('/', parts);
     }
 
     private static string SanitizeFileName(string value)
