@@ -236,3 +236,6 @@ app.MapControllers();
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+// เปิดให้โปรเจกต์เทสต์ (WebApplicationFactory<Program>) อ้างถึงได้
+public partial class Program { }
