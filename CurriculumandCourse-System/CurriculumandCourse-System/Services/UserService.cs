@@ -12,13 +12,16 @@ public sealed class UserService : IUserService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly UserSessionValidator _sessions;
 
     public UserService(
         UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager)
+        RoleManager<IdentityRole> roleManager,
+        UserSessionValidator sessions)
     {
         _userManager = userManager;
         _roleManager = roleManager;
+        _sessions = sessions;
     }
 
     public async Task<PagedResult<UserDto>> GetAllAsync(
@@ -156,6 +159,9 @@ public sealed class UserService : IUserService
         user.UpdatedAt = DateTime.UtcNow;
         ThrowIfFailed(await _userManager.UpdateAsync(user));
 
+        // Old tokens still carry the old role claims; force a fresh login.
+        await _sessions.RevokeTokensAsync(user);
+
         return await MapToDtoAsync(user);
     }
 
@@ -168,9 +174,15 @@ public sealed class UserService : IUserService
         if (user is null)
             return null;
 
+        var wasActive = user.IsActive;
         user.IsActive = dto.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
         ThrowIfFailed(await _userManager.UpdateAsync(user));
+
+        if (wasActive && !dto.IsActive)
+            await _sessions.RevokeTokensAsync(user);
+        else
+            _sessions.Invalidate(user.Id);
 
         return await MapToDtoAsync(user);
     }
@@ -184,6 +196,7 @@ public sealed class UserService : IUserService
             return false;
 
         ThrowIfFailed(await _userManager.DeleteAsync(user));
+        _sessions.Invalidate(user.Id);
         return true;
     }
 
