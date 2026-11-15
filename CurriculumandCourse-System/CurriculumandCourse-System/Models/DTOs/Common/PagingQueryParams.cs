@@ -26,3 +26,19 @@ public abstract class PagingQueryParams
         set => _pageSize = value < 1 ? DefaultPageSize : Math.Min(value, MaxPageSize);
     }
 }
+
+/// <summary>Shared paging helpers, so services and specifications do not repeat the arithmetic.</summary>
+public static class Paging
+{
+    /// <summary>Rows to skip for the current page. A method (not a property) so model binding ignores it.</summary>
+    public static int Skip(this PagingQueryParams query) => (query.PageIndex - 1) * query.PageSize;
+
+    /// <summary>Builds the response with the page index/size that were actually used.</summary>
+    public static PagedResult<T> Create<T>(PagingQueryParams query, int totalCount, IReadOnlyList<T> data) => new()
+    {
+        PageIndex = query.PageIndex,
+        PageSize = query.PageSize,
+        TotalCount = totalCount,
+        Data = data
+    };
+}

@@ -38,13 +38,10 @@ public sealed class CurriculumTransferService : ICurriculumTransferService
         Normalize(query);
         var spec = new CurriculumTransferListSpecification(query);
 
-        return new PagedResult<CurriculumTransferDto>
-        {
-            PageIndex = Math.Max(1, query.PageIndex),
-            PageSize = Math.Max(1, query.PageSize),
-            TotalCount = await _repository.CountAsync(spec, cancellationToken),
-            Data = await _repository.ListAsync<CurriculumTransferDto>(spec, cancellationToken)
-        };
+        return Paging.Create(
+            query,
+            await _repository.CountAsync(spec, cancellationToken),
+            await _repository.ListAsync<CurriculumTransferDto>(spec, cancellationToken));
     }
 
     public Task<CurriculumTransferDto?> GetByIdAsync(

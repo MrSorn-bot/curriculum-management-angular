@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.ComponentCourse;
 
@@ -40,9 +41,7 @@ public sealed class ComponentCourseListSpecification
             case "creditsDesc": ApplyOrderByDescending(cc => cc.Course.Credit); break;
             default: ApplyOrderBy(cc => cc.Course.CourseCode); break;
         }
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
         ApplySelect(cc => new ComponentCourseDto
         {
             ComponentGroupId = cc.ComponentGroupId, CourseId = cc.CourseId,

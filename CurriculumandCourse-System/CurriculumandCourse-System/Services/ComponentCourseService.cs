@@ -43,16 +43,8 @@ public sealed class ComponentCourseService : IComponentCourseService
             spec,
             cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<ComponentCourseDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<ComponentCourseDto?> GetByKeyAsync(

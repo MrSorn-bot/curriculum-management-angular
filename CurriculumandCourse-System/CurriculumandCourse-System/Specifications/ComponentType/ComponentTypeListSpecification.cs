@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.ComponentType;
 
@@ -27,10 +28,8 @@ public sealed class ComponentTypeListSpecification
                 break;
         }
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
 
         ApplySelect(x => new ComponentTypeDto
         {

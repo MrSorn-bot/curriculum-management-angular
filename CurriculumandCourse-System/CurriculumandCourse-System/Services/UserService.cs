@@ -34,8 +34,6 @@ public sealed class UserService : IUserService
     {
         Normalize(query);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
         var usersQuery = _userManager.Users.AsNoTracking();
 
@@ -81,8 +79,8 @@ public sealed class UserService : IUserService
 
         var totalCount = filteredUsers.Count;
         var pageUsers = filteredUsers
-            .Skip((pageIndex - 1) * pageSize)
-            .Take(pageSize)
+            .Skip(query.Skip())
+            .Take(query.PageSize)
             .ToList();
 
         var data = new List<UserDto>();
@@ -91,13 +89,7 @@ public sealed class UserService : IUserService
             data.Add(await MapToDtoAsync(user));
         }
 
-        return new PagedResult<UserDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public async Task<UserDto?> GetByIdAsync(

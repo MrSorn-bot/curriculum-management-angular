@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.ComponentGroup;
 
@@ -31,9 +32,7 @@ public sealed class ComponentGroupListSpecification
             case "groupTypeDesc": ApplyOrderByDescending(g => g.GroupType.GroupTypeNameTh); break;
             default: ApplyOrderBy(g => g.SortOrder); break;
         }
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
         ApplySelect(g => new ComponentGroupDto
         {
             ComponentGroupId = g.ComponentGroupId,

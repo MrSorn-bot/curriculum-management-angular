@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.CurriculumTransfer;
 using Model = CurriculumManagement.Models.CurriculumTransfer;
@@ -45,9 +46,7 @@ public sealed class CurriculumTransferListSpecification : BaseSpecification<Mode
         else
             ApplyOrderBy(x => x.OldCurriculum.CurriculumYear);
 
-        var page = q.PageIndex < 1 ? 1 : q.PageIndex;
-        var size = q.PageSize < 1 ? 20 : q.PageSize;
-        ApplyPaging((page - 1) * size, size);
+        ApplyPaging(q.Skip(), q.PageSize);
 
         ApplySelect(x => new CurriculumTransferDto
         {

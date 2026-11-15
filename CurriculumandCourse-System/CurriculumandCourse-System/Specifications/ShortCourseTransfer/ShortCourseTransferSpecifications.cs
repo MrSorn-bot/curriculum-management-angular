@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.ShortCourseTransfer;
 using CurriculumManagement.Models;
@@ -65,9 +66,7 @@ public sealed class ShortCourseTransferListSpecification : BaseSpecification<Mod
             case "shortCourseTransferId": if (descending) ApplyOrderByDescending(x => x.ShortCourseTransferId); else ApplyOrderBy(x => x.ShortCourseTransferId); break;
             default: ApplyOrderByDescending(x => x.ShortCourseTransferId); break;
         }
-        var page = q.PageIndex < 1 ? 1 : q.PageIndex;
-        var size = q.PageSize < 1 ? 20 : q.PageSize;
-        ApplyPaging((page - 1) * size, size);
+        ApplyPaging(q.Skip(), q.PageSize);
         ApplySelect(x => new ShortCourseTransferDto
         {
             ShortCourseTransferId = x.ShortCourseTransferId,
