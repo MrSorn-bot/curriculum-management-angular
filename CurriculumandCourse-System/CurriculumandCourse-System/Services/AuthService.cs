@@ -17,6 +17,7 @@ public sealed class AuthService : IAuthService
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
+    private readonly UserSessionValidator _sessions;
 
     private const long MaxProfileImageSize = 5 * 1024 * 1024;
     private const string ProfileImageUrlPrefix = "/uploads/profiles/";
@@ -33,12 +34,14 @@ public sealed class AuthService : IAuthService
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        UserSessionValidator sessions)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
         _environment = environment;
+        _sessions = sessions;
     }
 
     public async Task<AuthResponseDto> LoginAsync(
@@ -197,6 +200,11 @@ public sealed class AuthService : IAuthService
         user.UpdatedAt = DateTime.UtcNow;
         var updateResult = await _userManager.UpdateAsync(user);
         ThrowIfFailed(updateResult);
+
+        // ChangePasswordAsync already rotated the security stamp, so every token issued
+        // before this point (including the caller's) is now rejected. Drop the cache so it
+        // takes effect on the next request.
+        _sessions.Invalidate(user.Id);
     }
 
     public async Task<string?> UploadProfileImageAsync(
@@ -274,6 +282,10 @@ public sealed class AuthService : IAuthService
         ApplicationUser user,
         bool rememberMe)
     {
+        // Accounts created outside UserManager may have no stamp yet; tokens need one.
+        if (string.IsNullOrEmpty(user.SecurityStamp))
+            ThrowIfFailed(await _userManager.UpdateSecurityStampAsync(user));
+
         var roles = await _userManager.GetRolesAsync(user);
         var expiresAt = rememberMe
             ? DateTime.UtcNow.AddDays(GetRememberMeDays())
@@ -286,6 +298,7 @@ public sealed class AuthService : IAuthService
             new(ClaimTypes.Name, user.UserName ?? string.Empty),
             new(ClaimTypes.Email, user.Email ?? string.Empty),
             new("fullName", user.FullName ?? string.Empty),
+            new(UserSessionValidator.SecurityStampClaimType, user.SecurityStamp!),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

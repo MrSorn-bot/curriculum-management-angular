@@ -70,7 +70,23 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey))
     };
+
+    // ลายเซ็นถูกต้องอย่างเดียวไม่พอ: ผู้ใช้ต้องยังมีอยู่ ยัง active ไม่ถูกล็อก
+    // และ security stamp ต้องตรงกับตอนออก token (เปลี่ยน role/ปิดใช้งาน/เปลี่ยนรหัสผ่าน = token เก่าใช้ไม่ได้)
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var validator = context.HttpContext.RequestServices.GetRequiredService<UserSessionValidator>();
+            var failure = await validator.ValidateAsync(context.Principal!);
+            if (failure is not null)
+                context.Fail(failure);
+        }
+    };
 });
+
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<UserSessionValidator>();
 
 // Policies
 builder.Services.AddAuthorization(options =>
