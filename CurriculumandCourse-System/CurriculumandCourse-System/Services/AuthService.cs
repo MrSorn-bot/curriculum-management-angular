@@ -18,6 +18,10 @@ public sealed class AuthService : IAuthService
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
     private readonly UserSessionValidator _sessions;
+    private readonly UnknownLoginAttemptTracker _unknownLoginAttempts;
+
+    private const string InvalidCredentialsMessage = "ชื่อผู้ใช้/อีเมล หรือรหัสผ่านไม่ถูกต้อง";
+    private const string LockedOutMessage = "เข้าสู่ระบบผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง";
 
     private const long MaxProfileImageSize = 5 * 1024 * 1024;
     private const string ProfileImageUrlPrefix = "/uploads/profiles/";
@@ -35,13 +39,15 @@ public sealed class AuthService : IAuthService
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
         IWebHostEnvironment environment,
-        UserSessionValidator sessions)
+        UserSessionValidator sessions,
+        UnknownLoginAttemptTracker unknownLoginAttempts)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
         _environment = environment;
         _sessions = sessions;
+        _unknownLoginAttempts = unknownLoginAttempts;
     }
 
     public async Task<AuthResponseDto> LoginAsync(
@@ -51,25 +57,36 @@ public sealed class AuthService : IAuthService
         Normalize(dto);
 
         if (string.IsNullOrWhiteSpace(dto.UserNameOrEmail))
-            throw new ArgumentException("UserNameOrEmail is required.");
+            throw new ArgumentException("กรุณากรอกชื่อผู้ใช้หรืออีเมล");
 
         if (string.IsNullOrWhiteSpace(dto.Password))
-            throw new ArgumentException("Password is required.");
+            throw new ArgumentException("กรุณากรอกรหัสผ่าน");
 
         var user = await FindByUserNameOrEmailAsync(dto.UserNameOrEmail);
         if (user is null)
-            throw new UnauthorizedAccessException("Invalid username/email or password.");
+        {
+            // Unknown names get the same lockout behaviour as real accounts, so the
+            // responses never reveal whether a username exists.
+            if (_unknownLoginAttempts.RegisterFailure(dto.UserNameOrEmail))
+                throw new UnauthorizedAccessException(LockedOutMessage);
+            throw new UnauthorizedAccessException(InvalidCredentialsMessage);
+        }
 
-        if (IsUserLocked(user))
-            throw new UnauthorizedAccessException("This user is inactive or locked.");
-
+        // A6: count failures and lock the account (IdentityOptions.Lockout in Program.cs).
         var result = await _signInManager.CheckPasswordSignInAsync(
             user,
             dto.Password,
-            lockoutOnFailure: false);
+            lockoutOnFailure: true);
+
+        if (result.IsLockedOut)
+            throw new UnauthorizedAccessException(LockedOutMessage);
 
         if (!result.Succeeded)
-            throw new UnauthorizedAccessException("Invalid username/email or password.");
+            throw new UnauthorizedAccessException(InvalidCredentialsMessage);
+
+        // Only someone who knows the password learns that the account is disabled.
+        if (!user.IsActive)
+            throw new UnauthorizedAccessException("บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ");
 
         return await CreateAuthResponseAsync(user, dto.RememberMe);
     }
