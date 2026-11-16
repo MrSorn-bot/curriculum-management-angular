@@ -5,9 +5,12 @@ public sealed class LecturerMajorRoleDto
     public int LecturerMajorRoleId { get; set; }
 
     public int LecturerId { get; set; }
+    public string? PrefixTh { get; set; }
     public string LecturerNameTh { get; set; } = string.Empty;
     public string? LecturerNameEn { get; set; }
     public string? AcademicRank { get; set; }
+    public string? LecturerImagePath { get; set; }
+    public string LecturerStatus { get; set; } = string.Empty;
 
     public int MajorId { get; set; }
     public string MajorNameTh { get; set; } = string.Empty;

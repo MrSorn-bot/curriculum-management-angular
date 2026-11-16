@@ -344,6 +344,11 @@ const toggleGroup = (
       item.groupTypeId,
     )
   ) {
+    console.warn('[ComponentGroup:form] Selection blocked because group already exists', {
+      majorId: form.majorId,
+      groupTypeId: item.groupTypeId,
+      selectedGroupTypeIds: Object.keys(selectedGroups).map(Number),
+    })
     return
   }
 
@@ -361,12 +366,24 @@ const toggleGroup = (
       }
     }
 
+    console.info('[ComponentGroup:form] Selection changed', {
+      groupTypeId: item.groupTypeId,
+      checked,
+      selectedGroupTypeIds: Object.keys(selectedGroups).map(Number),
+    })
+
     return
   }
 
   delete selectedGroups[
     item.groupTypeId
   ]
+
+  console.info('[ComponentGroup:form] Selection changed', {
+    groupTypeId: item.groupTypeId,
+    checked,
+    selectedGroupTypeIds: Object.keys(selectedGroups).map(Number),
+  })
 }
 
 const removeSelectedGroup = (
@@ -643,147 +660,105 @@ const editGroupOptions =
    VALIDATE MULTIPLE
 ========================================================= */
 
-const validateSelectedGroups =
-  () => {
-    if (
-      selectedCount.value === 0
-    ) {
-      alert.error(
-        'กรุณาเลือกกลุ่มวิชาอย่างน้อย 1 กลุ่ม',
-      )
+const validateSelectedGroups = () => {
+  const entries = Object.entries(selectedGroups)
 
+  if (entries.length === 0) {
+    alert.error('กรุณาเลือกกลุ่มวิชาอย่างน้อย 1 กลุ่ม')
+    return false
+  }
+
+  for (const [key, selection] of entries) {
+    const id = Number(key)
+    const name =
+      groupTypes.value.find((g) => g.groupTypeId === id)?.groupTypeNameTh ?? `#${id}`
+
+    if (selection.minCredits === null || Number(selection.minCredits) < 0) {
+      alert.error(`หน่วยกิตขั้นต่ำของ "${name}" ไม่ถูกต้อง`)
       return false
     }
 
-    for (
-      const item of
-      selectedGroupItems.value
-    ) {
-      if (
-        item.selection
-          .minCredits ===
-          null ||
-        Number(
-          item.selection
-            .minCredits,
-        ) < 0
-      ) {
-        alert.error(
-          `หน่วยกิตขั้นต่ำของ "${item.groupTypeNameTh}" ไม่ถูกต้อง`,
-        )
-
-        return false
-      }
-
-      if (
-        isGroupExisting(
-          item.groupTypeId,
-        )
-      ) {
-        alert.error(
-          `"${item.groupTypeNameTh}" มีอยู่ในสาขานี้แล้ว`,
-        )
-
-        return false
-      }
+    if (isGroupExisting(id)) {
+      alert.error(`"${name}" มีอยู่ในสาขานี้แล้ว`)
+      return false
     }
-
-    return true
   }
+
+  return true
+}
 
 /* =========================================================
    CREATE MULTIPLE
 ========================================================= */
 
-const saveMultiple =
-  async () => {
-    if (
-      !validateSelectedGroups()
-    ) {
-      return
+const saveMultiple = async () => {
+  if (!validateSelectedGroups()) return
+
+  saving.value = true
+
+  let createdCount = 0
+  const failures: string[] = []
+
+  try {
+    // วนจาก selectedGroups ตรง ๆ ไม่ผ่าน groupTypes
+    const entries = Object.entries(selectedGroups).map(
+      ([key, selection]) => ({
+        groupTypeId: Number(key),
+        minCredits: Number(selection.minCredits) || 0,
+        name:
+          groupTypes.value.find(
+            (g) => g.groupTypeId === Number(key),
+          )?.groupTypeNameTh ?? `#${key}`,
+      }),
+    )
+
+    console.info('[ComponentGroup:form] Save selected groups', {
+      majorId: form.majorId,
+      entries,
+    })
+
+    for (const entry of entries) {
+      try {
+        await componentGroupService.create({
+          majorId: form.majorId,
+          groupTypeId: entry.groupTypeId,
+          minCredits: entry.minCredits,
+        })
+        createdCount += 1
+      } catch (error: any) {
+        const message =
+          error.response?.data?.message ??
+          error.message ??
+          'บันทึกไม่สำเร็จ'
+
+        failures.push(`"${entry.name}": ${message}`)
+      }
     }
 
-    saving.value = true
-
-    let createdCount = 0
-
-    try {
-      /*
-        เรียงตามลำดับก่อนบันทึก
-      */
-      const items = selectedGroupItems.value
-
-      for (
-        const item of items
-      ) {
-        const payload:
-          CreateComponentGroupRequest =
-          {
-            majorId:
-              form.majorId,
-
-            groupTypeId:
-              item.groupTypeId,
-
-            minCredits:
-              Number(
-                item.selection
-                  .minCredits,
-              ),
-
-          }
-
-        await componentGroupService.create(
-          payload,
-        )
-
-        createdCount += 1
-      }
-
-      alert.success(
-        `เลือกกลุ่มเข้าหลักสูตรสำเร็จ ${createdCount} กลุ่ม`,
-      )
-
-      await back()
-    } catch {
-      /*
-        ถ้าสร้างบางรายการไปแล้ว
-        โหลดของจริงกลับมาใหม่
-      */
+    if (failures.length > 0) {
       await loadExistingGroups()
 
-      /*
-        ลบรายการที่สร้างสำเร็จ
-        ออกจาก selection
-      */
-      for (
-        const item of
-        selectedGroupItems.value
-      ) {
-        if (
-          existingGroupTypeIds.value.has(
-            item.groupTypeId,
-          )
-        ) {
-          delete selectedGroups[
-            item.groupTypeId
-          ]
+      for (const key of Object.keys(selectedGroups)) {
+        if (existingGroupTypeIds.value.has(Number(key))) {
+          delete selectedGroups[Number(key)]
         }
       }
 
-      if (createdCount > 0) {
-        alert.error(
-          `เพิ่มสำเร็จ ${createdCount} กลุ่ม แต่มีบางรายการบันทึกไม่สำเร็จ`,
-        )
-      } else {
-        alert.error(
-          'บันทึกกลุ่มวิชาไม่สำเร็จ',
-        )
-      }
-    } finally {
-      saving.value = false
+      const resultMessage =
+        createdCount > 0
+          ? `เพิ่มสำเร็จ ${createdCount} กลุ่ม แต่มีรายการที่ไม่สำเร็จ: ${failures.join(' / ')}`
+          : failures.join(' / ')
+
+      alert.error(resultMessage)
+      return
     }
+
+    alert.success(`เลือกกลุ่มเข้าหลักสูตรสำเร็จ ${createdCount} กลุ่ม`)
+    await back()
+  } finally {
+    saving.value = false
   }
+}
 
 /* =========================================================
    EDIT SINGLE

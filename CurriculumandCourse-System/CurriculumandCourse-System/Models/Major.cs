@@ -35,9 +35,6 @@ public class Major
     [Column("career_file_paths", TypeName = "nvarchar(max)")]
     public string? CareerFilePaths { get; set; }
 
-    [Column("tqf2_file_paths", TypeName = "nvarchar(max)")]
-    public string? Tqf2FilePaths { get; set; }
-
     [Column("min_total_credits")]
     public int MinTotalCredits { get; set; }
 

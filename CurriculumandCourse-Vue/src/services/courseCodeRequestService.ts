@@ -3,6 +3,7 @@ import type { PagedResult } from '@/models/common'
 import type {
   CourseCodeRequest,
   CourseCodeRequestQueryParams,
+  CourseCurriculumUsage,
   CreateCourseCodeRequestRequest,
   UpdateCourseCodeRequestRequest,
 } from '@/models/course-code-request'
@@ -22,5 +23,10 @@ export const courseCodeRequestService = {
   },
   remove(id: number) {
     return api.delete<void>(`/CourseCodeRequests/${id}`)
+  },
+  getCurriculumUsages(courseId?: number | null) {
+    return api.get<CourseCurriculumUsage[]>('/CourseCodeRequests/curriculum-usages', {
+      params: { courseId: courseId ?? undefined },
+    })
   },
 }

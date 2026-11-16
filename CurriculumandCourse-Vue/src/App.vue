@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
 import AppAlert from '@/components/AppAlert.vue'
+import AppConfirm from '@/components/AppConfirm.vue'
 </script>
 
 <template>
@@ -8,4 +9,5 @@ import AppAlert from '@/components/AppAlert.vue'
     <RouterView />
   </div>
   <AppAlert />
+  <AppConfirm />
 </template>

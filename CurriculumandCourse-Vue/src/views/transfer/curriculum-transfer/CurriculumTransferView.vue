@@ -3,9 +3,16 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { curriculumService } from '@/services/curriculumService'
 import { curriculumTransferService } from '@/services/curriculumTransferService'
 import { useAuthStore } from '@/stores/auth'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import { getApiErrorMessage } from '@/utils/apiError'
+import { useReportPdf } from '@/composables/useReportPdf'
+import ReportPdfActions from '@/components/ReportPdfActions.vue'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
 import { resolveBackendUrl } from '@/config/apiConfig'
 import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import { fetchAllPages } from '@/utils/fetchAllPages'
+import { Eye, FileText, GitCompareArrows } from 'lucide-vue-next'
+import CurriculumTransferCoursePairModal from './CurriculumTransferCoursePairModal.vue'
 import type { Curriculum } from '@/models/curriculum'
 import type {
   CurriculumTransfer,
@@ -13,7 +20,41 @@ import type {
 } from '@/models/curriculum-transfer'
 
 const authStore = useAuthStore()
+const { confirm } = useAppConfirm()
 const canManage = computed(() => authStore.isStaff)
+const { openPdf, pdfLoading, pdfError } = useReportPdf()
+
+const viewerOpen = ref(false)
+const viewerTitle = ref('')
+const viewerDocuments = ref<DocumentItem[]>([])
+const viewerInitialPath = ref<string | null>(null)
+
+const previewTransferFiles = (item: CurriculumTransfer, targetPath?: string) => {
+  const filePaths = filesOf(item)
+  if (!filePaths.length) return
+
+  const docs: DocumentItem[] = filePaths.map((p) => ({
+    filePath: p,
+    fileName: storedFileName(p),
+    category: 'comparison',
+    categoryLabel: 'เทียบหลักสูตร',
+    title: `เทียบ: ${item.oldCurriculumCode} -> ${item.newCurriculumCode}`,
+  }))
+
+  viewerTitle.value = `เอกสารเทียบหลักสูตร: ${item.oldCurriculumCode} (${item.oldCurriculumYear}) เทียบ ${item.newCurriculumCode} (${item.newCurriculumYear})`
+  viewerDocuments.value = docs
+  viewerInitialPath.value = targetPath ?? filePaths[0] ?? null
+  viewerOpen.value = true
+}
+
+const pairingTransfer = ref<CurriculumTransfer | null>(null)
+
+const onCoursePairsChanged = (pairCount: number) => {
+  const item = items.value.find(
+    (x) => x.curriculumTransferId === pairingTransfer.value?.curriculumTransferId,
+  )
+  if (item) item.coursePairCount = pairCount
+}
 
 const curriculums = ref<Curriculum[]>([])
 const items = ref<CurriculumTransfer[]>([])
@@ -23,6 +64,11 @@ const error = ref('')
 const open = ref(false)
 const editingId = ref<number | null>(null)
 const pendingFiles = ref<File[]>([])
+const fileError = ref('')
+const mustHaveAttachment = ref(false)
+
+const maxPdfFileSize = 50 * 1024 * 1024
+const maxUploadBatchSize = 100 * 1024 * 1024
 
 const form = reactive<CreateCurriculumTransferRequest>({
   oldCurriculumId: 0,
@@ -50,18 +96,26 @@ const transferCurriculumLabel = (
 const filesOf = (item: CurriculumTransfer) =>
   splitStoredFilePaths(item.comparisonFilePaths)
 
+const previewPdf = () => openPdf('curriculum-transfers', {}, 'preview')
+const printPdf = () => openPdf('curriculum-transfers', {}, 'print')
+const downloadPdf = () => openPdf('curriculum-transfers', {})
+
 const load = async () => {
   loading.value = true
   error.value = ''
 
   try {
-    const [curriculumResponse, transferResponse] = await Promise.all([
-      curriculumService.getAll({ pageIndex: 1, pageSize: 500 }),
-      curriculumTransferService.getAll({ pageIndex: 1, pageSize: 500 }),
+    const [curriculumItems, transferItems] = await Promise.all([
+      fetchAllPages((pageIndex) =>
+        curriculumService.getAll({ pageIndex, pageSize: 100 }),
+      ),
+      fetchAllPages((pageIndex) =>
+        curriculumTransferService.getAll({ pageIndex, pageSize: 100 }),
+      ),
     ])
 
-    curriculums.value = curriculumResponse.data.data
-    items.value = transferResponse.data.data
+    curriculums.value = curriculumItems
+    items.value = transferItems
   } catch (reason) {
     error.value = getApiErrorMessage(reason, 'โหลดข้อมูลไม่สำเร็จ')
   } finally {
@@ -76,12 +130,15 @@ const resetForm = () => {
     status: 'ACTIVE',
   })
   pendingFiles.value = []
+  fileError.value = ''
+  mustHaveAttachment.value = false
   error.value = ''
 }
 
 const create = () => {
   editingId.value = null
   resetForm()
+  mustHaveAttachment.value = true
   open.value = true
 }
 
@@ -93,19 +150,48 @@ const edit = (item: CurriculumTransfer) => {
     status: item.status,
   })
   pendingFiles.value = []
+  fileError.value = ''
+  mustHaveAttachment.value = false
   error.value = ''
   open.value = true
 }
 
 const selectFiles = (event: Event) => {
   const input = event.target as HTMLInputElement
-  pendingFiles.value = Array.from(input.files ?? []).filter(
-    (file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'),
-  )
+  const selectedFiles = Array.from(input.files ?? [])
+  fileError.value = ''
+
+  if (selectedFiles.some((file) => !file.name.toLowerCase().endsWith('.pdf'))) {
+    pendingFiles.value = []
+    fileError.value = 'รองรับเฉพาะไฟล์ PDF เท่านั้น'
+    return
+  }
+
+  if (selectedFiles.some((file) => file.size === 0)) {
+    pendingFiles.value = []
+    fileError.value = 'ไฟล์ที่เลือกต้องไม่เป็นไฟล์ว่าง'
+    return
+  }
+
+  if (selectedFiles.some((file) => file.size > maxPdfFileSize)) {
+    pendingFiles.value = []
+    fileError.value = 'ไฟล์ PDF แต่ละไฟล์ต้องมีขนาดไม่เกิน 50 MB'
+    return
+  }
+
+  if (selectedFiles.reduce((total, file) => total + file.size, 0) > maxUploadBatchSize) {
+    pendingFiles.value = []
+    fileError.value = 'ขนาดไฟล์รวมต้องไม่เกิน 100 MB ต่อครั้ง'
+    return
+  }
+
+  pendingFiles.value = selectedFiles
 }
 
 const save = async () => {
   error.value = ''
+
+  if (fileError.value) return
 
   if (!form.oldCurriculumId || !form.newCurriculumId) {
     error.value = 'กรุณาเลือกหลักสูตรเก่าและหลักสูตรใหม่'
@@ -117,7 +203,7 @@ const save = async () => {
     return
   }
 
-  if (!editingId.value && pendingFiles.value.length === 0) {
+  if (mustHaveAttachment && pendingFiles.value.length === 0) {
     error.value = 'กรุณาแนบเอกสารการเทียบหลักสูตรอย่างน้อย 1 ไฟล์'
     return
   }
@@ -138,6 +224,7 @@ const save = async () => {
 
     if (savedId && pendingFiles.value.length) {
       await curriculumTransferService.uploadFiles(savedId, pendingFiles.value)
+      mustHaveAttachment.value = false
     }
 
     open.value = false
@@ -151,7 +238,7 @@ const save = async () => {
 }
 
 const removeFile = async (item: CurriculumTransfer, filePath: string) => {
-  if (!confirm(`ต้องการลบไฟล์ “${storedFileName(filePath)}” หรือไม่?`)) return
+  if (!(await confirm(`ต้องการลบไฟล์ “${storedFileName(filePath)}” หรือไม่?`))) return
 
   try {
     await curriculumTransferService.deleteFile(item.curriculumTransferId, filePath)
@@ -162,7 +249,7 @@ const removeFile = async (item: CurriculumTransfer, filePath: string) => {
 }
 
 const remove = async (item: CurriculumTransfer) => {
-  if (!confirm('ต้องการลบรายการการเทียบหลักสูตรและไฟล์ที่แนบทั้งหมดหรือไม่?')) return
+  if (!(await confirm('ต้องการลบรายการการเทียบหลักสูตรและไฟล์ที่แนบทั้งหมดหรือไม่?'))) return
 
   try {
     await curriculumTransferService.remove(item.curriculumTransferId)
@@ -183,6 +270,12 @@ onMounted(load)
         <p class="mt-1.5 text-slate-500">เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบในรูปแบบ PDF</p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <!-- <ReportPdfActions
+          :loading="pdfLoading"
+          @preview="previewPdf"
+          @print="printPdf"
+          @download="downloadPdf"
+        /> -->
         <button
           v-if="canManage"
           type="button"
@@ -194,19 +287,23 @@ onMounted(load)
       </div>
     </header>
 
+    <p v-if="pdfError" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700">
+      {{ pdfError }}
+    </p>
+
     <p v-if="error && !open" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700">
       {{ error }}
     </p>
 
     <div class="overflow-x-auto rounded-xl border border-purple-200 bg-white shadow-sm">
-      <table class="w-full min-w-[1000px] border-collapse text-left">
+      <table class="w-full min-w-[1300px] border-collapse text-left">
         <thead>
           <tr class="bg-purple-50 text-slate-700">
-            <th class="px-4 py-3">หลักสูตรเก่า</th>
-            <th class="px-4 py-3">หลักสูตรใหม่</th>
-            <th class="w-[28%] px-4 py-3">เอกสารแนบ</th>
-            <th class="w-[10%] px-4 py-3 text-center">สถานะ</th>
-            <th class="w-[18%] px-4 py-3 text-right">จัดการ</th>
+            <th class="px-4 py-3 min-w-[220px]">หลักสูตรเก่า</th>
+            <th class="px-4 py-3 min-w-[220px]">หลักสูตรใหม่</th>
+            <th class="px-4 py-3 min-w-[280px]">เอกสารแนบ</th>
+            <th class="px-4 py-3 text-center whitespace-nowrap min-w-[120px]">สถานะ</th>
+            <th class="px-4 py-3 text-right whitespace-nowrap min-w-[380px]">จัดการ</th>
           </tr>
         </thead>
 
@@ -240,42 +337,67 @@ onMounted(load)
             </td>
 
             <td class="px-4 py-3">
-              <div v-if="filesOf(item).length" class="grid gap-2">
+              <div v-if="filesOf(item).length" class="grid gap-1.5">
                 <div
                   v-for="filePath in filesOf(item)"
                   :key="filePath"
-                  class="flex min-w-0 items-center gap-2"
+                  class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-purple-200 bg-purple-50/50 px-2.5 py-1.5"
                 >
-                  <a
-                    class="min-w-0 truncate font-medium text-blue-600 hover:underline"
-                    :href="resolveBackendUrl(filePath)"
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    {{ storedFileName(filePath) }}
-                  </a>
-                  <button
-                    v-if="canManage"
-                    type="button"
-                    class="shrink-0 text-sm font-semibold text-red-600 hover:underline"
-                    @click="removeFile(item, filePath)"
-                  >
-                    ลบไฟล์
-                  </button>
+                  <div class="flex min-w-0 items-center gap-1.5">
+                    <FileText :size="15" class="shrink-0 text-purple-600" />
+                    <span
+                      class="min-w-0 truncate text-sm font-medium text-slate-800"
+                      :title="storedFileName(filePath)"
+                    >
+                      {{ storedFileName(filePath) }}
+                    </span>
+                  </div>
+
+                  <div class="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-xs font-semibold text-purple-700 border border-purple-200 shadow-xs hover:bg-purple-100 transition"
+                      title="เปิดดูเอกสาร"
+                      @click="previewTransferFiles(item, filePath)"
+                    >
+                      <Eye :size="13" />
+                      <span>เปิดดู</span>
+                    </button>
+
+                    <button
+                      v-if="canManage"
+                      type="button"
+                      class="rounded p-1 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 transition"
+                      title="ลบไฟล์นี้"
+                      @click="removeFile(item, filePath)"
+                    >
+                      ลบ
+                    </button>
+                  </div>
                 </div>
               </div>
               <span v-else class="text-slate-400">ยังไม่มีไฟล์</span>
             </td>
 
-            <td class="px-4 py-3 text-center">
+            <td class="px-4 py-3 text-center whitespace-nowrap min-w-[120px]">
               <strong :class="item.status === 'ACTIVE' ? 'text-green-700' : 'text-slate-500'">
                 {{ item.status === 'ACTIVE' ? 'ใช้งาน' : 'ไม่ใช้งาน' }}
               </strong>
             </td>
 
-            <td class="px-4 py-3">
-              <div v-if="canManage" class="flex flex-wrap items-center justify-end gap-2">
+            <td class="px-4 py-3 text-right whitespace-nowrap min-w-[380px]">
+              <div class="flex flex-wrap items-center justify-end gap-2">
                 <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 font-semibold text-purple-700 hover:bg-purple-100"
+                  @click="pairingTransfer = item"
+                >
+                  <GitCompareArrows :size="16" />
+                  เทียบรายวิชา
+                  <span class="rounded-full bg-purple-600 px-2 text-xs text-white">{{ item.coursePairCount ?? 0 }}</span>
+                </button>
+                <button
+                  v-if="canManage"
                   type="button"
                   class="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50"
                   @click="edit(item)"
@@ -283,6 +405,7 @@ onMounted(load)
                   แก้ไข / แนบไฟล์
                 </button>
                 <button
+                  v-if="canManage"
                   type="button"
                   class="rounded-lg bg-red-600 px-3 py-2 font-semibold text-white hover:bg-red-700"
                   @click="remove(item)"
@@ -350,7 +473,7 @@ onMounted(load)
           </label>
 
           <label class="grid gap-1.5 font-semibold text-slate-700">
-            เอกสารการเทียบหลักสูตร {{ editingId ? '(เพิ่มไฟล์ใหม่)' : '*' }}
+            เอกสารการเทียบหลักสูตร {{ mustHaveAttachment ? '*' : editingId ? '(เพิ่มไฟล์ใหม่)' : '*' }}
             <input
               type="file"
               class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
@@ -359,9 +482,10 @@ onMounted(load)
               @change="selectFiles"
             />
             <span class="text-sm font-normal text-slate-500">
-              รองรับ PDF หลายไฟล์ · สูงสุด 50 MB ต่อไฟล์
+              รองรับ PDF หลายไฟล์ · สูงสุด 50 MB ต่อไฟล์ และรวม 100 MB ต่อครั้ง
               <template v-if="pendingFiles.length"> · เลือก {{ pendingFiles.length }} ไฟล์</template>
             </span>
+            <span v-if="fileError" class="text-sm font-medium text-red-600">{{ fileError }}</span>
           </label>
 
           <label class="grid gap-1.5 font-semibold text-slate-700">
@@ -392,5 +516,19 @@ onMounted(load)
         </form>
       </div>
     </Teleport>
+
+    <DocumentViewerModal
+      v-model="viewerOpen"
+      :title="viewerTitle"
+      :documents="viewerDocuments"
+      :initial-file-path="viewerInitialPath"
+    />
+
+    <CurriculumTransferCoursePairModal
+      :transfer="pairingTransfer"
+      :can-manage="canManage"
+      @close="pairingTransfer = null"
+      @changed="onCoursePairsChanged"
+    />
   </section>
 </template>

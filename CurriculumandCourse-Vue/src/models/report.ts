@@ -5,7 +5,9 @@ export interface ReportQueryParams extends BaseQueryParams {
   curriculumId?: number | null
   majorId?: number | null
   majorMasterId?: number | null
+  courseCategoryId?: number | null
   year?: number | null
+  degreeLevel?: 'BACHELOR' | 'MASTER' | 'DOCTORATE' | null
   courseId?: number | null
   curriculumTransferId?: number | null
   shortCourseTransferId?: number | null
@@ -25,6 +27,8 @@ export interface ReportMajor {
   majorNameTh: string
   majorNameEn?: string | null
   status: string
+  majorCode: string
+  minTotalCredits: number
 }
 
 export interface CurriculumReportItem extends CurriculumContext {
@@ -32,6 +36,11 @@ export interface CurriculumReportItem extends CurriculumContext {
   degreeLevel: string
   degreeNameTh?: string | null
   status: string
+  startAcademicYear: number
+  degreeNameEn?: string | null
+  degreeAbbrTh?: string | null
+  degreeAbbrEn?: string | null
+  description?: string | null
   majors: ReportMajor[]
 }
 
@@ -45,10 +54,28 @@ export interface CourseReportItem {
   lectureHours: number
   practiceHours: number
   courseType: number
+  courseCategoryNameTh: string
   majorMasterId?: number | null
   majorMasterNameTh?: string | null
   status: string
   curriculums: CurriculumContext[]
+  courseYear?: number | null
+  selfStudyHours: number
+  descriptionTh?: string | null
+  descriptionEn?: string | null
+}
+
+export interface ShortCourseTransferItemReport {
+  shortCourseTransferId: number
+  targetCourseId: number
+  targetCourseCode: string
+  targetCourseNameTh: string
+  targetCourseNameEn?: string | null
+  targetCourseCategoryNameTh?: string
+  targetCourseMajorMasterNameTh?: string
+  targetCourseCredit: number
+  transferCredits: number
+  status: string
 }
 
 export interface ShortCourseReportItem {
@@ -62,6 +89,9 @@ export interface ShortCourseReportItem {
   practiceHours: number
   responsibleMajorNameTh?: string | null
   status: string
+  selfStudyHours: number
+  courseCategoryNameTh: string
+  transferCourses?: ShortCourseTransferItemReport[]
 }
 
 export interface CurriculumTransferReportItem {
@@ -72,6 +102,15 @@ export interface CurriculumTransferReportItem {
   status: string
 }
 
+export interface CreditTransferCurriculum {
+  curriculumId: number
+  curriculumCode: string
+  curriculumNameTh: string
+  curriculumYear: number
+  majors: string[]
+  componentGroups?: string[]
+}
+
 export interface CreditTransferReportItem {
   shortCourseTransferId: number
   shortCourseId: number
@@ -80,9 +119,14 @@ export interface CreditTransferReportItem {
   targetCourseId: number
   targetCourseCode: string
   targetCourseNameTh: string
+  targetCourseNameEn?: string | null
+  targetCourseCategoryNameTh?: string
+  targetCourseMajorMasterNameTh?: string
   transferCredits: number
   targetCourseCredit: number
   curriculum?: CurriculumContext | null
   major?: ReportMajor | null
+  curriculums?: CreditTransferCurriculum[]
   status: string
 }
+

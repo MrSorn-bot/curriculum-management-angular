@@ -35,4 +35,27 @@ public interface ICurriculumTransferService
     Task<bool> DeleteAsync(
         int id,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CurriculumTransferCourseDto>?> GetCoursePairsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<CurriculumTransferCourseOptionsDto?> GetCourseOptionsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CurriculumTransferCourseDto>?> AddCoursePairAsync(
+        int id,
+        CreateCurriculumTransferCourseDto dto,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CurriculumTransferCourseDto>?> AddCoursePairsAsync(
+        int id,
+        IReadOnlyCollection<CreateCurriculumTransferCourseDto> dtos,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteCoursePairAsync(
+        int id,
+        int pairId,
+        CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { courseReference } from '@/utils/courseDisplay'
+import { courseReference, courseTypeLabel } from '@/utils/courseDisplay'
 import type { MajorMaster } from '@/models/major-master'
 import type { CourseCategory } from '@/models/course-category'
 import type { Course } from '@/models/course'
@@ -262,6 +262,12 @@ const selectClass =
                        text-slate-900"
               >
                 {{ course.courseNameTh }}
+                <span
+                  v-if="course.courseType === 2"
+                  class="ml-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-sm font-semibold text-amber-700"
+                >
+                  {{ courseTypeLabel(course.courseType) }}
+                </span>
               </td>
 
               <td class="px-4 py-3 text-base text-slate-600">

@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CurriculumandCourse_System.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261007132853_sdf")]
-    partial class sdf
+    [Migration("20261028025945_CurriculumTransferCoursePairs")]
+    partial class CurriculumTransferCoursePairs
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -265,7 +265,7 @@ namespace CurriculumandCourse_System.Migrations
 
                     b.ToTable("Course", t =>
                         {
-                            t.HasCheckConstraint("CK_Course_CourseType", "[course_type] IN (0, 1)");
+                            t.HasCheckConstraint("CK_Course_CourseType", "[course_type] IN (0, 1, 2)");
                         });
                 });
 
@@ -367,6 +367,10 @@ namespace CurriculumandCourse_System.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CurriculumId"));
 
+                    b.Property<DateOnly?>("CouncilApprovalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("council_approval_date");
+
                     b.Property<string>("CurriculumCode")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)")
@@ -467,6 +471,44 @@ namespace CurriculumandCourse_System.Migrations
                     b.ToTable("CurriculumTransfer");
                 });
 
+            modelBuilder.Entity("CurriculumManagement.Models.CurriculumTransferCourse", b =>
+                {
+                    b.Property<int>("CurriculumTransferCourseId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("curriculum_transfer_course_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CurriculumTransferCourseId"));
+
+                    b.Property<int>("CurriculumTransferId")
+                        .HasColumnType("int")
+                        .HasColumnName("curriculum_transfer_id");
+
+                    b.Property<int>("NewCourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("new_course_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("OldCourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("old_course_id");
+
+                    b.HasKey("CurriculumTransferCourseId");
+
+                    b.HasIndex("NewCourseId");
+
+                    b.HasIndex("OldCourseId");
+
+                    b.HasIndex("CurriculumTransferId", "OldCourseId", "NewCourseId")
+                        .IsUnique();
+
+                    b.ToTable("CurriculumTransferCourse");
+                });
+
             modelBuilder.Entity("CurriculumManagement.Models.GroupType", b =>
                 {
                     b.Property<int>("GroupTypeId")
@@ -524,6 +566,10 @@ namespace CurriculumandCourse_System.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("email");
+
+                    b.Property<string>("ImagePath")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("image_path");
 
                     b.Property<string>("LecturerNameEn")
                         .HasColumnType("nvarchar(max)")
@@ -1036,6 +1082,33 @@ namespace CurriculumandCourse_System.Migrations
                     b.Navigation("OldCurriculum");
                 });
 
+            modelBuilder.Entity("CurriculumManagement.Models.CurriculumTransferCourse", b =>
+                {
+                    b.HasOne("CurriculumManagement.Models.CurriculumTransfer", "CurriculumTransfer")
+                        .WithMany("CoursePairs")
+                        .HasForeignKey("CurriculumTransferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CurriculumManagement.Models.Course", "NewCourse")
+                        .WithMany()
+                        .HasForeignKey("NewCourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CurriculumManagement.Models.Course", "OldCourse")
+                        .WithMany()
+                        .HasForeignKey("OldCourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CurriculumTransfer");
+
+                    b.Navigation("NewCourse");
+
+                    b.Navigation("OldCourse");
+                });
+
             modelBuilder.Entity("CurriculumManagement.Models.GroupType", b =>
                 {
                     b.HasOne("CurriculumManagement.Models.ComponentType", "ComponentType")
@@ -1198,6 +1271,11 @@ namespace CurriculumandCourse_System.Migrations
             modelBuilder.Entity("CurriculumManagement.Models.Curriculum", b =>
                 {
                     b.Navigation("Majors");
+                });
+
+            modelBuilder.Entity("CurriculumManagement.Models.CurriculumTransfer", b =>
+                {
+                    b.Navigation("CoursePairs");
                 });
 
             modelBuilder.Entity("CurriculumManagement.Models.GroupType", b =>

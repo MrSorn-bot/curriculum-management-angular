@@ -5,7 +5,7 @@
 namespace CurriculumandCourse_System.Migrations
 {
     /// <inheritdoc />
-    public partial class sdf : Migration
+    public partial class sdfeee : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

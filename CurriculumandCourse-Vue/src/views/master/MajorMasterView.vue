@@ -160,7 +160,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
     <div class="grid grid-cols-1 gap-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_220px]">
       <label class="grid min-w-0 gap-1.5 text-base font-semibold text-slate-700">
         ค้นหา
-        <input v-model="search" type="search" placeholder="ค้นหาชื่อไทย หรือชื่ออังกฤษ" />
+        <input
+          v-model="search"
+          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          type="search"
+          placeholder="ค้นหาชื่อไทย หรือชื่ออังกฤษ"
+        />
       </label>
       <label class="grid gap-1.5 text-base font-semibold text-slate-700">
         สถานะ
@@ -180,28 +185,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
         <button class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 mt-4" type="button" @click="openCreate">+ เพิ่มวิชาเอก / สาขา</button>
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-[960px] border-collapse">
+        <table class="w-full min-w-[960px] table-fixed border-collapse">
+          <colgroup>
+            <col style="width: 34%" />
+            <col style="width: 30%" />
+            <col style="width: 14%" />
+            <col style="width: 22%" />
+          </colgroup>
           <thead>
             <tr>
-              <th>ชื่อภาษาไทย</th>
-              <th>ชื่อภาษาอังกฤษ</th>
-              <th class="w-28">สถานะ</th>
-              <th class="w-44 text-right">การจัดการ</th>
+              <th class="px-4 py-3 text-left align-middle">ชื่อภาษาไทย</th>
+              <th class="px-4 py-3 text-left align-middle">ชื่อภาษาอังกฤษ</th>
+              <th class="px-4 py-3 text-center align-middle">สถานะ</th>
+              <th class="px-4 py-3 text-right align-middle">การจัดการ</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in filteredItems" :key="item.majorMasterId">
-              <td>
+              <td class="px-4 py-3 align-middle text-left">
                 <div class="font-semibold text-slate-900">{{ item.nameTh }}</div>
                 <div v-if="item.description" class="mt-0.5 line-clamp-1 text-base text-slate-500">
                   {{ item.description }}
                 </div>
               </td>
-              <td>{{ item.nameEn || '-' }}</td>
-              <td>
+              <td class="px-4 py-3 align-middle text-left">{{ item.nameEn || '-' }}</td>
+              <td class="px-4 py-3 text-center align-middle">
                 <span :class="item.status === 'ACTIVE' ? 'status' : 'inactive'">{{ item.status === 'ACTIVE' ? 'ใช้งาน' : 'ไม่ใช้งาน' }}</span>
               </td>
-              <td>
+              <td class="px-4 py-3 text-right align-middle">
                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                   <button class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-base font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="openEdit(item)">แก้ไข</button>
                   <button class="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-4 text-base font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="askDelete(item)">ลบ</button>

@@ -22,6 +22,13 @@ public sealed class CourseCodeRequestsController : ControllerBase
         CancellationToken cancellationToken)
         => Ok(await _service.GetAllAsync(query, cancellationToken));
 
+    [HttpGet("curriculum-usages")]
+    [Authorize(Policy = AppPolicies.ReadOnly)]
+    public async Task<ActionResult<IReadOnlyList<CourseCurriculumUsageDto>>> GetCurriculumUsages(
+        [FromQuery] int? courseId,
+        CancellationToken cancellationToken)
+        => Ok(await _service.GetCurriculumUsagesAsync(courseId, cancellationToken));
+
     [HttpGet("{id:int}")]
     [Authorize(Policy = AppPolicies.ReadOnly)]
     public async Task<ActionResult<CourseCodeRequestDto>> GetById(int id, CancellationToken cancellationToken)

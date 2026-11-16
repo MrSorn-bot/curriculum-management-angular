@@ -15,7 +15,7 @@ internal static class SortOrderManager
         var items = (await scope.ToListAsync(ct)).OrderBy(getOrder).ToList();
         var oldOrder = getOrder(current);
         if (newOrder < 1 || newOrder > items.Count)
-            throw new ArgumentException($"SortOrder must be between 1 and {items.Count}.");
+            throw new ArgumentException($"ลำดับต้องอยู่ระหว่าง 1 ถึง {items.Count}");
         if (newOrder == oldOrder) return;
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

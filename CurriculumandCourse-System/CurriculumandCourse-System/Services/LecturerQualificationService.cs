@@ -35,16 +35,8 @@ public sealed class LecturerQualificationService : ILecturerQualificationService
             spec,
             cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<LecturerQualificationDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<LecturerQualificationDto?> GetByIdAsync(
@@ -173,7 +165,7 @@ public sealed class LecturerQualificationService : ILecturerQualificationService
         if (lecturer is null)
         {
             throw new ArgumentException(
-                $"LecturerId '{lecturerId}' does not exist.");
+                $"ไม่พบอาจารย์รหัส {lecturerId}");
         }
     }
 
@@ -202,7 +194,7 @@ public sealed class LecturerQualificationService : ILecturerQualificationService
 
         if (duplicate is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ข้อมูลคุณวุฒิการศึกษาของอาจารย์ซ้ำกัน");
         }
     }
@@ -214,16 +206,16 @@ public sealed class LecturerQualificationService : ILecturerQualificationService
         short graduationYear)
     {
         if (lecturerId <= 0)
-            throw new ArgumentException("LecturerId is required.");
+            throw new ArgumentException("กรุณาระบุอาจารย์");
 
         if (string.IsNullOrWhiteSpace(degreeLevel))
-            throw new ArgumentException("DegreeLevel is required.");
+            throw new ArgumentException("กรุณาระบุระดับปริญญา");
 
         if (string.IsNullOrWhiteSpace(degreeNameTh))
-            throw new ArgumentException("DegreeNameTh is required.");
+            throw new ArgumentException("กรุณากรอกชื่อปริญญาภาษาไทย");
 
         if (graduationYear <= 0)
-            throw new ArgumentException("GraduationYear is required.");
+            throw new ArgumentException("กรุณาระบุปีที่สำเร็จการศึกษา");
     }
 
     private static void NormalizeQuery(LecturerQualificationQueryParams query)

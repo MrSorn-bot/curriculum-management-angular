@@ -29,4 +29,17 @@ export const curriculumService = {
   remove(id: number) {
     return api.delete<void>(`/Curriculums/${id}`)
   },
+
+  /** Replaces the curriculum's single มคอ.2 file. */
+  uploadTqf2File(id: number, file: File) {
+    const formData = new FormData()
+    formData.append('files', file)
+    return api.post<Curriculum>(`/Curriculums/${id}/tqf2-files`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+
+  deleteTqf2File(id: number, filePath: string) {
+    return api.delete<Curriculum>(`/Curriculums/${id}/tqf2-files`, { params: { filePath } })
+  },
 }

@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.Course;
 
@@ -17,6 +18,8 @@ public sealed class CourseListSpecification
             (!query.CourseType.HasValue ||
              c.CourseType == query.CourseType.Value) &&
 
+            (!query.ExcludeShortCourses || c.CourseType != 1) &&
+
             (!query.CourseYear.HasValue ||
              c.CourseYear == query.CourseYear.Value) &&
 
@@ -31,7 +34,7 @@ public sealed class CourseListSpecification
         switch (query.Sort)
         {
             case "courseCodeDesc":
-                ApplyOrderByDescending(c => c.CourseCode);
+                ApplyOrderByDescending(c => c.CourseCode!);
                 break;
 
             case "courseNameAsc":
@@ -58,14 +61,12 @@ public sealed class CourseListSpecification
                 break;
 
             default:
-                ApplyOrderBy(c => c.CourseCode);
+                ApplyOrderBy(c => c.CourseCode!);
                 break;
         }
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
 
         ApplySelect(c => new CourseDto
         {

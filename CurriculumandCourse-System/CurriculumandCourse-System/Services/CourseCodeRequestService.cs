@@ -12,13 +12,35 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
     private const string DefaultStatus = "ACTIVE";
     private readonly IGenericRepository<CourseCodeRequest> _requestRepository;
     private readonly IGenericRepository<Course> _courseRepository;
+    private readonly IGenericRepository<ComponentCourse> _componentCourseRepository;
 
     public CourseCodeRequestService(
         IGenericRepository<CourseCodeRequest> requestRepository,
-        IGenericRepository<Course> courseRepository)
+        IGenericRepository<Course> courseRepository,
+        IGenericRepository<ComponentCourse> componentCourseRepository)
     {
         _requestRepository = requestRepository;
         _courseRepository = courseRepository;
+        _componentCourseRepository = componentCourseRepository;
+    }
+
+    /// <summary>
+    /// Usage taken automatically from the curriculum structure: one entry per (course, major),
+    /// even when the course sits in several component groups of that major.
+    /// </summary>
+    public async Task<IReadOnlyList<CourseCurriculumUsageDto>> GetCurriculumUsagesAsync(
+        int? courseId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await _componentCourseRepository.ListAsync<CourseCurriculumUsageDto>(
+            new CourseCurriculumUsageSpecification(courseId), cancellationToken);
+
+        return rows
+            .DistinctBy(x => (x.CourseId, x.MajorId))
+            .OrderBy(x => x.CourseCode)
+            .ThenByDescending(x => x.CurriculumYear)
+            .ThenBy(x => x.MajorNameTh)
+            .ToList();
     }
 
     public async Task<PagedResult<CourseCodeRequestDto>> GetAllAsync(
@@ -30,13 +52,7 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
         var data = await _requestRepository.ListAsync<CourseCodeRequestDto>(spec, cancellationToken);
         var totalCount = await _requestRepository.CountAsync(spec, cancellationToken);
 
-        return new PagedResult<CourseCodeRequestDto>
-        {
-            PageIndex = query.PageIndex < 1 ? 1 : query.PageIndex,
-            PageSize = query.PageSize < 1 ? 20 : query.PageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<CourseCodeRequestDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -103,7 +119,7 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
     private async Task EnsureCourseExistsAsync(int courseId, CancellationToken cancellationToken)
     {
         if (await _courseRepository.GetByIdAsync(courseId, cancellationToken) is null)
-            throw new ArgumentException($"CourseId '{courseId}' does not exist.");
+            throw new ArgumentException($"ไม่พบรายวิชารหัส {courseId}");
     }
 
     private async Task EnsureNotDuplicateAsync(
@@ -116,13 +132,13 @@ public sealed class CourseCodeRequestService : ICourseCodeRequestService
             new DuplicateCourseCodeRequestSpecification(courseId, requesterUnit.Trim(), excludeId),
             cancellationToken);
         if (duplicate is not null)
-            throw new ArgumentException("This course already has a usage record for the specified unit.");
+            throw new ArgumentException("รายวิชานี้มีคำขอใช้ของหน่วยงานนี้อยู่แล้ว");
     }
 
     private static void Validate(int courseId, string requesterUnit)
     {
-        if (courseId <= 0) throw new ArgumentException("CourseId is invalid.");
-        if (string.IsNullOrWhiteSpace(requesterUnit)) throw new ArgumentException("RequesterUnit is required.");
+        if (courseId <= 0) throw new ArgumentException("รายวิชาที่ระบุไม่ถูกต้อง");
+        if (string.IsNullOrWhiteSpace(requesterUnit)) throw new ArgumentException("กรุณาระบุหน่วยงานที่ขอใช้");
     }
 
     private static void NormalizeQuery(CourseCodeRequestQueryParams query)

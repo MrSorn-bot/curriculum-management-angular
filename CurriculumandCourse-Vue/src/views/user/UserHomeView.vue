@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { ArrowUpRight, BookOpen, FileText, GraduationCap, Search, Timer } from 'lucide-vue-next'
+import { ArrowUpRight, BookOpen, FileText, GraduationCap, Search, Timer, Users } from 'lucide-vue-next'
 import './browse.css'
 
 const router = useRouter()
@@ -37,6 +37,13 @@ const searchableInformation = [
     icon: FileText,
     iconClass: 'bg-orange-50 text-orange-800',
     to: '/browse/course-comparisons',
+  },
+  {
+    title: 'อาจารย์',
+    description: 'อาจารย์ประจำวิชาเอกในแต่ละหลักสูตร พร้อมบทบาท',
+    icon: Users,
+    iconClass: 'bg-violet-50 text-violet-800',
+    to: '/browse/lecturers',
   },
 ]
 

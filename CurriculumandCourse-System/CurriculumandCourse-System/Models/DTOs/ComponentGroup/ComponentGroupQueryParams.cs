@@ -1,6 +1,7 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 namespace CurriculumandCourse_System.Models.DTOs.ComponentGroup;
 
-public sealed class ComponentGroupQueryParams
+public sealed class ComponentGroupQueryParams : PagingQueryParams
 {
     public int? CurriculumId { get; set; }
     public int? MajorId { get; set; }
@@ -10,6 +11,4 @@ public sealed class ComponentGroupQueryParams
     public string? Sort { get; set; }
     public string? SortBy { get; set; }
     public string? SortDirection { get; set; }
-    public int PageIndex { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
 }

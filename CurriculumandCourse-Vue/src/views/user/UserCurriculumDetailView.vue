@@ -13,9 +13,13 @@ import { componentGroupService } from '@/services/componentGroupService'
 import { curriculumService } from '@/services/curriculumService'
 import { degreeLevelLabel } from '@/constants/appConstants'
 import { majorService } from '@/services/majorService'
+import { curriculumTransferService } from '@/services/curriculumTransferService'
 import { fetchAllPages } from '@/utils/fetchAllPages'
 import { resolveBackendUrl } from '@/config/apiConfig'
 import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
+import type { CurriculumTransfer } from '@/models/curriculum-transfer'
+import { Eye, Download, ExternalLink, FileText, ArrowRight } from 'lucide-vue-next'
 import './browse.css'
 
 interface MajorStructure {
@@ -42,6 +46,95 @@ const openComponents = reactive<Record<string, boolean>>({})
 const openGroups = reactive<Record<string, boolean>>({})
 const loading = ref(true)
 const errorMessage = ref('')
+
+const docModalOpen = ref(false)
+const docModalTitle = ref('')
+const docModalFiles = ref<DocumentItem[]>([])
+const docModalIndex = ref(0)
+const relatedTransfers = ref<CurriculumTransfer[]>([])
+
+const openSingleDocument = (filePath: string, category: 'career' | 'tqf2' | 'comparison', customTitle?: string) => {
+  const categoryLabel = category === 'career' ? 'แนวทางอาชีพ' : category === 'tqf2' ? 'มคอ.2' : 'เทียบหลักสูตร'
+  docModalTitle.value = customTitle || `เอกสาร: ${storedFileName(filePath)}`
+  docModalFiles.value = [
+    {
+      filePath,
+      fileName: storedFileName(filePath),
+      category,
+      categoryLabel,
+      title: customTitle || storedFileName(filePath),
+    },
+  ]
+  docModalIndex.value = 0
+  docModalOpen.value = true
+}
+
+const openAllMajorDocuments = () => {
+  if (!selectedMajor.value) return
+  const docs: DocumentItem[] = []
+  const tqf2Files = splitStoredFilePaths(selectedMajor.value.tqf2FilePaths)
+  const careerFiles = splitStoredFilePaths(selectedMajor.value.careerFilePaths)
+
+  tqf2Files.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'tqf2',
+      categoryLabel: 'มคอ.2',
+      title: `มคอ.2 - สาขา ${selectedMajor.value?.majorNameTh}`,
+    })
+  })
+
+  careerFiles.forEach((p) => {
+    docs.push({
+      filePath: p,
+      fileName: storedFileName(p),
+      category: 'career',
+      categoryLabel: 'แนวทางอาชีพ',
+      title: `แนวทางอาชีพ - สาขา ${selectedMajor.value?.majorNameTh}`,
+    })
+  })
+
+  if (!docs.length) return
+  docModalTitle.value = `เอกสารสาขาวิชา: ${selectedMajor.value.majorNameTh}`
+  docModalFiles.value = docs
+  docModalIndex.value = 0
+  docModalOpen.value = true
+}
+
+const selectedMajorTqf2Files = computed(() => splitStoredFilePaths(selectedMajor.value?.tqf2FilePaths))
+const selectedMajorCareerFiles = computed(() => splitStoredFilePaths(selectedMajor.value?.careerFilePaths))
+const hasMajorDocs = computed(
+  () => selectedMajorTqf2Files.value.length > 0 || selectedMajorCareerFiles.value.length > 0,
+)
+
+const openMajorCategoryDocuments = (category: 'tqf2' | 'career') => {
+  if (!selectedMajor.value) return
+  const isTqf2 = category === 'tqf2'
+  const paths = isTqf2 ? selectedMajorTqf2Files.value : selectedMajorCareerFiles.value
+  if (!paths.length) return
+
+  docModalTitle.value = `${isTqf2 ? 'เอกสาร มคอ.2' : 'เอกสารแนวทางอาชีพ'} - สาขา ${selectedMajor.value.majorNameTh}`
+  docModalFiles.value = paths.map((p) => ({
+    filePath: p,
+    fileName: storedFileName(p),
+    category,
+    categoryLabel: isTqf2 ? 'มคอ.2' : 'แนวทางอาชีพ',
+    title: `${isTqf2 ? 'มคอ.2' : 'แนวทางอาชีพ'} - ${storedFileName(p)}`,
+  }))
+  docModalIndex.value = 0
+  docModalOpen.value = true
+}
+
+const downloadFile = (filePath: string) => {
+  const link = document.createElement('a')
+  link.href = resolveBackendUrl(filePath)
+  link.download = storedFileName(filePath)
+  link.target = '_blank'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
 
 const selectedMajor = computed(
   () => majors.value.find((major) => major.majorId === selectedMajorId.value) ?? null,
@@ -151,7 +244,6 @@ const loadStructure = async (majorId: number) => {
         state.courses[group.componentGroupId] = await fetchAllPages((pageIndex) =>
           componentCourseService.getAll({
             componentGroupId: group.componentGroupId,
-            courseType: 0,
             pageIndex,
             pageSize: 100,
             sortBy: 'courseCode',
@@ -206,12 +298,24 @@ onMounted(async () => {
   }
 
   try {
-    const [curriculumResponse, majorItems] = await Promise.all([
+    const [curriculumResponse, majorItems, asOldTransfers, asNewTransfers] = await Promise.all([
       curriculumService.getById(curriculumId),
       fetchAllPages((pageIndex) => majorService.getAll({ curriculumId, pageIndex, pageSize: 100 })),
+      curriculumTransferService
+        .getAll({ oldCurriculumId: curriculumId, status: 'ACTIVE', pageSize: 100 })
+        .catch(() => ({ data: { data: [] } })),
+      curriculumTransferService
+        .getAll({ newCurriculumId: curriculumId, status: 'ACTIVE', pageSize: 100 })
+        .catch(() => ({ data: { data: [] } })),
     ])
     curriculum.value = curriculumResponse.data
     majors.value = majorItems
+
+    const transferMap = new Map<number, CurriculumTransfer>()
+    for (const t of [...(asOldTransfers.data?.data || []), ...(asNewTransfers.data?.data || [])]) {
+      transferMap.set(t.curriculumTransferId, t)
+    }
+    relatedTransfers.value = Array.from(transferMap.values())
 
     const requestedId = parsePositiveInteger(route.query.majorId)
     const initialMajor = majorItems.find((major) => major.majorId === requestedId) ?? majorItems[0]
@@ -257,17 +361,55 @@ onMounted(async () => {
             <span class="browse-status" :class="{ inactive: curriculum.status !== 'ACTIVE' }">
               {{ curriculum.status === 'ACTIVE' ? 'ใช้งาน' : 'ไม่ใช้งาน' }}
             </span>
+            <RouterLink
+              class="browse-link"
+              :to="{ path: '/browse/lecturers', query: { curriculumId: curriculum.curriculumId } }"
+              >ดูอาจารย์ในหลักสูตรนี้</RouterLink
+            >
           </div>
         </div>
 
-        <label v-if="majors.length" class="major-selector w-full lg:max-w-[340px]">
-          <span>เลือกสาขาวิชา</span>
-          <select v-model.number="selectedMajorId" @change="handleMajorChange">
-            <option v-for="major in majors" :key="major.majorId" :value="major.majorId">
-              {{ major.majorCode }} · {{ major.majorNameTh }}
-            </option>
-          </select>
-        </label>
+        <div v-if="majors.length" class="major-selector w-full lg:max-w-[340px]">
+          <label class="block">
+            <span class="block mb-1.5 font-semibold text-slate-700">เลือกสาขาวิชา</span>
+            <select v-model.number="selectedMajorId" @change="handleMajorChange" class="w-full">
+              <option v-for="major in majors" :key="major.majorId" :value="major.majorId">
+                {{ major.majorCode }} · {{ major.majorNameTh }}
+              </option>
+            </select>
+          </label>
+
+          <!-- เอกสารแนบของสาขานี้ (มคอ.2 / แนวทางอาชีพ) -->
+          <div
+            v-if="selectedMajor && hasMajorDocs"
+            class="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 p-2.5"
+          >
+            <span class="text-xs font-semibold text-slate-600 flex items-center gap-1">
+              <FileText :size="13" class="text-blue-600" />
+              เอกสารสาขา:
+            </span>
+            <button
+              v-if="selectedMajorTqf2Files.length"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-xs font-semibold text-amber-800 shadow-xs hover:bg-amber-50 transition"
+              title="คลิกเพื่อเปิดดู มคอ.2"
+              @click="openMajorCategoryDocuments('tqf2')"
+            >
+              <Eye :size="12" />
+              <span>มคอ.2 ({{ selectedMajorTqf2Files.length }})</span>
+            </button>
+            <button
+              v-if="selectedMajorCareerFiles.length"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 shadow-xs hover:bg-blue-50 transition"
+              title="คลิกเพื่อเปิดดูแนวทางอาชีพ"
+              @click="openMajorCategoryDocuments('career')"
+            >
+              <Eye :size="12" />
+              <span>อาชีพ ({{ selectedMajorCareerFiles.length }})</span>
+            </button>
+          </div>
+        </div>
       </header>
 
       <div
@@ -360,43 +502,235 @@ onMounted(async () => {
             "
             class="detail-section"
           >
-            <h2>เอกสารประกอบสาขาวิชา</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2>เอกสารประกอบสาขาวิชา</h2>
+              <button
+                v-if="
+                  splitStoredFilePaths(selectedMajor.careerFilePaths).length +
+                    splitStoredFilePaths(selectedMajor.tqf2FilePaths).length >
+                  1
+                "
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                @click="openAllMajorDocuments"
+              >
+                <Eye class="h-3.5 w-3.5" />
+                ดูเอกสารทั้งหมด ({{
+                  splitStoredFilePaths(selectedMajor.careerFilePaths).length +
+                  splitStoredFilePaths(selectedMajor.tqf2FilePaths).length
+                }})
+              </button>
+            </div>
 
+            <!-- แนวทางอาชีพ -->
             <div
               v-if="splitStoredFilePaths(selectedMajor.careerFilePaths).length"
-              class="prose"
+              class="prose mt-3"
             >
-              <h3>แนวทางอาชีพ</h3>
-              <div class="flex flex-wrap gap-2">
-                <a
+              <h3 class="flex items-center gap-2 text-sm font-bold text-slate-800">
+                <span>แนวทางอาชีพ</span>
+                <span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                  {{ splitStoredFilePaths(selectedMajor.careerFilePaths).length }} ไฟล์
+                </span>
+              </h3>
+
+              <div class="mt-2 grid gap-2">
+                <div
                   v-for="filePath in splitStoredFilePaths(selectedMajor.careerFilePaths)"
                   :key="filePath"
-                  :href="resolveBackendUrl(filePath)"
-                  target="_blank"
-                  rel="noopener"
-                  class="inline-flex rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-blue-700 hover:bg-blue-100"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-blue-200 hover:bg-blue-50/20"
                 >
-                  {{ storedFileName(filePath) }}
-                </a>
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-xs font-bold text-blue-700">
+                      PDF
+                    </div>
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-semibold text-slate-900" :title="storedFileName(filePath)">
+                        {{ storedFileName(filePath) }}
+                      </p>
+                      <p class="text-xs text-slate-500">เอกสารแนวทางอาชีพ</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                      @click="openSingleDocument(filePath, 'career', `แนวทางอาชีพ - สาขา ${selectedMajor.majorNameTh}`)"
+                    >
+                      <Eye class="h-3.5 w-3.5" />
+                      เปิดดู
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      title="ดาวน์โหลด"
+                      @click="downloadFile(filePath)"
+                    >
+                      <Download class="h-3.5 w-3.5" />
+                    </button>
+                    <a
+                      :href="resolveBackendUrl(filePath)"
+                      target="_blank"
+                      rel="noopener"
+                      class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      title="เปิดในแท็บใหม่"
+                    >
+                      <ExternalLink class="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div v-if="splitStoredFilePaths(selectedMajor.tqf2FilePaths).length" class="prose">
-              <h3>มคอ.2</h3>
-              <div class="flex flex-wrap gap-2">
-                <a
+            <!-- มคอ.2 -->
+            <div
+              v-if="splitStoredFilePaths(selectedMajor.tqf2FilePaths).length"
+              class="prose mt-4"
+            >
+              <h3 class="flex items-center gap-2 text-sm font-bold text-slate-800">
+                <span>มคอ.2</span>
+                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  {{ splitStoredFilePaths(selectedMajor.tqf2FilePaths).length }} ไฟล์
+                </span>
+              </h3>
+
+              <div class="mt-2 grid gap-2">
+                <div
                   v-for="filePath in splitStoredFilePaths(selectedMajor.tqf2FilePaths)"
                   :key="filePath"
-                  :href="resolveBackendUrl(filePath)"
-                  target="_blank"
-                  rel="noopener"
-                  class="inline-flex rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-blue-700 hover:bg-blue-100"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-amber-200 hover:bg-amber-50/20"
                 >
-                  {{ storedFileName(filePath) }}
-                </a>
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-xs font-bold text-amber-800">
+                      PDF
+                    </div>
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-semibold text-slate-900" :title="storedFileName(filePath)">
+                        {{ storedFileName(filePath) }}
+                      </p>
+                      <p class="text-xs text-slate-500">เอกสารหลักสูตร มคอ.2</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700"
+                      @click="openSingleDocument(filePath, 'tqf2', `มคอ.2 - สาขา ${selectedMajor.majorNameTh}`)"
+                    >
+                      <Eye class="h-3.5 w-3.5" />
+                      เปิดดู
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      title="ดาวน์โหลด"
+                      @click="downloadFile(filePath)"
+                    >
+                      <Download class="h-3.5 w-3.5" />
+                    </button>
+                    <a
+                      :href="resolveBackendUrl(filePath)"
+                      target="_blank"
+                      rel="noopener"
+                      class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      title="เปิดในแท็บใหม่"
+                    >
+                      <ExternalLink class="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
+          </section>
 
+          <!-- เอกสารการเทียบหลักสูตรที่เกี่ยวข้อง -->
+          <section
+            v-if="relatedTransfers.some((t) => splitStoredFilePaths(t.comparisonFilePaths).length > 0)"
+            class="detail-section"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2>เอกสารการเทียบหลักสูตร</h2>
+              <RouterLink
+                to="/browse/curriculum-comparisons"
+                class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+              >
+                ดูการเทียบทั้งหมด
+                <ArrowRight class="h-3.5 w-3.5" />
+              </RouterLink>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">
+              เอกสารผลการเทียบรายวิชากับหลักสูตรอื่นที่เกี่ยวข้องกับหลักสูตรนี้
+            </p>
+
+            <div class="mt-3 grid gap-3">
+              <div
+                v-for="transfer in relatedTransfers.filter((t) => splitStoredFilePaths(t.comparisonFilePaths).length > 0)"
+                :key="transfer.curriculumTransferId"
+                class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div class="text-xs font-semibold text-slate-800">
+                    <span class="text-slate-400">เทียบ:</span>
+                    {{ transfer.oldCurriculumCode }} ({{ transfer.oldCurriculumYear }})
+                    <span class="mx-1 font-bold text-blue-600">→</span>
+                    {{ transfer.newCurriculumCode }} ({{ transfer.newCurriculumYear }})
+                  </div>
+                  <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                    {{ splitStoredFilePaths(transfer.comparisonFilePaths).length }} ไฟล์
+                  </span>
+                </div>
+
+                <div class="mt-2.5 grid gap-2">
+                  <div
+                    v-for="filePath in splitStoredFilePaths(transfer.comparisonFilePaths)"
+                    :key="filePath"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2.5"
+                  >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-xs font-bold text-emerald-800">
+                        PDF
+                      </div>
+                      <div class="min-w-0">
+                        <p class="truncate text-xs font-semibold text-slate-900" :title="storedFileName(filePath)">
+                          {{ storedFileName(filePath) }}
+                        </p>
+                        <p class="text-[11px] text-slate-500">เอกสารเทียบหลักสูตร</p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                        @click="openSingleDocument(filePath, 'comparison', `เทียบหลักสูตร: ${transfer.oldCurriculumCode} -> ${transfer.newCurriculumCode}`)"
+                      >
+                        <Eye class="h-3 w-3" />
+                        เปิดดู
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                        title="ดาวน์โหลด"
+                        @click="downloadFile(filePath)"
+                      >
+                        <Download class="h-3 w-3" />
+                      </button>
+                      <a
+                        :href="resolveBackendUrl(filePath)"
+                        target="_blank"
+                        rel="noopener"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                        title="เปิดในแท็บใหม่"
+                      >
+                        <ExternalLink class="h-3 w-3" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 
@@ -404,6 +738,56 @@ onMounted(async () => {
           <div class="structure-heading mb-5">
             <h2>โครงสร้างหลักสูตร</h2>
             <p>โครงสร้างหลักสูตรแบ่งเป็นหมวดวิชาและกลุ่มวิชาตามข้อมูลที่กำหนดในระบบ</p>
+          </div>
+
+          <!-- เอกสารแนบของวิชาเอก (มคอ.2 / แนวทางอาชีพ) สำหรับหมวดวิชา -->
+          <div
+            v-if="selectedMajor && hasMajorDocs"
+            class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 shadow-xs"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <FileText :size="18" />
+              </div>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-bold text-slate-900">
+                  เอกสารแนบตอนเพิ่มวิชาเอก (สาขา{{ selectedMajor.majorNameTh }})
+                </p>
+                <p class="text-xs text-slate-600">
+                  เปิดดูเอกสาร มคอ.2 และแนวทางอาชีพที่แนบไว้กับวิชาเอกนี้ได้โดยตรง
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                v-if="selectedMajorTqf2Files.length"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-amber-600 transition"
+                @click="openMajorCategoryDocuments('tqf2')"
+              >
+                <Eye :size="13" />
+                <span>มคอ.2 ({{ selectedMajorTqf2Files.length }})</span>
+              </button>
+
+              <button
+                v-if="selectedMajorCareerFiles.length"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition"
+                @click="openMajorCategoryDocuments('career')"
+              >
+                <Eye :size="13" />
+                <span>แนวทางอาชีพ ({{ selectedMajorCareerFiles.length }})</span>
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
+                @click="openAllMajorDocuments"
+              >
+                <span>ดูทั้งหมด</span>
+              </button>
+            </div>
           </div>
 
           <div
@@ -587,6 +971,14 @@ onMounted(async () => {
         </section>
       </div>
     </template>
+
+    <!-- Document Viewer Modal -->
+    <DocumentViewerModal
+      v-model="docModalOpen"
+      :title="docModalTitle"
+      :documents="docModalFiles"
+      :initial-index="docModalIndex"
+    />
   </section>
 </template>
 

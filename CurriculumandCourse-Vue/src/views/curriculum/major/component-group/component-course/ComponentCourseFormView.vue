@@ -61,7 +61,7 @@ const visibleCourses = computed(() =>
     const alreadyAdded = existingCourseIds.value.has(course.courseId)
 
     return (
-      course.courseType === 0 &&
+      course.courseType !== 1 &&
       (!keyword || searchable.includes(keyword)) &&
       (majorMasterId.value === null || course.majorMasterId === majorMasterId.value) &&
       (normalizedCredit.value === null || course.credit === normalizedCredit.value) &&
@@ -123,7 +123,7 @@ const load = async () => {
   try {
     const [groupResponse, courseResponse, masterResponse, existingResponse] = await Promise.all([
       componentGroupService.getById(groupId),
-      courseService.getAll({ courseType: 0, pageIndex: 1, pageSize: 500 }),
+      courseService.getAll({ excludeShortCourses: true, pageIndex: 1, pageSize: 500 }),
       majorMasterService.getAll({ pageIndex: 1, pageSize: 500, status: 'ACTIVE' }),
       componentCourseService.getAll({ componentGroupId: groupId, pageIndex: 1, pageSize: 500 }),
     ])

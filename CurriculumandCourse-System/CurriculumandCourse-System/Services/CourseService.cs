@@ -1,9 +1,11 @@
 using Core.Interfaces;
+using CurriculumandCourse_System.Data;
 using CurriculumandCourse_System.Models.DTOs.Common;
 using CurriculumandCourse_System.Models.DTOs.Course;
 using CurriculumandCourse_System.Services.Interfaces;
 using CurriculumandCourse_System.Specifications.SpecCourse;
 using CurriculumManagement.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace CurriculumandCourse_System.Services;
 
@@ -12,15 +14,60 @@ public sealed class CourseService : ICourseService
     private readonly IGenericRepository<Course> _courseRepository;
     private readonly IGenericRepository<CourseCategory> _courseCategoryRepository;
     private readonly IGenericRepository<ComponentCourse> _componentCourseRepository;
+    private readonly ApplicationDbContext _db;
 
     public CourseService(
         IGenericRepository<Course> courseRepository,
         IGenericRepository<CourseCategory> courseCategoryRepository,
-        IGenericRepository<ComponentCourse> componentCourseRepository)
+        IGenericRepository<ComponentCourse> componentCourseRepository,
+        ApplicationDbContext db)
     {
         _courseRepository = courseRepository;
         _courseCategoryRepository = courseCategoryRepository;
         _componentCourseRepository = componentCourseRepository;
+        _db = db;
+    }
+
+    private const byte RegularCourse = 0;
+    private const byte ShortCourse = 1;
+
+    /// <summary>Where a course is referenced; drives both the type-change and delete guards.</summary>
+    private sealed record CourseUsage(
+        bool InStructure,
+        bool AsShortTransferSource,
+        bool AsShortTransferTarget,
+        bool InCurriculumTransfer,
+        bool HasCodeRequests);
+
+    private async Task<CourseUsage> GetUsageAsync(int courseId, CancellationToken ct) => new(
+        await _db.ComponentCourses.AnyAsync(x => x.CourseId == courseId, ct),
+        await _db.ShortCourseTransfers.AnyAsync(x => x.SourceCourseId == courseId, ct),
+        await _db.ShortCourseTransfers.AnyAsync(x => x.TargetCourseId == courseId, ct),
+        await _db.CurriculumTransferCourses.AnyAsync(x => x.OldCourseId == courseId || x.NewCourseId == courseId, ct),
+        await _db.CourseCodeRequests.AnyAsync(x => x.CourseId == courseId, ct));
+
+    /// <summary>
+    /// A3: the type of a course already in use must stay compatible with every place that uses it.
+    /// Structures and curriculum transfers hold regular/internship courses only, short-course
+    /// transfers need a short-course source and a regular target.
+    /// </summary>
+    private async Task EnsureCourseTypeChangeAllowedAsync(int courseId, byte newType, CancellationToken ct)
+    {
+        var usage = await GetUsageAsync(courseId, ct);
+        var conflicts = new List<string>();
+
+        if (newType == ShortCourse && usage.InStructure)
+            conflicts.Add("โครงสร้างหลักสูตร (ห้ามมีหลักสูตรระยะสั้น)");
+        if (newType == ShortCourse && usage.InCurriculumTransfer)
+            conflicts.Add("การเทียบโอนระหว่างหลักสูตร (ห้ามมีหลักสูตรระยะสั้น)");
+        if (newType != ShortCourse && usage.AsShortTransferSource)
+            conflicts.Add("การเทียบโอนหลักสูตรระยะสั้น ในฐานะรายวิชาต้นทาง (ต้องเป็นหลักสูตรระยะสั้น)");
+        if (newType != RegularCourse && usage.AsShortTransferTarget)
+            conflicts.Add("การเทียบโอนหลักสูตรระยะสั้น ในฐานะรายวิชาปลายทาง (ต้องเป็นรายวิชาปกติ)");
+
+        if (conflicts.Count > 0)
+            throw new BusinessRuleException(
+                "ไม่สามารถเปลี่ยนประเภทรายวิชาได้ เพราะรายวิชานี้ถูกใช้งานอยู่ใน: " + string.Join(", ", conflicts));
     }
 
     public async Task<PagedResult<CourseDto>> GetAllAsync(
@@ -40,16 +87,8 @@ public sealed class CourseService : ICourseService
             spec,
             cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<CourseDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<CourseDto?> GetByIdAsync(
@@ -88,6 +127,8 @@ public sealed class CourseService : ICourseService
         if (dto.CourseCode is not null)
             await EnsureCourseCodeAvailableAsync(dto.CourseCode, dto.CourseYear, null, cancellationToken);
 
+        var hours = NormalizeHours(dto.CourseType, dto.LectureHours, dto.PracticeHours, dto.SelfStudyHours);
+
         var entity = new Course
         {
             CourseCategoryId = dto.CourseCategoryId,
@@ -98,9 +139,9 @@ public sealed class CourseService : ICourseService
             CourseYear = dto.CourseYear,
 
             Credit = dto.Credit,
-            LectureHours = dto.LectureHours,
-            PracticeHours = dto.PracticeHours,
-            SelfStudyHours = dto.SelfStudyHours,
+            LectureHours = hours.Lecture,
+            PracticeHours = hours.Practice,
+            SelfStudyHours = hours.SelfStudy,
 
             DescriptionTh = NullIfWhiteSpace(dto.DescriptionTh),
             DescriptionEn = NullIfWhiteSpace(dto.DescriptionEn),
@@ -148,6 +189,9 @@ public sealed class CourseService : ICourseService
         if (dto.CourseCode is not null)
             await EnsureCourseCodeAvailableAsync(dto.CourseCode, dto.CourseYear, id, cancellationToken);
 
+        if (entity.CourseType != dto.CourseType)
+            await EnsureCourseTypeChangeAllowedAsync(id, dto.CourseType, cancellationToken);
+
         entity.CourseCategoryId = dto.CourseCategoryId;
 
         entity.CourseCode = dto.CourseCode;
@@ -156,9 +200,8 @@ public sealed class CourseService : ICourseService
         entity.CourseYear = dto.CourseYear;
 
         entity.Credit = dto.Credit;
-        entity.LectureHours = dto.LectureHours;
-        entity.PracticeHours = dto.PracticeHours;
-        entity.SelfStudyHours = dto.SelfStudyHours;
+        (entity.LectureHours, entity.PracticeHours, entity.SelfStudyHours) =
+            NormalizeHours(dto.CourseType, dto.LectureHours, dto.PracticeHours, dto.SelfStudyHours);
 
         entity.DescriptionTh = NullIfWhiteSpace(dto.DescriptionTh);
         entity.DescriptionEn = NullIfWhiteSpace(dto.DescriptionEn);
@@ -183,16 +226,19 @@ public sealed class CourseService : ICourseService
         if (entity is null)
             return false;
 
-        var usageSpec = new ComponentCourseUsingCourseSpecification(id);
+        // A4: check every table that references a course, so the user gets a clear Thai
+        // message instead of a foreign-key error from the database.
+        var usage = await GetUsageAsync(id, cancellationToken);
+        var usedIn = new List<string>();
+        if (usage.InStructure) usedIn.Add("โครงสร้างหลักสูตร");
+        if (usage.AsShortTransferSource || usage.AsShortTransferTarget) usedIn.Add("การเทียบโอนหลักสูตรระยะสั้น");
+        if (usage.InCurriculumTransfer) usedIn.Add("การเทียบโอนระหว่างหลักสูตร");
+        if (usage.HasCodeRequests) usedIn.Add("คำขอรหัสวิชา");
 
-        var usedByComponent = await _componentCourseRepository.FirstOrDefaultAsync(
-            usageSpec,
-            cancellationToken);
-
-        if (usedByComponent is not null)
+        if (usedIn.Count > 0)
         {
-            throw new InvalidOperationException(
-                "ไม่สามารถลบรายวิชานี้ได้ เพราะมีการใช้งานอยู่ในโครงสร้างหลักสูตร");
+            throw new BusinessRuleException(
+                "ไม่สามารถลบรายวิชานี้ได้ เพราะมีการใช้งานอยู่ใน: " + string.Join(", ", usedIn));
         }
 
         _courseRepository.Delete(entity);
@@ -206,7 +252,7 @@ public sealed class CourseService : ICourseService
         CancellationToken cancellationToken)
     {
         if (courseCategoryId <= 0)
-            throw new ArgumentException("CourseCategoryId is required.");
+            throw new ArgumentException("กรุณาเลือกหมวดวิชา");
 
         var category = await _courseCategoryRepository.GetByIdAsync(
             courseCategoryId,
@@ -215,7 +261,7 @@ public sealed class CourseService : ICourseService
         if (category is null)
         {
             throw new ArgumentException(
-                $"CourseCategoryId '{courseCategoryId}' does not exist.");
+                $"ไม่พบหมวดวิชารหัส {courseCategoryId}");
         }
     }
 
@@ -236,8 +282,8 @@ public sealed class CourseService : ICourseService
 
         if (duplicate is not null)
         {
-            throw new InvalidOperationException(
-                $"CourseCode '{courseCode}' already exists for the specified CourseYear.");
+            throw new BusinessRuleException(
+                $"รหัสวิชา '{courseCode}' มีอยู่แล้วในปีที่ระบุ");
         }
     }
 
@@ -254,40 +300,40 @@ public sealed class CourseService : ICourseService
         byte courseType)
     {
         if (courseCategoryId <= 0)
-            throw new ArgumentException("CourseCategoryId is required.");
+            throw new ArgumentException("กรุณาเลือกหมวดวิชา");
 
         if (string.IsNullOrWhiteSpace(courseCode))
-            throw new ArgumentException("CourseCode is required.");
+            throw new ArgumentException("กรุณากรอกรหัสวิชา");
 
         if (courseType == 1 && courseCode is "0" or "1" or "2")
             throw new ArgumentException("ห้ามใช้รหัสชั่วคราว 0, 1 หรือ 2 สำหรับหลักสูตรระยะสั้น");
 
         if (string.IsNullOrWhiteSpace(courseNameTh))
-            throw new ArgumentException("CourseNameTh is required.");
+            throw new ArgumentException("กรุณากรอกชื่อรายวิชาภาษาไทย");
 
         if (courseYear.HasValue && (courseYear.Value < 2400 || courseYear.Value > 2700))
-            throw new ArgumentException("CourseYear must be between 2400 and 2700 when supplied.");
+            throw new ArgumentException("ปีของรายวิชาต้องอยู่ระหว่าง 2400 ถึง 2700");
 
         if (credit < 0)
-            throw new ArgumentException("Credit cannot be negative.");
+            throw new ArgumentException("หน่วยกิตต้องไม่ติดลบ");
 
         if (courseType == 1 && credit != 0)
-            throw new ArgumentException("Credit must be 0 for short courses.");
+            throw new ArgumentException("หลักสูตรระยะสั้นต้องมีหน่วยกิตเป็น 0");
 
         if (lectureHours < 0)
-            throw new ArgumentException("LectureHours cannot be negative.");
+            throw new ArgumentException("ชั่วโมงบรรยายต้องไม่ติดลบ");
 
         if (practiceHours < 0)
-            throw new ArgumentException("PracticeHours cannot be negative.");
+            throw new ArgumentException("ชั่วโมงปฏิบัติต้องไม่ติดลบ");
 
         if (selfStudyHours < 0)
-            throw new ArgumentException("SelfStudyHours cannot be negative.");
+            throw new ArgumentException("ชั่วโมงศึกษาด้วยตนเองต้องไม่ติดลบ");
 
         if (string.IsNullOrWhiteSpace(status))
-            throw new ArgumentException("Status is required.");
+            throw new ArgumentException("กรุณาระบุสถานะ");
 
-        if (courseType is not (0 or 1))
-            throw new ArgumentException("CourseType must be 0 or 1.");
+        if (courseType is not (0 or 1 or 2))
+            throw new ArgumentException("ประเภทรายวิชาต้องเป็น 0 (ปกติ), 1 (ระยะสั้น) หรือ 2 (ฝึกงาน)");
     }
 
     private static void NormalizeQuery(CourseQueryParams query)
@@ -299,8 +345,23 @@ public sealed class CourseService : ICourseService
             query.Status = query.Status.Trim();
 
         if (query.CourseYear.HasValue && (query.CourseYear.Value < 2400 || query.CourseYear.Value > 2700))
-            throw new ArgumentException("CourseYear must be between 2400 and 2700 when supplied.");
+            throw new ArgumentException("ปีของรายวิชาต้องอยู่ระหว่าง 2400 ถึง 2700");
 
+    }
+
+    /// <summary>
+    /// Internships record a single hour count, stored as PracticeHours.
+    /// </summary>
+    private static (int Lecture, int Practice, int SelfStudy) NormalizeHours(
+        byte courseType,
+        int lectureHours,
+        int practiceHours,
+        int selfStudyHours)
+    {
+        if (courseType != 2)
+            return (lectureHours, practiceHours, selfStudyHours);
+
+        return (0, lectureHours + practiceHours + selfStudyHours, 0);
     }
 
     private static void NormalizeDto(CreateCourseDto dto)

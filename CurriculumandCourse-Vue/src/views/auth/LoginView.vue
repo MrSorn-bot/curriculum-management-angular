@@ -85,6 +85,12 @@ const handleLogin = async () => {
           {{ authStore.loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ' }}
         </button>
       </form>
+      <p class="mt-5 text-center text-base text-slate-600">
+        ยังไม่มีบัญชี?
+        <RouterLink class="font-semibold text-blue-700 hover:text-blue-800" to="/register">
+          สมัครสมาชิก
+        </RouterLink>
+      </p>
     </section>
   </main>
 </template>

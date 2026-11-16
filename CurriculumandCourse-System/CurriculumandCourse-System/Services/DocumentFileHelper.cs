@@ -43,6 +43,9 @@ internal static class DocumentFileHelper
 
             if (!string.Equals(Path.GetExtension(file.FileName), ".pdf", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("รองรับเฉพาะไฟล์ PDF เท่านั้น");
+
+            if (!FileSignature.IsPdf(file))
+                throw new ArgumentException("ไฟล์นี้ไม่ใช่ PDF ที่ถูกต้อง (นามสกุล .pdf แต่เนื้อหาไม่ใช่ PDF)");
         }
     }
 }

@@ -1,5 +1,7 @@
 using Core.Interfaces;
+using CurriculumandCourse_System.Data;
 using CurriculumManagement.Models;
+using Microsoft.EntityFrameworkCore;
 using CurriculumandCourse_System.Models.DTOs.Curriculum;
 using CurriculumandCourse_System.Services.Interfaces;
 using CurriculumandCourse_System.Specifications.Curriculum;
@@ -9,11 +11,20 @@ namespace CurriculumandCourse_System.Services;
 
 public sealed class CurriculumService : ICurriculumService
 {
-    private readonly IGenericRepository<CurriculumManagement.Models.Curriculum> _repository;
+    private const string Tqf2Folder = "uploads/curriculums/tqf2";
 
-    public CurriculumService(IGenericRepository<CurriculumManagement.Models.Curriculum> repository)
+    private readonly IGenericRepository<CurriculumManagement.Models.Curriculum> _repository;
+    private readonly IFileUpload _fileUpload;
+    private readonly ApplicationDbContext _db;
+
+    public CurriculumService(
+        IGenericRepository<CurriculumManagement.Models.Curriculum> repository,
+        IFileUpload fileUpload,
+        ApplicationDbContext db)
     {
         _repository = repository;
+        _fileUpload = fileUpload;
+        _db = db;
     }
 
     public async Task<PagedResult<CurriculumDto>> GetAllAsync(
@@ -24,16 +35,8 @@ public sealed class CurriculumService : ICurriculumService
         var data = await _repository.ListAsync<CurriculumDto>(spec, cancellationToken);
         var totalCount = await _repository.CountAsync(spec, cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<CurriculumDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<CurriculumDto?> GetByIdAsync(
@@ -110,9 +113,95 @@ public sealed class CurriculumService : ICurriculumService
         if (entity is null)
             return false;
 
+        if (await _db.Majors.AnyAsync(x => x.CurriculumId == id, cancellationToken))
+            throw new BusinessRuleException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะยังมีสาขาวิชาอยู่ในหลักสูตร");
+
+        if (await _db.CurriculumTransfers.AnyAsync(
+                x => x.OldCurriculumId == id || x.NewCurriculumId == id, cancellationToken))
+            throw new BusinessRuleException("ไม่สามารถลบหลักสูตรนี้ได้ เพราะมีการเทียบโอนระหว่างหลักสูตรที่ใช้หลักสูตรนี้อยู่");
+
+        var filesToDelete = DocumentFileHelper.Split(entity.Tqf2FilePaths);
         _repository.Delete(entity);
         await _repository.SaveChangesAsync(cancellationToken);
+        DeletePhysicalFiles(filesToDelete);
         return true;
+    }
+
+    /// <summary>มคอ.2 is a single book per curriculum: a new upload replaces the current file.</summary>
+    public async Task<CurriculumDto?> SetTqf2FileAsync(
+        int id,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        DocumentFileHelper.ValidatePdfFiles([file]);
+        var previousFiles = DocumentFileHelper.Split(entity.Tqf2FilePaths);
+        var uploadedPath = await _fileUpload.UploadFileAsync(file, Tqf2Folder, cancellationToken);
+
+        try
+        {
+            entity.Tqf2FilePaths = uploadedPath;
+            _repository.Update(entity);
+            await _repository.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            TryDeletePhysicalFile(uploadedPath);
+            throw;
+        }
+
+        DeletePhysicalFiles(previousFiles);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<CurriculumDto?> DeleteTqf2FileAsync(
+        int id,
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var current = DocumentFileHelper.Split(entity.Tqf2FilePaths);
+        var target = current.FirstOrDefault(path =>
+            string.Equals(path, filePath, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+            throw new ArgumentException("ไม่พบไฟล์นี้ในรายการเอกสาร มคอ.2 ของหลักสูตร");
+
+        entity.Tqf2FilePaths = DocumentFileHelper.Join(current.Where(path =>
+            !string.Equals(path, target, StringComparison.OrdinalIgnoreCase)));
+
+        _repository.Update(entity);
+        await _repository.SaveChangesAsync(cancellationToken);
+
+        TryDeletePhysicalFile(target);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    private void DeletePhysicalFiles(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+            TryDeletePhysicalFile(path);
+    }
+
+    private void TryDeletePhysicalFile(string path)
+    {
+        try
+        {
+            _fileUpload.DeleteFile(path);
+        }
+        catch (IOException)
+        {
+            // DB data is already correct; stale files can be cleaned up later.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // DB data is already correct; stale files can be cleaned up later.
+        }
     }
 
     private async Task EnsureNotDuplicateAsync(
@@ -125,8 +214,8 @@ public sealed class CurriculumService : ICurriculumService
         var duplicate = await _repository.FirstOrDefaultAsync(spec, cancellationToken);
 
         if (duplicate is not null)
-            throw new InvalidOperationException(
-                $"Curriculum code '{code}' for year {year} already exists.");
+            throw new BusinessRuleException(
+                $"รหัสหลักสูตร '{code}' ปี {year} มีอยู่แล้ว");
     }
 
     private static string NormalizeDegreeLevel(string? degreeLevel)
@@ -136,7 +225,7 @@ public sealed class CurriculumService : ICurriculumService
             : degreeLevel.Trim().ToUpperInvariant();
 
         if (value is not ("BACHELOR" or "MASTER" or "DOCTORATE"))
-            throw new ArgumentException("DegreeLevel must be BACHELOR, MASTER, or DOCTORATE.");
+            throw new ArgumentException("ระดับปริญญาต้องเป็น BACHELOR, MASTER หรือ DOCTORATE");
 
         return value;
     }
@@ -148,7 +237,7 @@ public sealed class CurriculumService : ICurriculumService
             : status.Trim().ToUpperInvariant();
 
         if (value is not ("ACTIVE" or "INACTIVE"))
-            throw new ArgumentException("Status must be ACTIVE or INACTIVE.");
+            throw new ArgumentException("สถานะต้องเป็น ACTIVE หรือ INACTIVE");
 
         return value;
     }

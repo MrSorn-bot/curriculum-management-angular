@@ -9,4 +9,5 @@ public interface IReportService
     Task<PagedResult<CurriculumTransferReportDto>> GetCurriculumTransfersAsync(ReportQueryParams query, CancellationToken ct = default);
     Task<PagedResult<CreditTransferReportDto>> GetCreditTransfersAsync(ReportQueryParams query, CancellationToken ct = default);
     Task<byte[]> CreatePdfAsync(string title, ReportQueryParams query, CancellationToken ct = default);
+    Task<byte[]> CreateMajorStructurePdfAsync(int majorId, CancellationToken ct = default);
 }

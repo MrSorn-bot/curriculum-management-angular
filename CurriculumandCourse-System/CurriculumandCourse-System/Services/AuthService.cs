@@ -16,7 +16,12 @@ public sealed class AuthService : IAuthService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
-    private readonly IWebHostEnvironment _environment;
+    private readonly UploadStorage _storage;
+    private readonly UserSessionValidator _sessions;
+    private readonly UnknownLoginAttemptTracker _unknownLoginAttempts;
+
+    private const string InvalidCredentialsMessage = "ชื่อผู้ใช้/อีเมล หรือรหัสผ่านไม่ถูกต้อง";
+    private const string LockedOutMessage = "เข้าสู่ระบบผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง";
 
     private const long MaxProfileImageSize = 5 * 1024 * 1024;
     private const string ProfileImageUrlPrefix = "/uploads/profiles/";
@@ -33,12 +38,16 @@ public sealed class AuthService : IAuthService
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
-        IWebHostEnvironment environment)
+        UploadStorage storage,
+        UserSessionValidator sessions,
+        UnknownLoginAttemptTracker unknownLoginAttempts)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
-        _environment = environment;
+        _storage = storage;
+        _sessions = sessions;
+        _unknownLoginAttempts = unknownLoginAttempts;
     }
 
     public async Task<AuthResponseDto> LoginAsync(
@@ -48,25 +57,36 @@ public sealed class AuthService : IAuthService
         Normalize(dto);
 
         if (string.IsNullOrWhiteSpace(dto.UserNameOrEmail))
-            throw new ArgumentException("UserNameOrEmail is required.");
+            throw new ArgumentException("กรุณากรอกชื่อผู้ใช้หรืออีเมล");
 
         if (string.IsNullOrWhiteSpace(dto.Password))
-            throw new ArgumentException("Password is required.");
+            throw new ArgumentException("กรุณากรอกรหัสผ่าน");
 
         var user = await FindByUserNameOrEmailAsync(dto.UserNameOrEmail);
         if (user is null)
-            throw new UnauthorizedAccessException("Invalid username/email or password.");
+        {
+            // Unknown names get the same lockout behaviour as real accounts, so the
+            // responses never reveal whether a username exists.
+            if (_unknownLoginAttempts.RegisterFailure(dto.UserNameOrEmail))
+                throw new UnauthorizedAccessException(LockedOutMessage);
+            throw new UnauthorizedAccessException(InvalidCredentialsMessage);
+        }
 
-        if (IsUserLocked(user))
-            throw new UnauthorizedAccessException("This user is inactive or locked.");
-
+        // A6: count failures and lock the account (IdentityOptions.Lockout in Program.cs).
         var result = await _signInManager.CheckPasswordSignInAsync(
             user,
             dto.Password,
-            lockoutOnFailure: false);
+            lockoutOnFailure: true);
+
+        if (result.IsLockedOut)
+            throw new UnauthorizedAccessException(LockedOutMessage);
 
         if (!result.Succeeded)
-            throw new UnauthorizedAccessException("Invalid username/email or password.");
+            throw new UnauthorizedAccessException(InvalidCredentialsMessage);
+
+        // Only someone who knows the password learns that the account is disabled.
+        if (!user.IsActive)
+            throw new UnauthorizedAccessException("บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ");
 
         return await CreateAuthResponseAsync(user, dto.RememberMe);
     }
@@ -78,19 +98,19 @@ public sealed class AuthService : IAuthService
         Normalize(dto);
 
         if (string.IsNullOrWhiteSpace(dto.UserName))
-            throw new ArgumentException("UserName is required.");
+            throw new ArgumentException("กรุณากรอกชื่อผู้ใช้");
 
         if (string.IsNullOrWhiteSpace(dto.Email))
-            throw new ArgumentException("Email is required.");
+            throw new ArgumentException("กรุณากรอกอีเมล");
 
         if (string.IsNullOrWhiteSpace(dto.Password))
-            throw new ArgumentException("Password is required.");
+            throw new ArgumentException("กรุณากรอกรหัสผ่าน");
 
         if (await _userManager.FindByNameAsync(dto.UserName) is not null)
-            throw new InvalidOperationException($"UserName '{dto.UserName}' already exists.");
+            throw new BusinessRuleException($"ชื่อผู้ใช้ '{dto.UserName}' ถูกใช้งานแล้ว");
 
         if (await _userManager.FindByEmailAsync(dto.Email) is not null)
-            throw new InvalidOperationException($"Email '{dto.Email}' already exists.");
+            throw new BusinessRuleException($"อีเมล '{dto.Email}' ถูกใช้งานแล้ว");
 
         var user = new ApplicationUser
         {
@@ -144,7 +164,7 @@ public sealed class AuthService : IAuthService
 
         var userWithEmail = await _userManager.FindByEmailAsync(email);
         if (userWithEmail is not null && userWithEmail.Id != user.Id)
-            throw new InvalidOperationException("อีเมลนี้ถูกใช้งานโดยบัญชีอื่นแล้ว");
+            throw new BusinessRuleException("อีเมลนี้ถูกใช้งานโดยบัญชีอื่นแล้ว");
 
         user.Email = email;
         user.EmailConfirmed = true;
@@ -191,12 +211,17 @@ public sealed class AuthService : IAuthService
                 throw new ArgumentException("รหัสผ่านปัจจุบันไม่ถูกต้อง");
 
             var message = string.Join(", ", result.Errors.Select(error => error.Description));
-            throw new InvalidOperationException(message);
+            throw new BusinessRuleException(message);
         }
 
         user.UpdatedAt = DateTime.UtcNow;
         var updateResult = await _userManager.UpdateAsync(user);
         ThrowIfFailed(updateResult);
+
+        // ChangePasswordAsync already rotated the security stamp, so every token issued
+        // before this point (including the caller's) is now rejected. Drop the cache so it
+        // takes effect on the next request.
+        _sessions.Invalidate(user.Id);
     }
 
     public async Task<string?> UploadProfileImageAsync(
@@ -274,6 +299,10 @@ public sealed class AuthService : IAuthService
         ApplicationUser user,
         bool rememberMe)
     {
+        // Accounts created outside UserManager may have no stamp yet; tokens need one.
+        if (string.IsNullOrEmpty(user.SecurityStamp))
+            ThrowIfFailed(await _userManager.UpdateSecurityStampAsync(user));
+
         var roles = await _userManager.GetRolesAsync(user);
         var expiresAt = rememberMe
             ? DateTime.UtcNow.AddDays(GetRememberMeDays())
@@ -286,6 +315,7 @@ public sealed class AuthService : IAuthService
             new(ClaimTypes.Name, user.UserName ?? string.Empty),
             new(ClaimTypes.Email, user.Email ?? string.Empty),
             new("fullName", user.FullName ?? string.Empty),
+            new(UserSessionValidator.SecurityStampClaimType, user.SecurityStamp!),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
@@ -405,21 +435,17 @@ public sealed class AuthService : IAuthService
             throw new ArgumentException("Profile image size must not exceed 5 MB.");
 
         var extension = Path.GetExtension(image.FileName);
+        // The mobile app matches this English text ("only jpg"), so keep it unchanged.
         if (!AllowedProfileImageTypes.TryGetValue(extension, out var expectedContentType) ||
-            !string.Equals(image.ContentType, expectedContentType, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(image.ContentType, expectedContentType, StringComparison.OrdinalIgnoreCase) ||
+            !FileSignature.IsImage(image, extension))
         {
             throw new ArgumentException("Only JPG, PNG, and WEBP image files are supported.");
         }
     }
 
-    private string GetProfileImageDirectory()
-    {
-        var webRootPath = string.IsNullOrWhiteSpace(_environment.WebRootPath)
-            ? Path.Combine(_environment.ContentRootPath, "wwwroot")
-            : _environment.WebRootPath;
-
-        return Path.Combine(webRootPath, "uploads", "profiles");
-    }
+    private string GetProfileImageDirectory() =>
+        _storage.ToPhysicalPath(ProfileImageUrlPrefix);
 
     private void DeleteProfileImageFile(string? profileImageUrl)
     {
@@ -458,6 +484,6 @@ public sealed class AuthService : IAuthService
             return;
 
         var message = string.Join(", ", result.Errors.Select(x => x.Description));
-        throw new InvalidOperationException(message);
+        throw new BusinessRuleException(message);
     }
 }

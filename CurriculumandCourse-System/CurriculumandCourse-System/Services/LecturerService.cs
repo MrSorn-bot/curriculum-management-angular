@@ -18,17 +18,24 @@ public sealed class LecturerService : ILecturerService
     private readonly IGenericRepository<LecturerMajorRole> _lecturerMajorRoleRepository;
     private readonly IGenericRepository<LecturerQualification> _lecturerQualificationRepository;
     private readonly ApplicationDbContext _db;
+    private readonly IFileUpload _fileUpload;
+
+    private const string ImageFolder = "uploads/lecturers";
+    private const long MaxImageFileSize = 5L * 1024L * 1024L;
+    private static readonly string[] AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 
     public LecturerService(
         IGenericRepository<Lecturer> lecturerRepository,
         IGenericRepository<LecturerMajorRole> lecturerMajorRoleRepository,
         IGenericRepository<LecturerQualification> lecturerQualificationRepository,
-        ApplicationDbContext db)
+        ApplicationDbContext db,
+        IFileUpload fileUpload)
     {
         _lecturerRepository = lecturerRepository;
         _lecturerMajorRoleRepository = lecturerMajorRoleRepository;
         _lecturerQualificationRepository = lecturerQualificationRepository;
         _db = db;
+        _fileUpload = fileUpload;
     }
 
     public async Task<PagedResult<LecturerDto>> GetAllAsync(
@@ -46,16 +53,8 @@ public sealed class LecturerService : ILecturerService
             spec,
             cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<LecturerDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<LecturerDto?> GetByIdAsync(
@@ -151,11 +150,11 @@ public sealed class LecturerService : ILecturerService
     {
         NormalizeDto(dto);
         ValidateDto(dto.LecturerNameTh, dto.Status);
-        if (majorId <= 0) throw new ArgumentException("MajorId is required.");
-        if (string.IsNullOrWhiteSpace(dto.RoleType)) throw new ArgumentException("RoleType is required.");
-        if (dto.StartDate == default) throw new ArgumentException("StartDate is required.");
+        if (majorId <= 0) throw new ArgumentException("กรุณาระบุสาขาวิชา");
+        if (string.IsNullOrWhiteSpace(dto.RoleType)) throw new ArgumentException("กรุณาระบุบทบาท");
+        if (dto.StartDate == default) throw new ArgumentException("กรุณาระบุวันที่เริ่ม");
         if (!await _db.Majors.AnyAsync(x => x.MajorId == majorId, cancellationToken))
-            throw new ArgumentException("The selected major does not exist.");
+            throw new ArgumentException("ไม่พบสาขาวิชาที่เลือก");
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -224,7 +223,7 @@ public sealed class LecturerService : ILecturerService
 
         if (role is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบอาจารย์ได้ เพราะมีข้อมูลบทบาทอาจารย์ในสาขาวิชาอยู่");
         }
 
@@ -235,13 +234,93 @@ public sealed class LecturerService : ILecturerService
 
         if (qualification is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบอาจารย์ได้ เพราะมีข้อมูลคุณวุฒิการศึกษาอยู่");
         }
 
+        var imagePath = entity.ImagePath;
         _lecturerRepository.Delete(entity);
         await _lecturerRepository.SaveChangesAsync(cancellationToken);
+        TryDeletePhysicalFile(imagePath);
         return true;
+    }
+
+    public async Task<LecturerDto?> UploadImageAsync(
+        int id,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateImageFile(file);
+
+        var entity = await _db.Lecturers.FirstOrDefaultAsync(x => x.LecturerId == id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var uploadedPath = await _fileUpload.UploadFileAsync(file, ImageFolder, cancellationToken);
+        var previousPath = entity.ImagePath;
+        try
+        {
+            entity.ImagePath = uploadedPath;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            TryDeletePhysicalFile(uploadedPath);
+            throw;
+        }
+
+        TryDeletePhysicalFile(previousPath);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<LecturerDto?> DeleteImageAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _db.Lecturers.FirstOrDefaultAsync(x => x.LecturerId == id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var previousPath = entity.ImagePath;
+        if (previousPath is not null)
+        {
+            entity.ImagePath = null;
+            await _db.SaveChangesAsync(cancellationToken);
+            TryDeletePhysicalFile(previousPath);
+        }
+
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    private static void ValidateImageFile(IFormFile? file)
+    {
+        if (file is null || file.Length == 0)
+            throw new ArgumentException("กรุณาเลือกไฟล์รูปภาพ");
+
+        if (file.Length > MaxImageFileSize)
+            throw new ArgumentException("ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5 MB");
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(extension))
+            throw new ArgumentException("รองรับเฉพาะไฟล์รูปภาพ .jpg, .jpeg, .png, .webp, .gif");
+
+        if (!FileSignature.IsImage(file, extension))
+            throw new ArgumentException("เนื้อหาไฟล์ไม่ตรงกับนามสกุลรูปภาพ กรุณาเลือกไฟล์รูปภาพที่ถูกต้อง");
+    }
+
+    private void TryDeletePhysicalFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            _fileUpload.DeleteFile(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The database row is already updated; an orphaned file is harmless.
+        }
     }
 
     private static void ValidateDto(
@@ -249,10 +328,10 @@ public sealed class LecturerService : ILecturerService
         string status)
     {
         if (string.IsNullOrWhiteSpace(lecturerNameTh))
-            throw new ArgumentException("LecturerNameTh is required.");
+            throw new ArgumentException("กรุณากรอกชื่ออาจารย์ภาษาไทย");
 
         if (string.IsNullOrWhiteSpace(status))
-            throw new ArgumentException("Status is required.");
+            throw new ArgumentException("กรุณาระบุสถานะ");
     }
 
     private static void NormalizeQuery(LecturerQueryParams query)
@@ -295,7 +374,7 @@ public sealed class LecturerService : ILecturerService
             ((normalizedEmail != null && x.Email != null && x.Email.ToLower() == normalizedEmail.ToLower()) ||
              (x.LecturerNameTh == normalizedThaiName && x.LecturerNameEn == normalizedEnglishName)), cancellationToken);
         if (duplicate)
-            throw new InvalidOperationException("An equivalent lecturer already exists. Search and reuse the existing lecturer instead.");
+            throw new BusinessRuleException("มีข้อมูลอาจารย์คนนี้อยู่แล้ว กรุณาค้นหาและเลือกอาจารย์ที่มีอยู่แทนการสร้างใหม่");
     }
 
     private static Lecturer ApplyLecturer(Lecturer entity, SaveLecturerAggregateDto dto)
@@ -313,25 +392,25 @@ public sealed class LecturerService : ILecturerService
 
     private static void ValidateAggregate(SaveLecturerAggregateDto dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.LecturerNameTh)) throw new ArgumentException("LecturerNameTh is required.");
-        if (string.IsNullOrWhiteSpace(dto.Status)) throw new ArgumentException("Status is required.");
+        if (string.IsNullOrWhiteSpace(dto.LecturerNameTh)) throw new ArgumentException("กรุณากรอกชื่ออาจารย์ภาษาไทย");
+        if (string.IsNullOrWhiteSpace(dto.Status)) throw new ArgumentException("กรุณาระบุสถานะ");
         foreach (var item in dto.Qualifications)
             if (string.IsNullOrWhiteSpace(item.DegreeLevel) || string.IsNullOrWhiteSpace(item.DegreeNameTh) || item.GraduationYear <= 0)
-                throw new ArgumentException("Each qualification requires degree level, degree name, and graduation year.");
+                throw new ArgumentException("คุณวุฒิแต่ละรายการต้องระบุระดับปริญญา ชื่อปริญญา และปีที่สำเร็จการศึกษา");
         foreach (var item in dto.MajorRoles)
         {
             if (item.MajorId <= 0 || string.IsNullOrWhiteSpace(item.RoleType) || item.StartDate == default)
-                throw new ArgumentException("Each major role requires major, role type, and start date.");
+                throw new ArgumentException("บทบาทในสาขาวิชาแต่ละรายการต้องระบุสาขาวิชา บทบาท และวันที่เริ่ม");
         }
     }
 
     private async Task ValidateMajorRolesAsync(IReadOnlyCollection<SaveLecturerMajorRoleDto> roles, CancellationToken cancellationToken)
     {
         if (roles.GroupBy(x => new { x.MajorId, RoleType = x.RoleType.Trim() }).Any(x => x.Count() > 1))
-            throw new InvalidOperationException("A lecturer cannot have the same role in the same major more than once.");
+            throw new BusinessRuleException("อาจารย์หนึ่งคนไม่สามารถมีบทบาทเดียวกันในสาขาวิชาเดียวกันซ้ำได้");
         var ids = roles.Select(x => x.MajorId).Distinct().ToArray();
         if (ids.Length > 0 && await _db.Majors.CountAsync(x => ids.Contains(x.MajorId), cancellationToken) != ids.Length)
-            throw new ArgumentException("One or more selected majors do not exist.");
+            throw new ArgumentException("ไม่พบสาขาวิชาบางรายการที่เลือก");
     }
 
     private async Task ReplaceChildrenAsync(Lecturer lecturer, SaveLecturerAggregateDto dto, CancellationToken cancellationToken)
@@ -360,6 +439,7 @@ public sealed class LecturerService : ILecturerService
     {
         LecturerId = lecturer.LecturerId, PrefixTh = lecturer.PrefixTh, LecturerNameTh = lecturer.LecturerNameTh, LecturerNameEn = lecturer.LecturerNameEn,
         Position = lecturer.Position, AcademicRank = lecturer.AcademicRank, Email = lecturer.Email, Phone = lecturer.Phone, Status = lecturer.Status,
+        ImagePath = lecturer.ImagePath,
         Qualifications = lecturer.Qualifications.OrderByDescending(x => x.GraduationYear).Select(x => new LecturerQualificationDto {
             QualificationId = x.QualificationId, LecturerId = x.LecturerId, LecturerNameTh = lecturer.LecturerNameTh, LecturerNameEn = lecturer.LecturerNameEn,
             DegreeLevel = x.DegreeLevel, DegreeNameTh = x.DegreeNameTh, DegreeNameEn = x.DegreeNameEn, MajorFieldTh = x.MajorFieldTh,
@@ -367,7 +447,7 @@ public sealed class LecturerService : ILecturerService
         }).ToList(),
         MajorRoles = lecturer.LecturerMajorRoles.OrderBy(x => x.SortOrder).Select(x => new LecturerMajorRoleDto {
             LecturerMajorRoleId = x.LecturerMajorRoleId, LecturerId = x.LecturerId, LecturerNameTh = lecturer.LecturerNameTh, LecturerNameEn = lecturer.LecturerNameEn,
-            AcademicRank = lecturer.AcademicRank,
+            PrefixTh = lecturer.PrefixTh, AcademicRank = lecturer.AcademicRank, LecturerImagePath = lecturer.ImagePath, LecturerStatus = lecturer.Status,
             MajorId = x.MajorId, MajorNameTh = x.Major.MajorNameTh, MajorNameEn = x.Major.MajorNameEn, CurriculumId = x.Major.CurriculumId,
             CurriculumCode = x.Major.Curriculum.CurriculumCode, CurriculumNameTh = x.Major.Curriculum.CurriculumNameTh, RoleType = x.RoleType,
             StartDate = x.StartDate, Remark = x.Remark, SortOrder = x.SortOrder

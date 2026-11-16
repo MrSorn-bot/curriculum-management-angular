@@ -17,6 +17,7 @@ export interface Curriculum {
   degreeAbbrEn: string | null
   status: EntityStatus | string
   description: string | null
+  tqf2FilePaths: string | null
 }
 
 export interface CreateCurriculumRequest {

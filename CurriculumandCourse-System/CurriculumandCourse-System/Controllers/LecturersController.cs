@@ -42,7 +42,7 @@ public sealed class LecturersController : ControllerBase
             return Created($"/api/majors/{majorId}/lecturers/{created.LecturerId}", created);
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
-        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (BusinessRuleException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPost("/api/majors/{majorId:int}/lecturers/new")]
@@ -56,7 +56,7 @@ public sealed class LecturersController : ControllerBase
             return CreatedAtAction(nameof(GetById), new { id = created.LecturerId }, created);
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
-        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (BusinessRuleException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpGet]
@@ -88,7 +88,7 @@ public sealed class LecturersController : ControllerBase
             return CreatedAtAction(nameof(GetById), new { id = created.LecturerId }, created);
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
-        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (BusinessRuleException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPut("{id:int}/aggregate")]
@@ -104,7 +104,7 @@ public sealed class LecturersController : ControllerBase
             return updated is null ? NotFound() : Ok(updated);
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
-        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (BusinessRuleException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPost]
@@ -157,9 +157,38 @@ public sealed class LecturersController : ControllerBase
                 ? NoContent()
                 : NotFound();
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
+    }
+
+    [HttpPost("{id:int}/image")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<LecturerDto>> UploadImage(
+        int id,
+        [FromForm] UploadLecturerImageDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await _service.UploadImageAsync(id, dto.File!, cancellationToken);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/image")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<ActionResult<LecturerDto>> DeleteImage(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var updated = await _service.DeleteImageAsync(id, cancellationToken);
+        return updated is null ? NotFound() : Ok(updated);
     }
 }

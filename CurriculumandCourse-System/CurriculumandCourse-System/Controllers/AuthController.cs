@@ -11,10 +11,12 @@ namespace CurriculumandCourse_System.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _service;
+    private readonly IConfiguration _configuration;
 
-    public AuthController(IAuthService service)
+    public AuthController(IAuthService service, IConfiguration configuration)
     {
         _service = service;
+        _configuration = configuration;
     }
 
     [HttpPost("login")]
@@ -43,6 +45,15 @@ public sealed class AuthController : ControllerBase
         [FromBody] RegisterRequestDto dto,
         CancellationToken cancellationToken)
     {
+        // A7: self sign-up gives read access to all data, so it is off unless enabled in config.
+        if (!_configuration.GetValue("Auth:AllowSelfRegistration", false))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "ระบบไม่เปิดให้สมัครสมาชิกด้วยตนเอง กรุณาติดต่อผู้ดูแลระบบเพื่อขอบัญชีผู้ใช้"
+            });
+        }
+
         try
         {
             var result = await _service.RegisterAsync(dto, cancellationToken);
@@ -52,7 +63,7 @@ public sealed class AuthController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -82,7 +93,7 @@ public sealed class AuthController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -107,7 +118,7 @@ public sealed class AuthController : ControllerBase
         {
             return Unauthorized(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return BadRequest(new { message = ex.Message });
         }
