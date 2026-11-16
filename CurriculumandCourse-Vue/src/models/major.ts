@@ -12,6 +12,7 @@ export interface Major {
   majorNameEn: string | null
   description: string | null
   careerFilePaths: string | null
+  /** Read-only: มคอ.2 files of the curriculum this major belongs to. */
   tqf2FilePaths: string | null
   minTotalCredits: number
   status: EntityStatus | string

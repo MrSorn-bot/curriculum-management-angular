@@ -28,4 +28,16 @@ export const authService = {
   changePassword(payload: ChangePasswordRequest) {
     return api.put<void>('/Auth/me/password', payload)
   },
+
+  uploadProfileImage(file: File) {
+    const formData = new FormData()
+    formData.append('image', file)
+    return api.post<{ message: string; profileImageUrl: string }>('/Auth/me/image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+
+  deleteProfileImage() {
+    return api.delete<{ message: string }>('/Auth/me/image')
+  },
 }

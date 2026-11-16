@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 import LoginView from '@/views/auth/LoginView.vue'
+import RegisterView from '@/views/auth/RegisterView.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
 import UserLayout from '@/layouts/UserLayout.vue'
 import DashboardView from '@/views/dashboard/DashboardView.vue'
@@ -11,6 +12,14 @@ const routes = [
     path: '/login',
     name: 'login',
     component: LoginView,
+    meta: {
+      guestOnly: true,
+    },
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: RegisterView,
     meta: {
       guestOnly: true,
     },
@@ -154,6 +163,12 @@ const routes = [
         path: 'majors/:majorId/component-types/:componentTypeId/groups',
         name: 'major-component-type-groups',
         component: () => import('@/views/curriculum/major/component-group/ComponentGroupView.vue'),
+        meta: { requiresAuth: true, roles: ['Staff', 'Admin'] },
+      },
+      {
+        path: 'majors/:majorId/component-types/:componentTypeId/groups/copy',
+        name: 'major-component-type-groups-copy',
+        component: () => import('@/views/curriculum/major/component-group/ComponentGroupCopyView.vue'),
         meta: { requiresAuth: true, roles: ['Staff', 'Admin'] },
       },
       {
@@ -303,6 +318,11 @@ const routes = [
         path: 'course-comparisons',
         name: 'browse-course-comparisons',
         component: () => import('@/views/user/UserCourseComparisonView.vue'),
+      },
+      {
+        path: 'lecturers',
+        name: 'browse-lecturers',
+        component: () => import('@/views/user/UserLecturerView.vue'),
       },
       { path: 'credit-bank', redirect: '/browse/short-courses' },
     ],

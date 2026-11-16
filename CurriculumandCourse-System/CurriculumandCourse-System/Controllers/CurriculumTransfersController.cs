@@ -49,7 +49,7 @@ public sealed class CurriculumTransfersController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -71,7 +71,7 @@ public sealed class CurriculumTransfersController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -85,8 +85,15 @@ public sealed class CurriculumTransfersController : ControllerBase
         [FromForm] UploadDocumentFilesDto dto,
         CancellationToken cancellationToken)
     {
-        var item = await _service.AddFilesAsync(id, dto.Files, cancellationToken);
-        return item is null ? NotFound() : Ok(item);
+        try
+        {
+            var item = await _service.AddFilesAsync(id, dto.Files, cancellationToken);
+            return item is null ? NotFound() : Ok(item);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpDelete("{id:int}/files")]
@@ -99,6 +106,73 @@ public sealed class CurriculumTransfersController : ControllerBase
         var item = await _service.DeleteFileAsync(id, filePath, cancellationToken);
         return item is null ? NotFound() : Ok(item);
     }
+
+    [HttpGet("{id:int}/courses")]
+    public async Task<ActionResult<IReadOnlyList<CurriculumTransferCourseDto>>> GetCoursePairs(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var items = await _service.GetCoursePairsAsync(id, cancellationToken);
+        return items is null ? NotFound() : Ok(items);
+    }
+
+    [HttpGet("{id:int}/course-options")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<ActionResult<CurriculumTransferCourseOptionsDto>> GetCourseOptions(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var options = await _service.GetCourseOptionsAsync(id, cancellationToken);
+        return options is null ? NotFound() : Ok(options);
+    }
+
+    [HttpPost("{id:int}/courses")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<ActionResult<IReadOnlyList<CurriculumTransferCourseDto>>> AddCoursePair(
+        int id,
+        CreateCurriculumTransferCourseDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var items = await _service.AddCoursePairAsync(id, dto, cancellationToken);
+            return items is null ? NotFound() : Ok(items);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (BusinessRuleException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:int}/courses/bulk")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<ActionResult<IReadOnlyList<CurriculumTransferCourseDto>>> AddCoursePairs(
+        int id,
+        List<CreateCurriculumTransferCourseDto> dtos,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var items = await _service.AddCoursePairsAsync(id, dtos, cancellationToken);
+            return items is null ? NotFound() : Ok(items);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/courses/{pairId:int}")]
+    [Authorize(Policy = AppPolicies.StaffOnly)]
+    public async Task<IActionResult> DeleteCoursePair(
+        int id,
+        int pairId,
+        CancellationToken cancellationToken) =>
+        await _service.DeleteCoursePairAsync(id, pairId, cancellationToken) ? NoContent() : NotFound();
 
     [HttpDelete("{id:int}")]
     [Authorize(Policy = AppPolicies.StaffOnly)]

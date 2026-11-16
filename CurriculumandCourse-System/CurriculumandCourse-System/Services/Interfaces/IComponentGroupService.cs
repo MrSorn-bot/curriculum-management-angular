@@ -16,6 +16,10 @@ public interface IComponentGroupService
         CreateComponentGroupDto dto,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ComponentGroupDto>> CreateRangeAsync(
+        IEnumerable<CreateComponentGroupDto> dtos,
+        CancellationToken cancellationToken = default);
+
     Task<ComponentGroupDto?> UpdateAsync(
         int id,
         UpdateComponentGroupDto dto,

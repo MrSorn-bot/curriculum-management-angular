@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.Major;
 
@@ -43,9 +44,7 @@ public sealed class MajorListSpecification
                 break;
         }
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
 
         ApplySelect(m => new MajorDto
         {
@@ -60,7 +59,7 @@ public sealed class MajorListSpecification
             MajorNameEn = m.MajorNameEn,
             Description = m.Description,
             CareerFilePaths = m.CareerFilePaths,
-            Tqf2FilePaths = m.Tqf2FilePaths,
+            Tqf2FilePaths = m.Curriculum.Tqf2FilePaths,
             MinTotalCredits = m.MinTotalCredits,
             Status = m.Status,
             SortOrder = m.SortOrder

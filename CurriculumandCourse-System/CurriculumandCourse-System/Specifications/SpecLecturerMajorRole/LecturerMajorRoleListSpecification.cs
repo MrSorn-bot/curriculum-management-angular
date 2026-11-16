@@ -1,3 +1,4 @@
+using CurriculumandCourse_System.Models.DTOs.Common;
 using Core.Specifications;
 using CurriculumandCourse_System.Models.DTOs.LecturerMajorRole;
 
@@ -57,9 +58,7 @@ public sealed class LecturerMajorRoleListSpecification
                 break;
         }
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
-        ApplyPaging((pageIndex - 1) * pageSize, pageSize);
+        ApplyPaging(query.Skip(), query.PageSize);
 
         ApplySelect(lmr => new LecturerMajorRoleDto
         {
@@ -67,7 +66,10 @@ public sealed class LecturerMajorRoleListSpecification
             LecturerId = lmr.LecturerId,
             LecturerNameTh = lmr.Lecturer.LecturerNameTh,
             LecturerNameEn = lmr.Lecturer.LecturerNameEn,
+            PrefixTh = lmr.Lecturer.PrefixTh,
             AcademicRank = lmr.Lecturer.AcademicRank,
+            LecturerImagePath = lmr.Lecturer.ImagePath,
+            LecturerStatus = lmr.Lecturer.Status,
             MajorId = lmr.MajorId,
             MajorNameTh = lmr.Major.MajorNameTh,
             MajorNameEn = lmr.Major.MajorNameEn,

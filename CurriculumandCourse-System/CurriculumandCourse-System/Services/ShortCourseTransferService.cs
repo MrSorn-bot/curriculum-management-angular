@@ -23,13 +23,10 @@ public sealed class ShortCourseTransferService : IShortCourseTransferService
         Normalize(q);
         var searchedId = int.TryParse(q.Search, out var id) ? id : (int?)null;
         var specification = new ShortCourseTransferListSpecification(q, searchedId);
-        return new()
-        {
-            PageIndex = Math.Max(1, q.PageIndex),
-            PageSize = Math.Max(1, q.PageSize),
-            TotalCount = await _repository.CountAsync(specification, ct),
-            Data = await _repository.ListAsync<ShortCourseTransferDto>(specification, ct)
-        };
+        return Paging.Create(
+            q,
+            await _repository.CountAsync(specification, ct),
+            await _repository.ListAsync<ShortCourseTransferDto>(specification, ct));
     }
 
     public async Task<PagedResult<ShortCourseTransferSourceSummaryDto>> GetSourcesAsync(
@@ -98,16 +95,7 @@ public sealed class ShortCourseTransferService : IShortCourseTransferService
                 break;
         }
 
-        var page = Math.Max(1, q.PageIndex);
-        var size = Math.Max(1, q.PageSize);
-        var totalCount = ordered.Count();
-        return new PagedResult<ShortCourseTransferSourceSummaryDto>
-        {
-            PageIndex = page,
-            PageSize = size,
-            TotalCount = totalCount,
-            Data = ordered.Skip((page - 1) * size).Take(size).ToList()
-        };
+        return Paging.Create(q, ordered.Count(), ordered.Skip(q.Skip()).Take(q.PageSize).ToList());
     }
 
     public Task<ShortCourseTransferDto?> GetByIdAsync(int id, CancellationToken ct = default)
@@ -233,7 +221,7 @@ public sealed class ShortCourseTransferService : IShortCourseTransferService
         if (source.CourseType != 1) throw new ArgumentException("รายวิชาต้นทางไม่ใช่หลักสูตร/รายวิชาระยะสั้น");
         await ValidateTargetAsync(sourceId, targetId, transferCredits, ct);
         if (await _repository.FirstOrDefaultAsync(new ShortCourseTransferDuplicateSpecification(sourceId, targetId, excludeId), ct) is not null)
-            throw new InvalidOperationException("รายการเทียบโอนนี้มีอยู่แล้ว");
+            throw new BusinessRuleException("รายการเทียบโอนนี้มีอยู่แล้ว");
     }
 
     private async Task<Course> ValidateTargetAsync(int sourceId, int targetId, int transferCredits, CancellationToken ct)

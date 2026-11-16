@@ -45,16 +45,8 @@ public sealed class ComponentGroupService : IComponentGroupService
             spec,
             cancellationToken);
 
-        var pageIndex = query.PageIndex < 1 ? 1 : query.PageIndex;
-        var pageSize = query.PageSize < 1 ? 20 : query.PageSize;
 
-        return new PagedResult<ComponentGroupDto>
-        {
-            PageIndex = pageIndex,
-            PageSize = pageSize,
-            TotalCount = totalCount,
-            Data = data
-        };
+        return Paging.Create(query, totalCount, data);
     }
 
     public Task<ComponentGroupDto?> GetByIdAsync(
@@ -82,7 +74,6 @@ public sealed class ComponentGroupService : IComponentGroupService
             dto.GroupTypeId,
             cancellationToken);
         await EnsureNoDuplicateAsync(dto.MajorId, dto.GroupTypeId, null, cancellationToken);
-        await EnsureSingleCoreGroupAsync(dto.MajorId, dto.GroupTypeId, null, cancellationToken);
 
         var entity = new ComponentGroup
         {
@@ -96,6 +87,29 @@ public sealed class ComponentGroupService : IComponentGroupService
         await _componentGroupRepository.SaveChangesAsync(cancellationToken);
 
         return (await GetByIdAsync(entity.ComponentGroupId, cancellationToken))!;
+    }
+
+    public async Task<IReadOnlyList<ComponentGroupDto>> CreateRangeAsync(
+        IEnumerable<CreateComponentGroupDto> dtos,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dtos);
+
+        var requests = dtos.ToList();
+        if (requests.Count == 0)
+            throw new ArgumentException("กรุณาเลือกกลุ่มวิชาอย่างน้อย 1 กลุ่ม", nameof(dtos));
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var created = new List<ComponentGroupDto>(requests.Count);
+
+        foreach (var request in requests)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            created.Add(await CreateAsync(request, cancellationToken));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return created;
     }
 
     public async Task<ComponentGroupDto?> UpdateAsync(
@@ -118,7 +132,6 @@ public sealed class ComponentGroupService : IComponentGroupService
             dto.GroupTypeId,
             cancellationToken);
         await EnsureNoDuplicateAsync(dto.MajorId, dto.GroupTypeId, id, cancellationToken);
-        await EnsureSingleCoreGroupAsync(dto.MajorId, dto.GroupTypeId, id, cancellationToken);
 
         entity.MajorId = dto.MajorId;
         entity.GroupTypeId = dto.GroupTypeId;
@@ -145,8 +158,14 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         if (usedByCourse is not null)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "ไม่สามารถลบกลุ่มวิชานี้ได้ เพราะมีรายวิชาในโครงสร้างใช้งานอยู่");
+        }
+
+        if (await _db.ShortCourseTransfers.AnyAsync(x => x.ComponentGroupId == id, cancellationToken))
+        {
+            throw new BusinessRuleException(
+                "ไม่สามารถลบกลุ่มวิชานี้ได้ เพราะมีการเทียบโอนหลักสูตรระยะสั้นที่ใช้กลุ่มวิชานี้อยู่");
         }
 
         var componentTypeId = await _db.GroupTypes.Where(x => x.GroupTypeId == entity.GroupTypeId).Select(x => x.ComponentTypeId).SingleAsync(cancellationToken);
@@ -179,7 +198,7 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         if (major is null)
             throw new ArgumentException(
-                $"MajorId '{majorId}' does not exist.");
+                $"ไม่พบสาขาวิชารหัส {majorId}");
 
         var groupType = await _groupTypeRepository.GetByIdAsync(
             groupTypeId,
@@ -187,7 +206,7 @@ public sealed class ComponentGroupService : IComponentGroupService
 
         if (groupType is null)
             throw new ArgumentException(
-                $"GroupTypeId '{groupTypeId}' does not exist.");
+                $"ไม่พบประเภทกลุ่มวิชารหัส {groupTypeId}");
     }
 
     private static void ValidateDto(
@@ -197,16 +216,16 @@ public sealed class ComponentGroupService : IComponentGroupService
         int sortOrder)
     {
         if (majorId <= 0)
-            throw new ArgumentException("MajorId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุสาขาวิชา");
 
         if (groupTypeId <= 0)
-            throw new ArgumentException("GroupTypeId must be greater than 0.");
+            throw new ArgumentException("กรุณาระบุประเภทกลุ่มวิชา");
 
         if (minCredits < 0)
-            throw new ArgumentException("MinCredits cannot be negative.");
+            throw new ArgumentException("หน่วยกิตขั้นต่ำต้องไม่ติดลบ");
 
         if (sortOrder < 0)
-            throw new ArgumentException("SortOrder cannot be negative.");
+            throw new ArgumentException("ลำดับต้องไม่ติดลบ");
     }
 
     private async Task EnsureNoDuplicateAsync(int majorId, int groupTypeId, int? excludeId, CancellationToken cancellationToken)
@@ -215,20 +234,6 @@ public sealed class ComponentGroupService : IComponentGroupService
             new ComponentGroupByMajorAndGroupTypeSpecification(majorId, groupTypeId, excludeId), cancellationToken);
         if (existing is not null)
             throw new ArgumentException("มีหมวด/กลุ่มวิชานี้อยู่ในสาขาที่เลือกแล้ว");
-    }
-
-    private async Task EnsureSingleCoreGroupAsync(int majorId, int groupTypeId, int? excludeId, CancellationToken cancellationToken)
-    {
-        var isCore = await _db.GroupTypes.AsNoTracking()
-            .Where(x => x.GroupTypeId == groupTypeId).Select(x => x.IsCore)
-            .SingleAsync(cancellationToken);
-        if (!isCore) return;
-
-        var exists = await _db.ComponentGroups.AsNoTracking().AnyAsync(x =>
-            x.MajorId == majorId && (!excludeId.HasValue || x.ComponentGroupId != excludeId.Value) &&
-            x.GroupType.IsCore, cancellationToken);
-        if (exists)
-            throw new ArgumentException("วิชาเอก / สาขานี้มีกลุ่มวิชาแกนอยู่แล้ว");
     }
 
     private static void NormalizeQuery(ComponentGroupQueryParams query)

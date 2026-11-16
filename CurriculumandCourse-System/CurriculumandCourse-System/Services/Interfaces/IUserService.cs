@@ -17,17 +17,22 @@ public interface IUserService
         CreateUserDto dto,
         CancellationToken cancellationToken = default);
 
+    // actingUserId: the admin making the change; used to stop admins demoting, disabling
+    // or deleting themselves.
     Task<UserDto?> UpdateRoleAsync(
         string id,
         UpdateUserRoleDto dto,
+        string? actingUserId,
         CancellationToken cancellationToken = default);
 
     Task<UserDto?> UpdateStatusAsync(
         string id,
         UpdateUserStatusDto dto,
+        string? actingUserId,
         CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(
         string id,
+        string? actingUserId,
         CancellationToken cancellationToken = default);
 }

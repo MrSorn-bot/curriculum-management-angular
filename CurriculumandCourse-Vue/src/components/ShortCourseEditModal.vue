@@ -235,15 +235,18 @@ const save = async () => {
           <label>สถานะ
             <select v-model="form.status"><option value="ACTIVE">ใช้งาน</option><option value="INACTIVE">ไม่ใช้งาน</option></select>
           </label>
-          <label>ทฤษฎี
-            <input v-model.number="form.lectureHours" type="number" min="0" required />
-          </label>
-          <label>ปฏิบัติ
-            <input v-model.number="form.practiceHours" type="number" min="0" required />
-          </label>
-          <label>ศึกษาด้วยตนเอง
-            <input v-model.number="form.selfStudyHours" type="number" min="0" required />
-          </label>
+          <fieldset class="full hours">
+            <legend>จำนวนชั่วโมง</legend>
+            <label>ทฤษฎี
+              <input v-model.number="form.lectureHours" type="number" min="0" required />
+            </label>
+            <label>ปฏิบัติ
+              <input v-model.number="form.practiceHours" type="number" min="0" required />
+            </label>
+            <label>ศึกษาด้วยตนเอง
+              <input v-model.number="form.selfStudyHours" type="number" min="0" required />
+            </label>
+          </fieldset>
           <label class="full">คำอธิบายภาษาไทย
             <textarea v-model="form.descriptionTh" rows="4" />
           </label>
@@ -263,5 +266,5 @@ const save = async () => {
 </template>
 
 <style scoped>
-.backdrop{position:fixed;z-index:60;inset:0;display:grid;place-items:center;padding:20px;background:#0f172a88}.modal{width:min(800px,96vw);max-height:92vh;overflow:auto;padding:24px;border-radius:14px;background:#fff}.modal header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px}.modal h2,.modal p{margin:0}.modal header p,.muted{margin-top:4px;color:#64748b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.grid label{display:grid;gap:6px;font-weight:600}.full{grid-column:span 2}input,select,textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}button{padding:8px 12px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:#fff}.ghost{background:transparent}.error{margin-top:14px!important;padding:10px;border-radius:8px;background:#fef2f2;color:#dc2626;white-space:pre-line}@media(max-width:640px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.modal{padding:16px}}
+.backdrop{position:fixed;z-index:60;inset:0;display:grid;place-items:center;padding:20px;background:#0f172a88}.modal{width:min(800px,96vw);max-height:92vh;overflow:auto;padding:24px;border-radius:14px;background:#fff}.modal header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px}.modal h2,.modal p{margin:0}.modal header p,.muted{margin-top:4px;color:#64748b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.grid label{display:grid;gap:6px;font-weight:600}.full{grid-column:span 2}.hours{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0;padding:12px 14px 14px;border:1px solid #e2e8f0;border-radius:10px}.hours legend{padding:0 6px;font-weight:700}.hours label{display:grid;gap:6px;font-weight:600}input,select,textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}button{padding:8px 12px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:#fff}.ghost{background:transparent}.error{margin-top:14px!important;padding:10px;border-radius:8px;background:#fef2f2;color:#dc2626;white-space:pre-line}@media(max-width:640px){.grid,.hours{grid-template-columns:1fr}.full{grid-column:auto}.modal{padding:16px}}
 </style>

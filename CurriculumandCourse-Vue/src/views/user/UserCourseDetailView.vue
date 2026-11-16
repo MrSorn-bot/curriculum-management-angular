@@ -6,6 +6,12 @@ import type { Course } from '@/models/course'
 import type { ShortCourseTransfer } from '@/models/short-course-transfer'
 import { courseService } from '@/services/courseService'
 import { shortCourseTransferService } from '@/services/shortCourseTransferService'
+import {
+  hoursSectionLabel,
+  singleHoursLabel,
+  totalCourseHours,
+  usesSingleHours,
+} from '@/utils/courseDisplay'
 import './browse.css'
 
 const props = withDefaults(defineProps<{ shortCourse?: boolean }>(), { shortCourse: false })
@@ -16,11 +22,7 @@ const loading = ref(true)
 const errorMessage = ref('')
 const listPath = computed(() => (props.shortCourse ? '/browse/short-courses' : '/browse/courses'))
 const listLabel = computed(() => (props.shortCourse ? 'หลักสูตรระยะสั้น' : 'รายวิชา'))
-const totalHours = computed(() =>
-  course.value
-    ? course.value.lectureHours + course.value.practiceHours + course.value.selfStudyHours
-    : 0,
-)
+const totalHours = computed(() => (course.value ? totalCourseHours(course.value) : 0))
 
 const queryInteger = (value: unknown) => {
   const raw = Array.isArray(value) ? value[0] : value
@@ -69,7 +71,7 @@ onMounted(async () => {
   }
   try {
     const response = await courseService.getById(id)
-    if (response.data.courseType !== (props.shortCourse ? 1 : 0)) {
+    if ((response.data.courseType === 1) !== props.shortCourse) {
       errorMessage.value = 'ไม่พบข้อมูลในหมวดนี้'
       return
     }
@@ -149,6 +151,7 @@ onMounted(async () => {
               <dd class="m-0 font-semibold">{{ course.courseYear || '-' }}</dd>
             </div>
             <div
+              v-if="course.courseType !== 1"
               class="grid gap-1 border-b border-slate-100 py-3 md:grid-cols-[150px_1fr] md:gap-4"
             >
               <dt class="text-slate-500">หน่วยกิต</dt>
@@ -161,17 +164,17 @@ onMounted(async () => {
               <dd class="m-0 font-semibold">{{ course.majorMasterNameTh }} / {{ course.courseCategoryNameTh }}</dd>
             </div>
             <div
-              v-if="shortCourse"
+              v-if="shortCourse || usesSingleHours(course.courseType)"
               class="grid gap-1 border-b border-slate-100 py-3 md:grid-cols-[150px_1fr] md:gap-4"
             >
-              <dt class="text-slate-500">จำนวนชั่วโมงรวม</dt>
+              <dt class="text-slate-500">{{ usesSingleHours(course.courseType) ? singleHoursLabel : 'จำนวนชั่วโมงรวม' }}</dt>
               <dd class="m-0 font-semibold">{{ totalHours }} ชั่วโมง</dd>
             </div>
           </dl>
         </section>
 
-        <section class="border-b border-slate-200 py-8">
-          <h2 class="mb-5 text-2xl font-bold text-blue-900">ชั่วโมงการเรียนรู้</h2>
+        <section v-if="!usesSingleHours(course.courseType)" class="border-b border-slate-200 py-8">
+          <h2 class="mb-5 text-2xl font-bold text-blue-900">{{ hoursSectionLabel(course.courseType) }}</h2>
           <div
             class="grid max-w-3xl grid-cols-1 overflow-hidden rounded-xl border sm:grid-cols-3"
             :class="shortCourse ? 'border-purple-200 bg-purple-50' : 'border-blue-200 bg-blue-50'"

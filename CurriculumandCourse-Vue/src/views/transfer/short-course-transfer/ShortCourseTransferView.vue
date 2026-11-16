@@ -3,18 +3,21 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAutoFilter } from '@/composables/useAutoFilter'
+import { useReportPdf } from '@/composables/useReportPdf'
 import { shortCourseTransferService } from '@/services/shortCourseTransferService'
 import { useAuthStore } from '@/stores/auth'
 import { shortCourseLabel } from '@/utils/courseDisplay'
 import ShortCourseEditModal from '@/components/ShortCourseEditModal.vue'
+import ReportPdfActions from '@/components/ReportPdfActions.vue'
 import type { ShortCourseTransferSourceSummary } from '@/models/short-course-transfer'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const canManage = computed(() => authStore.isStaff)
+const { openPdf, pdfLoading, pdfError } = useReportPdf()
 const items = ref<ShortCourseTransferSourceSummary[]>([])
 const search = ref('')
-const status = ref<string | null>(null)
+const status = ref<'ACTIVE' | 'INACTIVE' | null>(null)
 const sortBy = ref<'sourceCourseNameTh' | 'transferCourseCount' | 'totalTransferCredits' | 'sourceCourseId' | 'status'>('sourceCourseNameTh')
 const sortDirection = ref<'asc' | 'desc'>('asc')
 const loading = ref(false)
@@ -93,6 +96,15 @@ const clearFilters = async () => {
   await load()
 }
 
+const reportParams = () => ({
+  search: search.value.trim() || null,
+  status: status.value,
+})
+
+const previewShortCoursesPdf = () => openPdf('short-courses', reportParams(), 'preview')
+const printShortCoursesPdf = () => openPdf('short-courses', reportParams(), 'print')
+const downloadShortCoursesPdf = () => openPdf('short-courses', reportParams())
+
 onMounted(load)
 </script>
 
@@ -100,10 +112,14 @@ onMounted(load)
   <section class="grid gap-5 text-slate-900">
     <header class="flex flex-wrap items-center justify-between gap-4">
       <div><h1 class="m-0 text-3xl font-bold text-blue-950">คลังหน่วยกิตหลักสูตรระยะสั้น</h1><p class="mt-1.5 text-slate-500">เลือกหลักสูตร/รายวิชาระยะสั้นเพื่อดูรายวิชาปกติที่เทียบได้</p></div>
-      <div class="flex flex-wrap gap-2"><button v-if="canManage" class="rounded-lg bg-purple-600 px-4 py-2.5 font-semibold text-white hover:bg-purple-700" @click="createShortCourse">เพิ่มหลักสูตรระยะสั้น</button></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <ReportPdfActions :loading="pdfLoading" @preview="previewShortCoursesPdf" @print="printShortCoursesPdf" @download="downloadShortCoursesPdf" />
+        <button v-if="canManage" class="rounded-lg bg-purple-600 px-4 py-2.5 font-semibold text-white hover:bg-purple-700" @click="createShortCourse">เพิ่มหลักสูตรระยะสั้น</button>
+      </div>
     </header>
 
     <p v-if="error" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700">{{ error }}</p>
+    <p v-if="pdfError" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-red-700">{{ pdfError }}</p>
     <div class="grid grid-cols-1 gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1.2fr_1fr_auto]">
       <input v-model="search" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" type="search" placeholder="ค้นหารหัสหรือชื่อหลักสูตรระยะสั้น" />
       <select v-model="status" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5" @change="load"><option :value="null">ทุกสถานะ</option><option value="ACTIVE">ใช้งาน</option><option value="INACTIVE">ไม่ใช้งาน</option></select>

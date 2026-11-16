@@ -6,6 +6,8 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
 
+import { resolveBackendUrl } from '@/config/apiConfig'
+
 interface NavigationItem {
 
   label: string
@@ -47,6 +49,8 @@ const displayName = computed(
 const roleText = computed(() => (authStore.user?.roles ?? []).join(', ') || '-')
 
 const avatarInitial = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
+
+const profileImageSrc = computed(() => resolveBackendUrl(authStore.user?.profileImageUrl))
 
 const canManage = computed(() =>
 
@@ -456,7 +460,21 @@ const logout = async () => {
 
           <div class="flex min-w-0 items-center gap-3">
 
+            <img
+
+              v-if="profileImageSrc"
+
+              :src="profileImageSrc"
+
+              :alt="displayName"
+
+              class="h-9 w-9 shrink-0 rounded-full object-cover"
+
+            />
+
             <div
+
+              v-else
 
               class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-300/20 text-base font-bold text-blue-100"
 

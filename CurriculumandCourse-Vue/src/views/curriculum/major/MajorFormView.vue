@@ -6,8 +6,11 @@ import { curriculumService } from '@/services/curriculumService'
 import { majorService } from '@/services/majorService'
 import { majorMasterService } from '@/services/majorMasterService'
 import { useAppAlert } from '@/composables/useAppAlert'
+import { useAppConfirm } from '@/composables/useAppConfirm'
 import { resolveBackendUrl } from '@/config/apiConfig'
 import { splitStoredFilePaths, storedFileName } from '@/utils/documentFiles'
+import DocumentViewerModal, { type DocumentItem } from '@/components/DocumentViewerModal.vue'
+import { Eye } from 'lucide-vue-next'
 
 import type { CreateMajorRequest } from '@/models/major'
 import type { MajorMaster } from '@/models/major-master'
@@ -15,6 +18,7 @@ import type { MajorMaster } from '@/models/major-master'
 const route = useRoute()
 const router = useRouter()
 const alert = useAppAlert()
+const { confirm } = useAppConfirm()
 
 const majorId = Number(route.params.majorId) || null
 
@@ -26,9 +30,25 @@ const routeCurriculumId =
 const saving = ref(false)
 const loading = ref(false)
 const careerFiles = ref<File[]>([])
-const tqf2Files = ref<File[]>([])
 const existingCareerFiles = ref<string[]>([])
-const existingTqf2Files = ref<string[]>([])
+
+const docModalOpen = ref(false)
+const docModalTitle = ref('')
+const docModalFiles = ref<DocumentItem[]>([])
+
+const previewSingleDocument = (filePath: string, category: 'career') => {
+  docModalTitle.value = 'เอกสารแนวทางอาชีพ'
+  docModalFiles.value = [
+    {
+      filePath,
+      fileName: storedFileName(filePath),
+      category,
+      categoryLabel: 'แนวทางอาชีพ',
+      title: storedFileName(filePath),
+    },
+  ]
+  docModalOpen.value = true
+}
 
 const curriculumName = ref('')
 const majorMasters = ref<MajorMaster[]>([])
@@ -84,28 +104,20 @@ const loadCurriculumName = async () => {
     response.data.curriculumNameTh ?? '-'
 }
 
-const selectFiles = (event: Event, target: 'career' | 'tqf2') => {
+const selectFiles = (event: Event, _target: 'career') => {
   const input = event.target as HTMLInputElement
-  const selected = Array.from(input.files ?? []).filter(
+  careerFiles.value = Array.from(input.files ?? []).filter(
     (file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'),
   )
-
-  if (target === 'career') careerFiles.value = selected
-  else tqf2Files.value = selected
 }
 
-const removeExistingFile = async (target: 'career' | 'tqf2', filePath: string) => {
+const removeExistingFile = async (_target: 'career', filePath: string) => {
   if (!majorId) return
-  if (!confirm(`ต้องการลบไฟล์ “${storedFileName(filePath)}” หรือไม่?`)) return
+  if (!(await confirm(`ต้องการลบไฟล์ “${storedFileName(filePath)}” หรือไม่?`))) return
 
   try {
-    const response =
-      target === 'career'
-        ? await majorService.deleteCareerFile(majorId, filePath)
-        : await majorService.deleteTqf2File(majorId, filePath)
-
+    const response = await majorService.deleteCareerFile(majorId, filePath)
     existingCareerFiles.value = splitStoredFilePaths(response.data.careerFilePaths)
-    existingTqf2Files.value = splitStoredFilePaths(response.data.tqf2FilePaths)
     alert.success('ลบไฟล์สำเร็จ')
   } catch {
     alert.error('ลบไฟล์ไม่สำเร็จ')
@@ -128,7 +140,6 @@ onMounted(async () => {
 
       Object.assign(form, response.data)
       existingCareerFiles.value = splitStoredFilePaths(response.data.careerFilePaths)
-      existingTqf2Files.value = splitStoredFilePaths(response.data.tqf2FilePaths)
     } else {
       /*
         Create:
@@ -206,10 +217,6 @@ const save = async () => {
 
     if (careerFiles.value.length) {
       await majorService.uploadCareerFiles(savedMajorId, careerFiles.value)
-    }
-
-    if (tqf2Files.value.length) {
-      await majorService.uploadTqf2Files(savedMajorId, tqf2Files.value)
     }
 
     alert.success('บันทึกข้อมูลสาขาวิชาและเอกสารสำเร็จ')
@@ -319,7 +326,7 @@ const save = async () => {
             <textarea v-model="form.description" rows="4" placeholder="ระบุหมายเหตุของสาขาวิชา" />
           </label>
 
-          <div class="grid gap-4 md:col-span-2 md:grid-cols-2">
+          <div class="grid gap-4 md:col-span-2">
             <section class="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div class="mb-3">
                 <h3 class="m-0 text-base font-bold text-slate-900">ไฟล์แนวทางอาชีพ</h3>
@@ -340,13 +347,24 @@ const save = async () => {
                   >
                     {{ storedFileName(filePath) }}
                   </a>
-                  <button
-                    type="button"
-                    class="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100"
-                    @click="removeExistingFile('career', filePath)"
-                  >
-                    ลบ
-                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                      title="เปิดดูเอกสาร"
+                      @click="previewSingleDocument(filePath, 'career')"
+                    >
+                      <Eye class="h-4 w-4" />
+                      เปิดดู
+                    </button>
+                    <button
+                      type="button"
+                      class="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+                      @click="removeExistingFile('career', filePath)"
+                    >
+                      ลบ
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -361,46 +379,9 @@ const save = async () => {
               </p>
             </section>
 
-            <section class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div class="mb-3">
-                <h3 class="m-0 text-base font-bold text-slate-900">ไฟล์ มคอ.2</h3>
-                <p class="mt-1 text-sm font-normal text-slate-500">เอกสาร มคอ.2 ของวิชาเอก / สาขานี้</p>
-              </div>
-
-              <div v-if="existingTqf2Files.length" class="mb-3 grid gap-2">
-                <div
-                  v-for="filePath in existingTqf2Files"
-                  :key="filePath"
-                  class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
-                >
-                  <a
-                    class="min-w-0 truncate font-medium text-blue-700 hover:underline"
-                    :href="resolveBackendUrl(filePath)"
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    {{ storedFileName(filePath) }}
-                  </a>
-                  <button
-                    type="button"
-                    class="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100"
-                    @click="removeExistingFile('tqf2', filePath)"
-                  >
-                    ลบ
-                  </button>
-                </div>
-              </div>
-
-              <input
-                type="file"
-                accept=".pdf,application/pdf"
-                multiple
-                @change="selectFiles($event, 'tqf2')"
-              />
-              <p v-if="tqf2Files.length" class="mt-2 text-sm font-normal text-slate-500">
-                เลือกใหม่ {{ tqf2Files.length }} ไฟล์
-              </p>
-            </section>
+            <p class="m-0 text-sm font-normal text-slate-500">
+              ไฟล์ มคอ.2 แนบที่ระดับหลักสูตร (เมนูจัดการหลักสูตร → แก้ไข) เพราะเป็นเล่มเดียวกันทุกสาขา
+            </p>
           </div>
         </div>
       </section>
@@ -411,6 +392,13 @@ const save = async () => {
           {{ saving ? 'กำลังบันทึก...' : majorId ? 'บันทึกการแก้ไข' : 'เพิ่มสาขาในหลักสูตร' }}
         </button>
       </footer>
+
+      <!-- Document Viewer Modal -->
+      <DocumentViewerModal
+        v-model="docModalOpen"
+        :title="docModalTitle"
+        :documents="docModalFiles"
+      />
     </form>
   </section>
 </template>

@@ -43,4 +43,13 @@ public interface ILecturerService
     Task<bool> DeleteAsync(
         int id,
         CancellationToken cancellationToken = default);
+
+    Task<LecturerDto?> UploadImageAsync(
+        int id,
+        IFormFile file,
+        CancellationToken cancellationToken = default);
+
+    Task<LecturerDto?> DeleteImageAsync(
+        int id,
+        CancellationToken cancellationToken = default);
 }

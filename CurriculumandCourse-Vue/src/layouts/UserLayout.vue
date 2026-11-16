@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { BookOpen, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { resolveBackendUrl } from '@/config/apiConfig'
 
 const authStore = useAuthStore()
 const route = useRoute()
@@ -15,6 +16,7 @@ const navItems = [
   { to: '/browse/courses', label: 'รายวิชา' },
   { to: '/browse/short-courses', label: 'หลักสูตรระยะสั้น' },
   { to: '/browse/course-comparisons', label: 'เอกสารเทียบหลักสูตร' },
+  { to: '/browse/lecturers', label: 'อาจารย์' },
 ]
 
 const canManage = computed(() =>
@@ -23,6 +25,7 @@ const canManage = computed(() =>
 const displayName = computed(
   () => authStore.user?.fullName || authStore.user?.userName || 'ผู้ใช้งาน',
 )
+const profileImageSrc = computed(() => resolveBackendUrl(authStore.user?.profileImageUrl))
 
 const isCurrent = (path: string) =>
   path === '/browse'
@@ -48,7 +51,7 @@ const logout = async () => {
             <BookOpen :size="20" :stroke-width="1.8" aria-hidden="true" />
           </span>
           <span class="min-w-0">
-            <strong class="block truncate text-base font-bold">ระบบหลักสูตรและรายวิชา</strong>
+            <strong class="block truncate text-base font-bold">ระบบจัดการหลักสูตร</strong>
             <span class="hidden text-sm text-slate-500 sm:block">คณะวิทยาศาสตร์และเทคโนโลยี</span>
           </span>
         </RouterLink>
@@ -78,7 +81,8 @@ const logout = async () => {
             to="/profile"
             class="hidden min-h-10 max-w-40 items-center gap-2 rounded-lg px-2 text-base font-medium text-slate-700 hover:bg-slate-100 xl:inline-flex"
           >
-            <UserRound :size="17" class="shrink-0 text-slate-500" aria-hidden="true" />
+            <img v-if="profileImageSrc" :src="profileImageSrc" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" />
+            <UserRound v-else :size="17" class="shrink-0 text-slate-500" aria-hidden="true" />
             <span class="truncate">{{ displayName }}</span>
           </RouterLink>
           <button

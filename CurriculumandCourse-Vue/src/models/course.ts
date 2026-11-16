@@ -1,5 +1,8 @@
 import type { BaseQueryParams, EntityStatus } from './common'
 
+/** 0 = ปกติ, 1 = ระยะสั้น, 2 = ฝึกงาน */
+export type CourseType = 0 | 1 | 2
+
 export interface Course {
   courseId: number
 
@@ -23,7 +26,7 @@ export interface Course {
   descriptionEn: string | null
 
   status: EntityStatus | string
-  courseType: 0 | 1 
+  courseType: CourseType
 }
 
 export interface CreateCourseRequest {
@@ -43,7 +46,7 @@ export interface CreateCourseRequest {
   descriptionEn: string | null
 
   status: EntityStatus | string
-  courseType: 0 | 1
+  courseType: CourseType
 }
 
 export interface UpdateCourseRequest {
@@ -63,13 +66,14 @@ export interface UpdateCourseRequest {
   descriptionEn: string | null
 
   status: EntityStatus | string
-  courseType: 0 | 1
+  courseType: CourseType
 }
 
 export interface CourseQueryParams extends BaseQueryParams {
   majorMasterId?: number | null
   courseCategoryId?: number | null
   status?: EntityStatus | string | null
-  courseType?: 0 | 1 | null
+  courseType?: CourseType | null
+  excludeShortCourses?: boolean | null
   courseYear?: number | null
 }

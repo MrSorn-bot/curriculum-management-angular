@@ -10,4 +10,6 @@ public interface ICurriculumService
     Task<CurriculumDto> CreateAsync(CreateCurriculumDto dto, CancellationToken cancellationToken = default);
     Task<CurriculumDto?> UpdateAsync(int id, UpdateCurriculumDto dto, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<CurriculumDto?> SetTqf2FileAsync(int id, IFormFile file, CancellationToken cancellationToken = default);
+    Task<CurriculumDto?> DeleteTqf2FileAsync(int id, string filePath, CancellationToken cancellationToken = default);
 }

@@ -13,6 +13,7 @@ import { courseService } from '@/services/courseService'
 import { majorMasterService } from '@/services/majorMasterService'
 import { courseCategoryService } from '@/services/courseCategoryService'
 import { fetchAllPages } from '@/utils/fetchAllPages'
+import { singleHoursLabel, totalCourseHours } from '@/utils/courseDisplay'
 import './browse.css'
 
 const props = withDefaults(
@@ -132,7 +133,8 @@ const loadCourses = async () => {
       courseCategoryId: courseCategoryId.value,
       status: status.value,
       courseYear: courseYear.value,
-      courseType: props.courseType,
+      courseType: props.courseType === 1 ? 1 : null,
+      excludeShortCourses: props.courseType !== 1,
       pageIndex: pageIndex.value,
       pageSize,
     })
@@ -343,6 +345,11 @@ onMounted(async () => {
           >หลักสูตรระยะสั้น</span
         >
         <span
+          v-else-if="course.courseType === 2"
+          class="mb-2.5 inline-flex w-fit rounded-full bg-amber-100 px-2.5 py-1 text-base font-bold text-amber-700"
+          >ฝึกงาน</span
+        >
+        <span
           class="result-code"
           >{{ course.courseCode || 'ไม่มีรหัสรายวิชา' }}</span
         >
@@ -353,11 +360,14 @@ onMounted(async () => {
         </p>
         <div class="result-meta">
           <span>ปีรายวิชา {{ course.courseYear || '-' }}</span>
-          <span v-if="courseType === 0">{{ course.credit }} หน่วยกิต</span>
-          <span v-else
-            >ชั่วโมง {{ course.lectureHours }}-{{ course.practiceHours }}-{{
+          <span v-if="course.courseType !== 1">{{ course.credit }} หน่วยกิต</span>
+          <span v-if="course.courseType !== 2"
+            >{{ course.courseType === 1 ? 'จำนวนชั่วโมง' : 'ชั่วโมง' }} {{ course.lectureHours }}-{{ course.practiceHours }}-{{
               course.selfStudyHours
             }}</span
+          >
+          <span v-else
+            >{{ singleHoursLabel }} {{ totalCourseHours(course) }}</span
           >
           <span>{{ course.majorMasterNameTh }} / {{ course.courseCategoryNameTh }}</span>
         </div>

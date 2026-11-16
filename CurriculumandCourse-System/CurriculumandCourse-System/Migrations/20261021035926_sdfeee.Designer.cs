@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CurriculumandCourse_System.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261007015956_inits")]
-    partial class inits
+    [Migration("20261021035926_sdfeee")]
+    partial class sdfeee
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -265,7 +265,7 @@ namespace CurriculumandCourse_System.Migrations
 
                     b.ToTable("Course", t =>
                         {
-                            t.HasCheckConstraint("CK_Course_CourseType", "[course_type] IN (0, 1)");
+                            t.HasCheckConstraint("CK_Course_CourseType", "[course_type] IN (0, 1, 2)");
                         });
                 });
 
@@ -358,7 +358,6 @@ namespace CurriculumandCourse_System.Migrations
                     b.ToTable("CourseCodeRequests");
                 });
 
-
             modelBuilder.Entity("CurriculumManagement.Models.Curriculum", b =>
                 {
                     b.Property<int>("CurriculumId")
@@ -367,6 +366,10 @@ namespace CurriculumandCourse_System.Migrations
                         .HasColumnName("curriculum_id");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CurriculumId"));
+
+                    b.Property<DateOnly?>("CouncilApprovalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("council_approval_date");
 
                     b.Property<string>("CurriculumCode")
                         .IsRequired()
@@ -526,6 +529,10 @@ namespace CurriculumandCourse_System.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("email");
 
+                    b.Property<string>("ImagePath")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("image_path");
+
                     b.Property<string>("LecturerNameEn")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("lecturer_name_en");
@@ -672,10 +679,6 @@ namespace CurriculumandCourse_System.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("career_file_paths");
 
-                    b.Property<string>("Tqf2FilePaths")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("tqf2_file_paths");
-
                     b.Property<int>("CurriculumId")
                         .HasColumnType("int")
                         .HasColumnName("curriculum_id");
@@ -683,6 +686,12 @@ namespace CurriculumandCourse_System.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("description");
+
+                    b.Property<string>("MajorCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("major_code");
 
                     b.Property<int>("MajorMasterId")
                         .HasColumnType("int")
@@ -710,9 +719,16 @@ namespace CurriculumandCourse_System.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("status");
 
+                    b.Property<string>("Tqf2FilePaths")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("tqf2_file_paths");
+
                     b.HasKey("MajorId");
 
                     b.HasIndex("MajorMasterId");
+
+                    b.HasIndex("CurriculumId", "MajorCode")
+                        .IsUnique();
 
                     b.HasIndex("CurriculumId", "MajorMasterId")
                         .IsUnique();
@@ -737,7 +753,6 @@ namespace CurriculumandCourse_System.Migrations
                         .HasColumnName("description");
 
                     b.Property<string>("MajorCode")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)")
                         .HasColumnName("major_code");
 
@@ -758,7 +773,8 @@ namespace CurriculumandCourse_System.Migrations
                     b.HasKey("MajorMasterId");
 
                     b.HasIndex("MajorCode")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[major_code] IS NOT NULL");
 
                     b.ToTable("MajorMaster");
                 });
@@ -1008,7 +1024,6 @@ namespace CurriculumandCourse_System.Migrations
 
                     b.Navigation("Course");
                 });
-
 
             modelBuilder.Entity("CurriculumManagement.Models.CurriculumTransfer", b =>
                 {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Course } from '@/models/course'
+import { singleHoursLabel, totalCourseHours, usesSingleHours } from '@/utils/courseDisplay'
 
 const props = defineProps<{
   open: boolean
@@ -33,11 +34,14 @@ const statusLabel = (value: string) => value === 'ACTIVE' ? 'ใช้งาน'
           <div><span class="text-base text-slate-500">รหัสรายวิชา</span><strong class="mt-1 block">{{ course.courseCode || '-' }}</strong></div>
           <div><span class="text-base text-slate-500">ปีรายวิชา</span><strong class="mt-1 block">{{ course.courseYear || '-' }}</strong></div>
           <div class="sm:col-span-2"><span class="text-base text-slate-500">ชื่อภาษาอังกฤษ</span><strong class="mt-1 block">{{ course.courseNameEn || '-' }}</strong></div>
-          <div><span class="text-base text-slate-500">หน่วยกิต</span><strong class="mt-1 block">{{ course.credit }}</strong></div>
+          <div v-if="course.courseType !== 1"><span class="text-base text-slate-500">หน่วยกิต</span><strong class="mt-1 block">{{ course.credit }}</strong></div>
           <div><span class="text-base text-slate-500">สถานะ</span><strong class="mt-1 block">{{ statusLabel(course.status) }}</strong></div>
-          <div><span class="text-base text-slate-500">ทฤษฎี</span><strong class="mt-1 block">{{ course.lectureHours }}</strong></div>
-          <div><span class="text-base text-slate-500">ปฏิบัติ</span><strong class="mt-1 block">{{ course.practiceHours }}</strong></div>
-          <div><span class="text-base text-slate-500">ศึกษาด้วยตนเอง</span><strong class="mt-1 block">{{ course.selfStudyHours }}</strong></div>
+          <div v-if="usesSingleHours(course.courseType)"><span class="text-base text-slate-500">{{ singleHoursLabel }}</span><strong class="mt-1 block">{{ totalCourseHours(course) }}</strong></div>
+          <template v-else>
+            <div><span class="text-base text-slate-500">ทฤษฎี</span><strong class="mt-1 block">{{ course.lectureHours }}</strong></div>
+            <div><span class="text-base text-slate-500">ปฏิบัติ</span><strong class="mt-1 block">{{ course.practiceHours }}</strong></div>
+            <div><span class="text-base text-slate-500">ศึกษาด้วยตนเอง</span><strong class="mt-1 block">{{ course.selfStudyHours }}</strong></div>
+          </template>
           <div class="sm:col-span-2"><span class="text-base text-slate-500">คำอธิบายภาษาไทย</span><p class="mt-1 whitespace-pre-line text-slate-700">{{ course.descriptionTh || '-' }}</p></div>
           <div class="sm:col-span-2"><span class="text-base text-slate-500">คำอธิบายภาษาอังกฤษ</span><p class="mt-1 whitespace-pre-line text-slate-700">{{ course.descriptionEn || '-' }}</p></div>
         </div>

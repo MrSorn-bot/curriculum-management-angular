@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using CurriculumandCourse_System.Constants;
 using CurriculumandCourse_System.Models.DTOs.Common;
 using CurriculumandCourse_System.Models.DTOs.User;
@@ -53,7 +54,7 @@ public sealed class UsersController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -67,14 +68,14 @@ public sealed class UsersController : ControllerBase
     {
         try
         {
-            var updated = await _service.UpdateRoleAsync(id, dto, cancellationToken);
+            var updated = await _service.UpdateRoleAsync(id, dto, ActingUserId, cancellationToken);
             return updated is null ? NotFound() : Ok(updated);
         }
         catch (ArgumentException ex)
         {
             return BadRequest(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(new { message = ex.Message });
         }
@@ -86,7 +87,7 @@ public sealed class UsersController : ControllerBase
         [FromBody] UpdateUserStatusDto dto,
         CancellationToken cancellationToken)
     {
-        var updated = await _service.UpdateStatusAsync(id, dto, cancellationToken);
+        var updated = await _service.UpdateStatusAsync(id, dto, ActingUserId, cancellationToken);
         return updated is null ? NotFound() : Ok(updated);
     }
 
@@ -95,8 +96,10 @@ public sealed class UsersController : ControllerBase
         string id,
         CancellationToken cancellationToken)
     {
-        return await _service.DeleteAsync(id, cancellationToken)
+        return await _service.DeleteAsync(id, ActingUserId, cancellationToken)
             ? NoContent()
             : NotFound();
     }
+
+    private string? ActingUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 }

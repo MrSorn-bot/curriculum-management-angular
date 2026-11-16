@@ -30,6 +30,10 @@ export const componentGroupService = {
     return api.post<ComponentGroup>('/ComponentGroups', payload)
   },
 
+  createRange(payload: CreateComponentGroupRequest[]) {
+    return api.post<ComponentGroup[]>('/ComponentGroups/batch', payload)
+  },
+
   update(id: number, payload: UpdateComponentGroupRequest) {
     return api.put<void>(`/ComponentGroups/${id}`, payload)
   },
