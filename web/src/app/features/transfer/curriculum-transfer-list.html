@@ -1,7 +1,9 @@
 <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
   <div>
     <h1 class="page-title">เอกสารการเทียบหลักสูตรเก่า–ใหม่</h1>
-    <p class="page-subtitle">เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบในรูปแบบ PDF</p>
+    <p class="page-subtitle">
+      เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบ (PDF) และ/หรือจับคู่รายวิชา
+    </p>
   </div>
   @if (auth.isStaff()) {
     <button type="button" class="btn btn-primary" (click)="openCreate()">
@@ -118,11 +120,13 @@
   [editing]="editing()"
   [curriculums]="curriculums()"
   (saved)="data.reload()"
+  (created)="onCreated($event)"
 />
 <app-course-pair-dialog
   [(open)]="pairOpen"
   [transfer]="pairing()"
   [canManage]="auth.isStaff()"
+  [autoPair]="pairAuto()"
   (changed)="data.reload()"
 />
 <app-document-viewer
