@@ -15,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import {
   CurriculumCourseOption,
   CurriculumTransfer,
+  CurriculumTransferCourseOptions,
   CurriculumTransferCoursePair,
 } from '../../core/models';
 import { CurriculumTransferApi } from '../../core/services/transfer.service';
@@ -61,6 +62,8 @@ export class CoursePairDialog {
   readonly open = model(false);
   readonly transfer = input<CurriculumTransfer | null>(null);
   readonly canManage = input(false);
+  /** Pair every suggested match right after loading (used when opened from a just-created comparison). */
+  readonly autoPair = input(false);
   readonly changed = output<number>();
 
   private readonly api = inject(CurriculumTransferApi);
@@ -79,8 +82,11 @@ export class CoursePairDialog {
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly autoOpen = signal(false);
+  /** Number of pairs added by auto-pairing on open; null when it did not run. */
+  protected readonly autoPairedCount = signal<number | null>(null);
   protected readonly checkedKeys = signal<ReadonlySet<string>>(new Set());
   private dragging: { side: Side; courseId: number } | null = null;
+  private loadRun = 0;
   protected readonly dropTarget = signal<number | null>(null);
 
   protected readonly heading = computed(() => {
@@ -162,10 +168,21 @@ export class CoursePairDialog {
       this.suggestions().every((s) => this.checkedKeys().has(s.key)),
   );
 
+  protected readonly autoPairMessage = computed(() => {
+    const count = this.autoPairedCount();
+    if (count === null) return '';
+    return count
+      ? `จับคู่อัตโนมัติแล้ว ${count} คู่ ตรวจสอบหรือลบได้ในตารางด้านล่าง และจับคู่เพิ่มเองได้`
+      : 'ไม่พบรายวิชาที่เหมือนกันให้จับคู่อัตโนมัติ กรุณาจับคู่เอง';
+  });
+
   constructor() {
     effect(() => {
       const t = this.transfer();
-      if (!this.open() || !t) return;
+      if (!this.open() || !t) {
+        this.loadRun++;
+        return;
+      }
       untracked(() => void this.load(t));
     });
   }
@@ -231,19 +248,7 @@ export class CoursePairDialog {
     const t = this.transfer();
     const chosen = this.suggestions().filter((s) => this.checkedKeys().has(s.key));
     if (!t || !chosen.length) return;
-    await this.mutate(async () => {
-      this.pairs.set(
-        await this.api.addCoursePairs(
-          t.curriculumTransferId,
-          chosen.map((s) => ({
-            oldCourseId: s.oldCourse.courseId,
-            newCourseId: s.newCourse.courseId,
-            note: `จับคู่อัตโนมัติ: ${REASON_LABEL[s.reason]}`,
-          })),
-        ),
-      );
-      this.autoOpen.set(false);
-    }, 'จับคู่รายวิชาอัตโนมัติไม่สำเร็จ');
+    if (await this.addSuggestions(t, chosen)) this.autoOpen.set(false);
   }
 
   protected async addPair(): Promise<void> {
@@ -279,20 +284,43 @@ export class CoursePairDialog {
     }, 'ลบคู่รายวิชาไม่สำเร็จ');
   }
 
-  private async mutate(action: () => Promise<void>, fallback: string): Promise<void> {
+  /** Runs a change and reports whether it succeeded; failures are shown in the dialog. */
+  private async mutate(action: () => Promise<void>, fallback: string): Promise<boolean> {
     this.saving.set(true);
     this.error.set('');
+    // Any later change makes the "auto-paired N" count stale.
+    this.autoPairedCount.set(null);
     try {
       await action();
       this.changed.emit(this.pairs().length);
+      return true;
     } catch (error) {
       this.error.set(getApiErrorMessage(error, fallback));
+      return false;
     } finally {
       this.saving.set(false);
     }
   }
 
+  private addSuggestions(t: CurriculumTransfer, list: readonly Suggestion[]): Promise<boolean> {
+    return this.mutate(async () => {
+      this.pairs.set(
+        await this.api.addCoursePairs(
+          t.curriculumTransferId,
+          list.map((s) => ({
+            oldCourseId: s.oldCourse.courseId,
+            newCourseId: s.newCourse.courseId,
+            note: `จับคู่อัตโนมัติ: ${REASON_LABEL[s.reason]}`,
+          })),
+        ),
+      );
+    }, 'จับคู่รายวิชาอัตโนมัติไม่สำเร็จ');
+  }
+
   private async load(t: CurriculumTransfer): Promise<void> {
+    // A newer load or closing the dialog bumps loadRun, so this run must not touch state after that.
+    const run = ++this.loadRun;
+    const isCurrent = () => run === this.loadRun;
     this.pairs.set([]);
     this.oldCourses.set([]);
     this.newCourses.set([]);
@@ -301,21 +329,36 @@ export class CoursePairDialog {
     this.note.set('');
     this.error.set('');
     this.autoOpen.set(false);
+    this.autoPairedCount.set(null);
     this.loading.set(true);
+    let loaded: [CurriculumTransferCoursePair[], CurriculumTransferCourseOptions | null];
     try {
-      const [pairs, options] = await Promise.all([
+      loaded = await Promise.all([
         this.api.getCoursePairs(t.curriculumTransferId),
         this.canManage()
           ? this.api.getCourseOptions(t.curriculumTransferId)
           : Promise.resolve(null),
       ]);
-      this.pairs.set(pairs);
-      this.oldCourses.set(options?.oldCourses ?? []);
-      this.newCourses.set(options?.newCourses ?? []);
     } catch (error) {
-      this.error.set(getApiErrorMessage(error, 'โหลดข้อมูลการจับคู่รายวิชาไม่สำเร็จ'));
-    } finally {
-      this.loading.set(false);
+      if (isCurrent()) {
+        this.error.set(getApiErrorMessage(error, 'โหลดข้อมูลการจับคู่รายวิชาไม่สำเร็จ'));
+        this.loading.set(false);
+      }
+      return;
     }
+    if (!isCurrent()) return;
+    const [pairs, options] = loaded;
+    this.pairs.set(pairs);
+    this.oldCourses.set(options?.oldCourses ?? []);
+    this.newCourses.set(options?.newCourses ?? []);
+    this.loading.set(false);
+    if (this.autoPair() && this.canManage()) await this.pairAllSuggestions(t);
+  }
+
+  private async pairAllSuggestions(t: CurriculumTransfer): Promise<void> {
+    const suggestions = this.suggestions();
+    const before = this.pairs().length;
+    if (suggestions.length && !(await this.addSuggestions(t, suggestions))) return;
+    this.autoPairedCount.set(this.pairs().length - before);
   }
 }

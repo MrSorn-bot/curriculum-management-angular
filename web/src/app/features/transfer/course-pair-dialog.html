@@ -12,6 +12,16 @@
       {{ error() }}
     </p>
   }
+  <!-- The live region stays in the DOM so screen readers announce text added to it later. -->
+  <div role="status">
+    @if (autoPairMessage()) {
+      <p
+        class="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800"
+      >
+        {{ autoPairMessage() }}
+      </p>
+    }
+  </div>
 
   @if (loading()) {
     <p class="py-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
