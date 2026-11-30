@@ -14,13 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\CurriculumandCourse-Vue\src\assets\fonts\Sarabun-Regular.ttf">
-      <Link>wwwroot/fonts/Sarabun-Regular.ttf</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="..\..\CurriculumandCourse-Vue\src\assets\fonts\Sarabun-Bold.ttf">
-      <Link>wwwroot/fonts/Sarabun-Bold.ttf</Link>
+    <Content Update="wwwroot\fonts\*.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
