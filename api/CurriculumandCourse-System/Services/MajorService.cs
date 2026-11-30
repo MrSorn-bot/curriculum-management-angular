@@ -1,0 +1,321 @@
+using Core.Interfaces;
+using CurriculumandCourse_System.Data;
+using CurriculumandCourse_System.Models.DTOs.Common;
+using CurriculumandCourse_System.Models.DTOs.Major;
+using CurriculumandCourse_System.Services.Interfaces;
+using CurriculumandCourse_System.Specifications.Major;
+using CurriculumManagement.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurriculumandCourse_System.Services;
+
+public sealed class MajorService : IMajorService
+{
+    private const string CareerFolder = "uploads/majors/career";
+
+    private readonly IGenericRepository<Major> _majorRepository;
+    private readonly IGenericRepository<Curriculum> _curriculumRepository;
+    private readonly IGenericRepository<MajorMaster> _majorMasterRepository;
+    private readonly ApplicationDbContext _db;
+    private readonly IFileUpload _fileUpload;
+
+    public MajorService(
+        IGenericRepository<Major> majorRepository,
+        IGenericRepository<Curriculum> curriculumRepository,
+        IGenericRepository<MajorMaster> majorMasterRepository,
+        ApplicationDbContext db,
+        IFileUpload fileUpload)
+    {
+        _majorRepository = majorRepository;
+        _curriculumRepository = curriculumRepository;
+        _majorMasterRepository = majorMasterRepository;
+        _db = db;
+        _fileUpload = fileUpload;
+    }
+
+    public async Task<PagedResult<MajorDto>> GetAllAsync(
+        MajorQueryParams query,
+        CancellationToken cancellationToken = default)
+    {
+        NormalizeQuery(query);
+
+        var spec = new MajorListSpecification(query);
+        var data = await _majorRepository.ListAsync<MajorDto>(spec, cancellationToken);
+        var totalCount = await _majorRepository.CountAsync(spec, cancellationToken);
+
+
+        return Paging.Create(query, totalCount, data);
+    }
+
+    public Task<MajorDto?> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var spec = new MajorByIdSpecification(id);
+        return _majorRepository.FirstOrDefaultAsync<MajorDto>(spec, cancellationToken);
+    }
+
+    public async Task<MajorDto> CreateAsync(
+        CreateMajorDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateDto(dto.CurriculumId, dto.MajorMasterId, dto.MajorCode, dto.MinTotalCredits);
+        await EnsureCurriculumExistsAsync(dto.CurriculumId, cancellationToken);
+        var majorMaster = await GetMajorMasterAsync(dto.MajorMasterId, cancellationToken);
+        await EnsureMajorCodeAvailableAsync(dto.CurriculumId, dto.MajorCode, null, cancellationToken);
+
+        var entity = new Major
+        {
+            CurriculumId = dto.CurriculumId,
+            MajorMasterId = dto.MajorMasterId,
+            MajorCode = dto.MajorCode.Trim().ToUpperInvariant(),
+            MajorNameTh = majorMaster.NameTh,
+            MajorNameEn = majorMaster.NameEn,
+            Description = dto.Description?.Trim(),
+            MinTotalCredits = dto.MinTotalCredits,
+            Status = NormalizeStatus(dto.Status),
+            SortOrder = await SortOrderManager.NextAsync(
+                _db.Majors.Where(x => x.CurriculumId == dto.CurriculumId),
+                x => x.SortOrder,
+                cancellationToken)
+        };
+
+        await _majorRepository.AddAsync(entity, cancellationToken);
+        await _majorRepository.SaveChangesAsync(cancellationToken);
+
+        return (await GetByIdAsync(entity.MajorId, cancellationToken))!;
+    }
+
+    public async Task<MajorDto?> UpdateAsync(
+        int id,
+        UpdateMajorDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        ValidateDto(dto.CurriculumId, dto.MajorMasterId, dto.MajorCode, dto.MinTotalCredits);
+        await EnsureCurriculumExistsAsync(dto.CurriculumId, cancellationToken);
+        var majorMaster = await GetMajorMasterAsync(dto.MajorMasterId, cancellationToken);
+        await EnsureMajorCodeAvailableAsync(dto.CurriculumId, dto.MajorCode, id, cancellationToken);
+
+        entity.CurriculumId = dto.CurriculumId;
+        entity.MajorMasterId = dto.MajorMasterId;
+        entity.MajorCode = dto.MajorCode.Trim().ToUpperInvariant();
+        entity.MajorNameTh = majorMaster.NameTh;
+        entity.MajorNameEn = majorMaster.NameEn;
+        entity.Description = dto.Description?.Trim();
+        entity.MinTotalCredits = dto.MinTotalCredits;
+        entity.Status = NormalizeStatus(dto.Status);
+
+        _majorRepository.Update(entity);
+        await _majorRepository.SaveChangesAsync(cancellationToken);
+
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<MajorDto?> AddCareerFilesAsync(
+        int id,
+        IReadOnlyCollection<IFormFile> files,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        DocumentFileHelper.ValidatePdfFiles(files);
+        var uploadedPaths = new List<string>();
+
+        try
+        {
+            foreach (var file in files)
+                uploadedPaths.Add(await _fileUpload.UploadFileAsync(file, CareerFolder, cancellationToken));
+
+            entity.CareerFilePaths = DocumentFileHelper.Join(
+                DocumentFileHelper.Split(entity.CareerFilePaths).Concat(uploadedPaths));
+
+            _majorRepository.Update(entity);
+            await _majorRepository.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            DeletePhysicalFiles(uploadedPaths);
+            throw;
+        }
+
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<MajorDto?> DeleteCareerFileAsync(
+        int id,
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return null;
+
+        var current = DocumentFileHelper.Split(entity.CareerFilePaths);
+        var target = current.FirstOrDefault(path =>
+            string.Equals(path, filePath, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+            throw new ArgumentException("ไม่พบไฟล์นี้ในรายการเอกสารของสาขา");
+
+        entity.CareerFilePaths = DocumentFileHelper.Join(current.Where(path =>
+            !string.Equals(path, target, StringComparison.OrdinalIgnoreCase)));
+
+        _majorRepository.Update(entity);
+        await _majorRepository.SaveChangesAsync(cancellationToken);
+
+        TryDeletePhysicalFile(target);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<bool> DeleteAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _majorRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return false;
+
+        if (await _db.ComponentGroups.AnyAsync(x => x.MajorId == id, cancellationToken))
+            throw new BusinessRuleException("ไม่สามารถลบสาขาวิชานี้ได้ เพราะยังมีกลุ่มวิชาในโครงสร้างหลักสูตรอยู่");
+
+        var filesToDelete = DocumentFileHelper.Split(entity.CareerFilePaths).ToArray();
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var scope = _db.Majors.Where(x => x.CurriculumId == entity.CurriculumId);
+        _majorRepository.Delete(entity);
+        await _majorRepository.SaveChangesAsync(cancellationToken);
+        await SortOrderManager.NormalizeAfterDeleteAsync(
+            _db,
+            scope,
+            x => x.SortOrder,
+            (x, value) => x.SortOrder = value,
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        DeletePhysicalFiles(filesToDelete);
+        return true;
+    }
+
+    public async Task ReorderAsync(
+        int id,
+        ReorderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await _db.Majors.SingleOrDefaultAsync(
+            x => x.MajorId == id,
+            cancellationToken) ?? throw new KeyNotFoundException();
+
+        await SortOrderManager.ReorderAsync(
+            _db,
+            _db.Majors.Where(x => x.CurriculumId == entity.CurriculumId),
+            entity,
+            x => x.SortOrder,
+            (x, value) => x.SortOrder = value,
+            request.NewOrder,
+            cancellationToken);
+    }
+
+    private void DeletePhysicalFiles(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+            TryDeletePhysicalFile(path);
+    }
+
+    private void TryDeletePhysicalFile(string path)
+    {
+        try
+        {
+            _fileUpload.DeleteFile(path);
+        }
+        catch (IOException)
+        {
+            // DB data is already correct; stale files can be cleaned up later.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // DB data is already correct; stale files can be cleaned up later.
+        }
+    }
+
+    private async Task EnsureCurriculumExistsAsync(
+        int curriculumId,
+        CancellationToken cancellationToken)
+    {
+        if (curriculumId <= 0)
+            throw new ArgumentException("กรุณาระบุหลักสูตร");
+
+        var curriculum = await _curriculumRepository.GetByIdAsync(curriculumId, cancellationToken);
+        if (curriculum is null)
+            throw new ArgumentException($"ไม่พบหลักสูตรรหัส {curriculumId}");
+    }
+
+    private static void ValidateDto(
+        int curriculumId,
+        int majorMasterId,
+        string? majorCode,
+        int minTotalCredits)
+    {
+        if (curriculumId <= 0)
+            throw new ArgumentException("กรุณาระบุหลักสูตร");
+
+        if (majorMasterId <= 0)
+            throw new ArgumentException("กรุณาระบุสาขาวิชาหลัก");
+
+        if (string.IsNullOrWhiteSpace(majorCode) || majorCode.Trim().Length > 30)
+            throw new ArgumentException("กรุณากรอกรหัสสาขาวิชา (ไม่เกิน 30 ตัวอักษร)");
+
+        if (minTotalCredits < 0)
+            throw new ArgumentException("หน่วยกิตรวมขั้นต่ำต้องไม่ติดลบ");
+    }
+
+    private async Task EnsureMajorCodeAvailableAsync(
+        int curriculumId,
+        string majorCode,
+        int? excludedMajorId,
+        CancellationToken cancellationToken)
+    {
+        var normalizedCode = majorCode.Trim().ToUpperInvariant();
+        if (await _db.Majors.AnyAsync(
+                x => x.CurriculumId == curriculumId &&
+                     x.MajorId != excludedMajorId &&
+                     x.MajorCode == normalizedCode,
+                cancellationToken))
+            throw new BusinessRuleException("รหัสสาขาวิชานี้มีอยู่แล้วในหลักสูตรนี้");
+    }
+
+    private async Task<MajorMaster> GetMajorMasterAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var entity = await _majorMasterRepository.GetByIdAsync(id, cancellationToken);
+        if (entity is null)
+            throw new ArgumentException($"ไม่พบสาขาวิชาหลักรหัส {id}");
+        return entity;
+    }
+
+    private static string NormalizeStatus(string? status)
+    {
+        var value = string.IsNullOrWhiteSpace(status)
+            ? "ACTIVE"
+            : status.Trim().ToUpperInvariant();
+
+        if (value is not ("ACTIVE" or "INACTIVE"))
+            throw new ArgumentException("สถานะต้องเป็น ACTIVE หรือ INACTIVE");
+
+        return value;
+    }
+
+    private static void NormalizeQuery(MajorQueryParams query)
+    {
+        if (!string.IsNullOrWhiteSpace(query.Status))
+            query.Status = NormalizeStatus(query.Status);
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            query.Search = query.Search.Trim();
+    }
+}
