@@ -1,0 +1,188 @@
+<app-modal [open]="open()" (openChange)="setOpen($event)" [heading]="heading()" size="lg">
+  @switch (mode()) {
+    @case ('choice') {
+      <p class="mb-4 text-slate-600">เลือกอาจารย์ที่มีอยู่แล้ว หรือสร้างข้อมูลอาจารย์ใหม่</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          class="card p-5 text-left hover:border-brand-200"
+          (click)="goExisting()"
+        >
+          <strong class="block">ค้นหาอาจารย์ที่มีอยู่</strong>
+          <span class="text-sm text-slate-600">เพิ่มอาจารย์ที่มีข้อมูลในระบบแล้วเข้าวิชาเอกนี้</span>
+        </button>
+        <button
+          type="button"
+          class="card p-5 text-left hover:border-brand-200"
+          (click)="mode.set('new')"
+        >
+          <strong class="block">+ เพิ่มอาจารย์ใหม่</strong>
+          <span class="text-sm text-slate-600">สร้างข้อมูลอาจารย์ใหม่และเพิ่มเข้าวิชาเอก</span>
+        </button>
+      </div>
+    }
+    @case ('existing') {
+      <label class="field-label" for="mld-search">ค้นหาชื่อหรืออีเมล</label>
+      <input id="mld-search" class="input mb-3" type="search" [(ngModel)]="candidateSearch" />
+      <span class="sr-only" role="status">พบ {{ filteredCandidates().length }} รายการ</span>
+      <ul
+        class="mb-4 max-h-64 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2"
+        aria-label="รายชื่ออาจารย์"
+      >
+        @for (item of filteredCandidates(); track item.lecturerId) {
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-brand-50"
+              [class.bg-brand-100]="selectedLecturerId() === item.lecturerId"
+              [attr.aria-pressed]="selectedLecturerId() === item.lecturerId"
+              (click)="selectedLecturerId.set(item.lecturerId)"
+            >
+              <app-avatar
+                [imagePath]="item.imagePath"
+                [name]="item.lecturerNameTh"
+                alt=""
+                [size]="32"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium">{{ item.prefixTh }} {{ item.lecturerNameTh }}</span>
+                <span class="block truncate text-xs text-slate-500">{{ item.email }}</span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="px-3 py-4 text-center text-sm text-slate-500">ไม่พบอาจารย์</li>
+        }
+      </ul>
+    }
+    @case ('new') {
+      <div class="mb-4 flex items-center gap-4">
+        @if (imagePreview()) {
+          <img
+            [src]="imagePreview()"
+            alt="ตัวอย่างรูปอาจารย์"
+            class="h-18 w-18 rounded-full object-cover"
+          />
+        } @else {
+          <app-avatar [name]="lecturerForm.controls.lecturerNameTh.value || '?'" [size]="72" />
+        }
+        <div>
+          <p class="text-sm font-medium">รูปอาจารย์ <span class="text-slate-500">(ไม่บังคับ)</span></p>
+          <div class="mt-1 flex gap-2">
+            <label class="btn btn-secondary btn-sm">
+              {{ image() ? 'เปลี่ยนรูป' : 'เลือกรูป' }}
+              <input
+                type="file"
+                class="sr-only"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                (change)="onImageSelected($event)"
+              />
+            </label>
+            @if (image()) {
+              <button type="button" class="btn btn-danger-soft btn-sm" (click)="setImage(null)">
+                ลบรูป
+              </button>
+            }
+          </div>
+          <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP หรือ GIF ไม่เกิน 5 MB</p>
+        </div>
+      </div>
+      <form class="mb-4 grid gap-3 sm:grid-cols-2" [formGroup]="lecturerForm" (ngSubmit)="save()">
+        <div>
+          <label class="field-label" for="mld-prefix">คำนำหน้า</label
+          ><input id="mld-prefix" class="input" formControlName="prefixTh" />
+        </div>
+        <div>
+          <label class="field-label" for="mld-name">ชื่อภาษาไทย *</label>
+          <input id="mld-name" class="input" formControlName="lecturerNameTh" />
+          <app-field-error
+            [control]="lecturerForm.controls.lecturerNameTh"
+            [submitted]="submitted()"
+            >กรุณากรอกชื่อภาษาไทย</app-field-error
+          >
+        </div>
+        <div>
+          <label class="field-label" for="mld-name-en">ชื่อภาษาอังกฤษ</label
+          ><input id="mld-name-en" class="input" formControlName="lecturerNameEn" />
+        </div>
+        <div>
+          <label class="field-label" for="mld-position">ตำแหน่ง</label
+          ><input id="mld-position" class="input" formControlName="position" />
+        </div>
+        <div>
+          <label class="field-label" for="mld-rank">ตำแหน่งทางวิชาการ</label>
+          <select id="mld-rank" class="input" formControlName="academicRank">
+            <option value="">-</option>
+            @for (r of ranks; track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mld-email">อีเมล</label>
+          <input id="mld-email" class="input" type="email" formControlName="email" />
+          <app-field-error [control]="lecturerForm.controls.email" [submitted]="submitted()"
+            >อีเมลไม่ถูกต้อง</app-field-error
+          >
+        </div>
+        <div>
+          <label class="field-label" for="mld-phone">โทรศัพท์</label
+          ><input id="mld-phone" class="input" type="tel" formControlName="phone" />
+        </div>
+        <div>
+          <label class="field-label" for="mld-status">สถานะ</label>
+          <select id="mld-status" class="input" formControlName="status">
+            <option value="ACTIVE">ใช้งาน</option>
+            <option value="INACTIVE">ไม่ใช้งาน</option>
+          </select>
+        </div>
+      </form>
+    }
+  }
+
+  @if (mode() === 'existing' || mode() === 'new' || mode() === 'role') {
+    <fieldset
+      class="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-3"
+      [formGroup]="roleForm"
+    >
+      <legend class="px-1 text-sm font-semibold">บทบาทในวิชาเอก</legend>
+      <div>
+        <label class="field-label" for="mld-role">บทบาท *</label>
+        <input id="mld-role" class="input" list="mld-role-types" formControlName="roleType" />
+        <datalist id="mld-role-types">
+          @for (r of roleTypes; track r) {
+            <option [value]="r"></option>
+          }
+        </datalist>
+        <app-field-error [control]="roleForm.controls.roleType" [submitted]="submitted()"
+          >กรุณาระบุบทบาท</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="mld-start">วันที่เริ่ม *</label>
+        <input id="mld-start" class="input" type="date" formControlName="startDate" />
+        <app-field-error [control]="roleForm.controls.startDate" [submitted]="submitted()"
+          >กรุณาระบุวันที่</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="mld-remark">หมายเหตุ</label
+        ><input id="mld-remark" class="input" formControlName="remark" />
+      </div>
+    </fieldset>
+  }
+
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="mode.set(null)">ยกเลิก</button>
+    @if (mode() !== 'choice') {
+      <button
+        type="button"
+        class="btn btn-primary"
+        [attr.aria-disabled]="saving()"
+        (click)="save()"
+      >
+        {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+      </button>
+    }
+  </ng-container>
+</app-modal>

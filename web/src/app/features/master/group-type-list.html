@@ -1,0 +1,194 @@
+@if (ctxTypeId()) {
+  <app-breadcrumb
+    [items]="[
+      { label: 'หมวดวิชา', link: '/component-types' },
+      { label: contextType()?.componentTypeNameTh ?? 'กลุ่มวิชา' },
+    ]"
+  />
+}
+
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">ข้อมูลตั้งต้น</p>
+    <h1 class="page-title">
+      {{ ctxTypeId() ? 'กลุ่มวิชาใน' + (contextType()?.componentTypeNameTh ?? '') : 'กลุ่มวิชา' }}
+    </h1>
+    <p class="page-subtitle">ประเภทกลุ่มวิชาที่ใช้สร้างโครงสร้างหลักสูตรของแต่ละสาขา</p>
+  </div>
+  <div class="flex gap-2">
+    @if (ctxTypeId()) {
+      <a class="btn btn-secondary" routerLink="/component-types">กลับไปหน้าหมวดวิชา</a>
+    }
+    <button type="button" class="btn btn-primary" (click)="openDialog(null)">
+      <app-icon name="plus" [size]="16" /> เพิ่มกลุ่มวิชา
+    </button>
+  </div>
+</div>
+
+<div class="card mb-4 grid gap-4 p-4" [class.sm:grid-cols-2]="!ctxTypeId()">
+  <div>
+    <label class="field-label" for="gt-search">ค้นหา</label>
+    <input id="gt-search" class="input" type="search" placeholder="ชื่อกลุ่มวิชา" [(ngModel)]="search" />
+    <span class="sr-only" role="status">พบ {{ (items.value() ?? []).length }} รายการ</span>
+  </div>
+  @if (!ctxTypeId()) {
+    <div>
+      <label class="field-label" for="gt-type">หมวดวิชา</label>
+      <select
+        id="gt-type"
+        class="input"
+        [ngModel]="filterTypeId() ?? ''"
+        (ngModelChange)="filterTypeId.set(toNumber($event))"
+      >
+        <option value="">ทุกหมวดวิชา</option>
+        @for (t of componentTypes.value() ?? []; track t.componentTypeId) {
+          <option [value]="t.componentTypeId">{{ t.componentTypeNameTh }}</option>
+        }
+      </select>
+    </div>
+  }
+</div>
+
+@if (items.error()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    โหลดข้อมูลประเภทกลุ่มวิชาไม่สำเร็จ
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="กลุ่มวิชา">
+    <thead>
+      <tr>
+        @if (!ctxTypeId()) {
+          <th scope="col">หมวดวิชา</th>
+        }
+        <th scope="col">ชื่อกลุ่มวิชา</th>
+        <th scope="col" class="text-center">ลำดับ</th>
+        <th scope="col" class="text-center">กลุ่มแกน</th>
+        <th scope="col" class="text-center">การคัดลอก</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (items.isLoading()) {
+        <tr>
+          <td colspan="6" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (g of items.value() ?? []; track g.groupTypeId) {
+          <tr>
+            @if (!ctxTypeId()) {
+              <td>{{ g.componentTypeNameTh }}</td>
+            }
+            <td class="font-medium text-slate-900">{{ g.groupTypeNameTh }}</td>
+            <td class="text-center">{{ g.sortOrder }}</td>
+            <td class="text-center">
+              @if (g.isCore) {
+                <span class="badge badge-purple">แกน</span>
+              } @else {
+                <span class="text-slate-500">-</span>
+              }
+            </td>
+            <td class="text-center">
+              <span
+                class="badge"
+                [class.badge-green]="g.effectiveCopyAllowed"
+                [class.badge-gray]="!g.effectiveCopyAllowed"
+              >
+                {{ g.effectiveCopyAllowed ? 'คัดลอกได้' : 'ไม่ได้' }}
+              </span>
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <button
+                  [attr.aria-label]="'แก้ไข ' + g.groupTypeNameTh"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="openDialog(g)"
+                >
+                  แก้ไข
+                </button>
+                <button
+                  [attr.aria-label]="'ลบ ' + g.groupTypeNameTh"
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  (click)="remove(g)"
+                >
+                  ลบ
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal [(open)]="dialogOpen" [heading]="editing() ? 'แก้ไขกลุ่มวิชา' : 'เพิ่มกลุ่มวิชา'" size="sm">
+  <form id="gt-form" class="space-y-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div>
+      <label class="field-label" for="gt-f-type">หมวดวิชา *</label>
+      <select id="gt-f-type" class="input" formControlName="componentTypeId">
+        <option [ngValue]="0" disabled>-- เลือกหมวดวิชา --</option>
+        @for (t of componentTypes.value() ?? []; track t.componentTypeId) {
+          <option [ngValue]="t.componentTypeId">{{ t.componentTypeNameTh }}</option>
+        }
+      </select>
+      <app-field-error [control]="form.controls.componentTypeId" [submitted]="submitted()"
+        >กรุณาเลือกหมวดวิชา</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="gt-f-name">ชื่อกลุ่มวิชา *</label>
+      <input id="gt-f-name" class="input" formControlName="groupTypeNameTh" />
+      <app-field-error [control]="form.controls.groupTypeNameTh" [submitted]="submitted()"
+        >กรุณากรอกชื่อกลุ่มวิชา</app-field-error
+      >
+    </div>
+    @if (editing()) {
+      <div>
+        <label class="field-label" for="gt-f-order">ลำดับการแสดงผล</label>
+        <select id="gt-f-order" class="input" formControlName="sortOrder">
+          @for (o of orderOptions(); track o) {
+            <option [ngValue]="o">{{ o }}</option>
+          }
+        </select>
+      </div>
+    }
+    <label class="flex items-start gap-2">
+      <input type="checkbox" class="mt-1 h-4 w-4" formControlName="isCore" />
+      <span><strong class="block text-sm">กลุ่มวิชาแกน</strong></span>
+    </label>
+    @if (!formType()?.isCopyAllowed) {
+      <label class="flex items-start gap-2">
+        <input type="checkbox" class="mt-1 h-4 w-4" formControlName="isCopyAllowed" />
+        <span>
+          <strong class="block text-sm">อนุญาตให้คัดลอกกลุ่มนี้</strong>
+          <small class="text-slate-600">หมวดวิชานี้ไม่ได้อนุญาตคัดลอกทั้งหมวด จึงกำหนดรายกลุ่มได้</small>
+        </span>
+      </label>
+    } @else {
+      <p class="text-sm text-slate-600">หมวดวิชานี้อนุญาตให้คัดลอกทุกกลุ่มอยู่แล้ว</p>
+    }
+  </form>
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="saving()"
+      (click)="dialogOpen.set(false)"
+    >
+      ยกเลิก
+    </button>
+    <button type="submit" form="gt-form" class="btn btn-primary" [attr.aria-disabled]="saving()">
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+    </button>
+  </ng-container>
+</app-modal>

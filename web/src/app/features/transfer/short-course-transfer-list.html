@@ -1,0 +1,138 @@
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h1 class="page-title">คลังหน่วยกิตหลักสูตรระยะสั้น</h1>
+    <p class="page-subtitle">เลือกหลักสูตร/รายวิชาระยะสั้นเพื่อดูรายวิชาปกติที่เทียบได้</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <app-pdf-actions reportPath="short-courses" [params]="filters()" />
+    @if (auth.isStaff()) {
+      <button type="button" class="btn btn-primary" (click)="openEdit(null)">
+        <app-icon name="plus" [size]="16" /> เพิ่มหลักสูตรระยะสั้น
+      </button>
+    }
+  </div>
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-5">
+  <div class="sm:col-span-2">
+    <label class="field-label" for="sct-search">ค้นหา</label>
+    <input
+      id="sct-search"
+      class="input"
+      type="search"
+      placeholder="รหัสหรือชื่อหลักสูตรระยะสั้น"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ (sources.value() ?? []).length }} รายการ</span>
+  </div>
+  <div>
+    <label class="field-label" for="sct-status">สถานะ</label>
+    <select id="sct-status" class="input" [(ngModel)]="status">
+      <option value="">ทุกสถานะ</option>
+      <option value="ACTIVE">ใช้งาน</option>
+      <option value="INACTIVE">ไม่ใช้งาน</option>
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="sct-sort">เรียงตาม</label>
+    <select id="sct-sort" class="input" [(ngModel)]="sortBy">
+      <option value="sourceCourseNameTh">ชื่อหลักสูตรระยะสั้น</option>
+      <option value="transferCourseCount">จำนวนรายวิชาที่เทียบได้</option>
+      <option value="totalTransferCredits">รวมหน่วยกิตที่เทียบได้</option>
+      <option value="sourceCourseId">ID หลักสูตรระยะสั้น</option>
+      <option value="status">สถานะ</option>
+    </select>
+  </div>
+  <div class="flex items-end gap-2">
+    <div class="flex-1">
+      <label class="field-label" for="sct-dir">ทิศทาง</label>
+      <select id="sct-dir" class="input" [(ngModel)]="sortDirection">
+        <option value="asc">น้อยไปมาก</option>
+        <option value="desc">มากไปน้อย</option>
+      </select>
+    </div>
+    <button type="button" class="btn btn-secondary" (click)="clearFilters()">ล้าง</button>
+  </div>
+</div>
+
+@if (loadError()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ loadError() }}
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="หลักสูตรระยะสั้น">
+    <thead>
+      <tr>
+        <th scope="col">หลักสูตร/รายวิชาระยะสั้นต้นทาง</th>
+        <th scope="col" class="text-center">ปีหลักสูตร</th>
+        <th scope="col" class="text-center">รายวิชาที่เทียบได้</th>
+        <th scope="col" class="text-center">รวมหน่วยกิตที่เทียบได้</th>
+        <th scope="col">สถานะ</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (sources.isLoading()) {
+        <tr>
+          <td colspan="6" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (item of sources.value() ?? []; track item.sourceCourseId) {
+          <tr>
+            <td class="min-w-64">
+              <strong class="block text-slate-900">{{ label(item) }}</strong>
+              @if (item.sourceCourseNameEn) {
+                <small class="text-slate-500">{{ item.sourceCourseNameEn }}</small>
+              }
+            </td>
+            <td class="text-center">{{ item.sourceCourseYear || '-' }}</td>
+            <td class="text-center">{{ item.transferCourseCount }} รายวิชา</td>
+            <td class="text-center">
+              <span class="badge badge-blue">{{ item.totalTransferCredits }} หน่วยกิต</span>
+            </td>
+            <td>
+              <app-status-badge [status]="item.sourceCourseStatus" />
+              <small class="block text-slate-500"
+                >เทียบโอน: ใช้งาน {{ item.activeCount }} / ไม่ใช้งาน {{ item.inactiveCount }}</small
+              >
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <a
+                  class="btn btn-primary btn-sm"
+                  [routerLink]="['/short-course-transfers/source', item.sourceCourseId]"
+                  >ดูรายวิชา</a
+                >
+                @if (auth.isStaff()) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openEdit(item.sourceCourseId)"
+                  >
+                    แก้ไขหลักสูตร
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="py-10 text-center text-slate-500">ยังไม่มีหลักสูตร/รายวิชาระยะสั้น</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (auth.isStaff()) {
+  <app-short-course-edit-dialog
+    [(open)]="editOpen"
+    [courseId]="editId()"
+    (saved)="sources.reload()"
+  />
+}

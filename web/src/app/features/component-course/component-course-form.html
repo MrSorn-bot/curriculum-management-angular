@@ -1,0 +1,188 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">โครงสร้างหลักสูตร</p>
+    <h1 class="page-title">เลือกรายวิชาเข้ากลุ่ม</h1>
+    <p class="page-subtitle">
+      @if (group(); as g) {
+        {{ g.majorNameTh }} / {{ g.groupTypeNameTh }}
+      }
+    </p>
+  </div>
+  <a class="btn btn-secondary" [routerLink]="backLink()">กลับ</a>
+</div>
+
+@if (data.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (data.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลสำหรับเลือกรายวิชาได้
+  </p>
+} @else if (group(); as g) {
+  <div class="mb-4 grid gap-3 sm:grid-cols-4" aria-live="polite">
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">หน่วยกิตขั้นต่ำ</span
+      ><strong class="block text-xl">{{ g.minCredits }}</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">มีอยู่แล้ว</span
+      ><strong class="block text-xl">{{ currentCredits() }}</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">เลือกเพิ่ม</span
+      ><strong class="block text-xl text-brand-700"
+        >{{ selectedCredits() }} ({{ selectedIds().size }} วิชา)</strong
+      >
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">ยังขาด</span>
+      <strong
+        class="block text-xl"
+        [class.text-green-700]="missingCredits() === 0"
+        [class.text-amber-700]="missingCredits() > 0"
+        >{{ missingCredits() }}
+        <span class="text-sm font-medium">{{
+          missingCredits() === 0 ? '(ครบแล้ว)' : 'หน่วยกิต'
+        }}</span></strong
+      >
+    </div>
+  </div>
+
+  <div class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-6">
+    <div class="sm:col-span-2">
+      <label class="field-label" for="ccf-search">ค้นหา</label>
+      <input
+        id="ccf-search"
+        class="input"
+        type="search"
+        placeholder="รหัส / ชื่อรายวิชา"
+        [(ngModel)]="search"
+      />
+      <span class="sr-only" role="status">พบ {{ visibleCourses().length }} รายการ</span>
+    </div>
+    <div>
+      <label class="field-label" for="ccf-master">วิชาเอก / สาขา</label>
+      <select
+        id="ccf-master"
+        class="input"
+        [ngModel]="masterId() ?? ''"
+        (ngModelChange)="masterId.set(toNumber($event))"
+      >
+        <option value="">ทั้งหมด</option>
+        @for (m of data.value()?.masters ?? []; track m.majorMasterId) {
+          <option [value]="m.majorMasterId">{{ m.nameTh }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="ccf-credit">หน่วยกิต</label>
+      <input
+        id="ccf-credit"
+        class="input"
+        type="number"
+        min="0"
+        [ngModel]="credit()"
+        (ngModelChange)="credit.set(toNumber($event))"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="ccf-year">ปีรายวิชา</label>
+      <select
+        id="ccf-year"
+        class="input"
+        [ngModel]="year() ?? ''"
+        (ngModelChange)="year.set(toNumber($event))"
+      >
+        <option value="">ทุกปี</option>
+        @for (y of years(); track y) {
+          <option [value]="y">{{ y }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="ccf-status">สถานะ</label>
+      <select id="ccf-status" class="input" [(ngModel)]="status">
+        <option value="">ทุกสถานะ</option>
+        <option value="ACTIVE">ใช้งาน</option>
+        <option value="INACTIVE">ไม่ใช้งาน</option>
+      </select>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 sm:col-span-2 xl:col-span-6">
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="h-4 w-4" [(ngModel)]="onlyAvailable" /> แสดงเฉพาะที่ยังไม่อยู่ในกลุ่ม
+      </label>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="selectAllVisible()">
+        เลือกทั้งหมดที่แสดง
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        [disabled]="!selectedIds().size"
+        (click)="clearSelection()"
+      >
+        ล้างที่เลือก
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="clearFilters()">ล้างตัวกรอง</button>
+    </div>
+  </div>
+
+  <div class="table-wrap mb-4 max-h-[60vh] overflow-y-auto">
+    <table class="table" aria-label="รายวิชาที่เลือกได้">
+      <thead class="sticky top-0">
+        <tr>
+          <th scope="col" class="w-12"><span class="sr-only">เลือก</span></th>
+          <th scope="col">รหัสวิชา</th>
+          <th scope="col">ชื่อรายวิชา</th>
+          <th scope="col" class="text-center">หน่วยกิต</th>
+          <th scope="col" class="text-center">ปี</th>
+          <th scope="col">วิชาเอก / สาขา</th>
+          <th scope="col" class="text-center">สถานะ</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of visibleCourses(); track c.courseId) {
+          <tr [class.opacity-60]="c.added">
+            <td>
+              <input
+                type="checkbox"
+                class="h-4 w-4"
+                [id]="'ccf-' + c.courseId"
+                [checked]="c.selected || c.added"
+                [disabled]="c.added"
+                (change)="toggle(c.courseId, $any($event.target).checked)"
+              />
+            </td>
+            <td class="whitespace-nowrap">{{ codeOf(c) }}</td>
+            <td>
+              <label [for]="'ccf-' + c.courseId" class="font-medium text-slate-900">{{
+                c.courseNameTh
+              }}</label>
+              @if (c.added) {
+                <span class="badge badge-gray ml-2">อยู่ในกลุ่มแล้ว</span>
+              }
+            </td>
+            <td class="text-center">{{ c.credit }}</td>
+            <td class="text-center">{{ c.courseYear ?? '-' }}</td>
+            <td>{{ c.majorMasterNameTh || '-' }}</td>
+            <td class="text-center"><app-status-badge [status]="c.status" /></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-500">ไม่พบรายวิชาตามเงื่อนไข</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="flex justify-end gap-2">
+    <a class="btn btn-secondary" [routerLink]="backLink()">ยกเลิก</a>
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="saving() || !selectedIds().size"
+      (click)="save()"
+    >
+      {{ saving() ? 'กำลังบันทึก...' : 'เพิ่ม ' + selectedIds().size + ' รายวิชา' }}
+    </button>
+  </div>
+}

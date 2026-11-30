@@ -1,0 +1,203 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">การจัดการรายวิชา</p>
+    <h1 class="page-title">{{ editId() ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา' }}</h1>
+    <p class="page-subtitle">รายวิชาจะอยู่ภายใต้สาขาและประเภทที่เลือก</p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="back()">กลับไปรายการรายวิชา</button>
+</div>
+
+@if (loading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else {
+  <form class="space-y-5" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <section class="card border-brand-200 bg-brand-50/50 p-5" aria-labelledby="cf-context">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 id="cf-context" class="font-semibold">บริบทของรายวิชา</h2>
+        @if (contextLocked()) {
+          <span class="badge badge-blue">กำหนดจากหน้ารายวิชาแล้ว</span>
+        }
+      </div>
+      @if (contextLocked()) {
+        <div class="grid gap-3 md:grid-cols-2">
+          <div class="rounded-lg bg-white p-3">
+            <span class="text-sm text-slate-600">วิชาเอก / สาขา</span
+            ><strong class="block">{{ masterName() }}</strong>
+          </div>
+          <div class="rounded-lg bg-white p-3">
+            <span class="text-sm text-slate-600">ประเภทรายวิชา</span
+            ><strong class="block">{{ categoryName() }}</strong>
+          </div>
+        </div>
+      } @else {
+        <div class="grid gap-4 md:grid-cols-2">
+          <div>
+            <label class="field-label" for="cf-master">วิชาเอก / สาขา *</label>
+            <select
+              id="cf-master"
+              class="input"
+              formControlName="majorMasterId"
+              (change)="changeMaster()"
+            >
+              <option [ngValue]="0">-- เลือกวิชาเอก / สาขา --</option>
+              @for (m of masters(); track m.majorMasterId) {
+                <option [ngValue]="m.majorMasterId">{{ m.nameTh }}</option>
+              }
+            </select>
+            <app-field-error [control]="form.controls.majorMasterId" [submitted]="submitted()"
+              >กรุณาเลือกวิชาเอก / สาขา</app-field-error
+            >
+          </div>
+          <div>
+            <label class="field-label" for="cf-category">ประเภทรายวิชา *</label>
+            <select id="cf-category" class="input" formControlName="courseCategoryId">
+              <option [ngValue]="0">-- เลือกประเภทรายวิชา --</option>
+              @for (c of categories(); track c.courseCategoryId) {
+                <option [ngValue]="c.courseCategoryId">{{ c.nameTh }}</option>
+              }
+            </select>
+            <app-field-error [control]="form.controls.courseCategoryId" [submitted]="submitted()"
+              >กรุณาเลือกประเภทรายวิชา</app-field-error
+            >
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="card grid gap-4 p-5 md:grid-cols-2" aria-labelledby="cf-basic">
+      <h2 id="cf-basic" class="font-semibold md:col-span-2">ข้อมูลพื้นฐาน</h2>
+      <div>
+        <label class="field-label" for="cf-code">รหัสรายวิชา *</label>
+        <input id="cf-code" class="input" formControlName="courseCode" placeholder="เช่น 41223040" />
+        <app-field-error [control]="form.controls.courseCode" [submitted]="submitted()"
+          >กรุณากรอกรหัสรายวิชา</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="cf-year">ปีรายวิชา (พ.ศ.)</label>
+        <input
+          id="cf-year"
+          class="input"
+          type="number"
+          min="2400"
+          max="2700"
+          formControlName="courseYear"
+          placeholder="เช่น 2569"
+        />
+        <app-field-error [control]="form.controls.courseYear" [submitted]="submitted()"
+          >ปีรายวิชาต้องอยู่ระหว่าง 2400-2700</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="cf-name-th">ชื่อภาษาไทย *</label>
+        <input id="cf-name-th" class="input" formControlName="courseNameTh" />
+        <app-field-error [control]="form.controls.courseNameTh" [submitted]="submitted()"
+          >กรุณากรอกชื่อภาษาไทย</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="cf-name-en">ชื่อภาษาอังกฤษ</label>
+        <input id="cf-name-en" class="input" formControlName="courseNameEn" />
+      </div>
+      <div>
+        <label class="field-label" for="cf-status">สถานะ</label>
+        <select id="cf-status" class="input" formControlName="status">
+          <option value="ACTIVE">ใช้งาน</option>
+          <option value="INACTIVE">ไม่ใช้งาน</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="cf-type">ประเภทวิชา</label>
+        <select id="cf-type" class="input" formControlName="courseType">
+          @for (o of typeOptions; track o.value) {
+            <option [ngValue]="o.value">{{ o.label }}</option>
+          }
+        </select>
+      </div>
+    </section>
+
+    <section class="card p-5" aria-labelledby="cf-credit-h">
+      <h2 id="cf-credit-h" class="mb-4 font-semibold">
+        {{ isInternship() ? 'หน่วยกิตและชั่วโมงฝึกงาน' : 'หน่วยกิตและชั่วโมงเรียน' }}
+      </h2>
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div>
+          <label class="field-label" for="cf-credit">หน่วยกิต *</label>
+          <input id="cf-credit" class="input" type="number" min="0" formControlName="credit" />
+          <app-field-error [control]="form.controls.credit" [submitted]="submitted()"
+            >ต้องไม่น้อยกว่า 0</app-field-error
+          >
+        </div>
+        @if (isInternship()) {
+          <div>
+            <label class="field-label" for="cf-intern">จำนวนชั่วโมงฝึกงาน</label>
+            <input
+              id="cf-intern"
+              class="input"
+              type="number"
+              min="0"
+              formControlName="internshipHours"
+            />
+            <app-field-error [control]="form.controls.internshipHours" [submitted]="submitted()"
+              >ต้องเป็นศูนย์หรือมากกว่า</app-field-error
+            >
+          </div>
+        } @else {
+          <div>
+            <label class="field-label" for="cf-lecture">ทฤษฎี</label>
+            <input
+              id="cf-lecture"
+              class="input"
+              type="number"
+              min="0"
+              formControlName="lectureHours"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="cf-practice">ปฏิบัติ</label>
+            <input
+              id="cf-practice"
+              class="input"
+              type="number"
+              min="0"
+              formControlName="practiceHours"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="cf-self">ศึกษาด้วยตนเอง</label>
+            <input
+              id="cf-self"
+              class="input"
+              type="number"
+              min="0"
+              formControlName="selfStudyHours"
+            />
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="card grid gap-4 p-5" aria-labelledby="cf-desc-h">
+      <h2 id="cf-desc-h" class="font-semibold">คำอธิบายรายวิชา</h2>
+      <div>
+        <label class="field-label" for="cf-desc-th">คำอธิบายภาษาไทย</label>
+        <textarea id="cf-desc-th" class="input" rows="5" formControlName="descriptionTh"></textarea>
+      </div>
+      <div>
+        <label class="field-label" for="cf-desc-en">คำอธิบายภาษาอังกฤษ</label>
+        <textarea id="cf-desc-en" class="input" rows="5" formControlName="descriptionEn"></textarea>
+      </div>
+    </section>
+
+    <div
+      class="sticky bottom-4 flex justify-end gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-lg"
+    >
+      <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="back()">
+        ยกเลิก
+      </button>
+      <button type="submit" class="btn btn-primary" [attr.aria-disabled]="saving()">
+        {{ saving() ? 'กำลังบันทึก...' : editId() ? 'บันทึกการแก้ไข' : 'บันทึกรายวิชา' }}
+      </button>
+    </div>
+  </form>
+}

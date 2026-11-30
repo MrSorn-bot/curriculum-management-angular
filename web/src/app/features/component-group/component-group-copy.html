@@ -1,0 +1,214 @@
+@if (major()) {
+  <app-breadcrumb [items]="breadcrumb()" />
+}
+
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">คัดลอกโครงสร้าง</p>
+    <h1 class="page-title">คัดลอกกลุ่มวิชาจากวิชาเอกอื่น</h1>
+    <p class="page-subtitle">
+      ปลายทาง: <strong>{{ major()?.majorNameTh || '-' }}</strong>
+      @if (componentType(); as t) {
+        · หมวด {{ t.componentTypeNameTh }}
+      }
+      · รายวิชาที่มีอยู่แล้วในวิชาเอกนี้จะไม่ถูกเพิ่มซ้ำ
+    </p>
+  </div>
+  <a class="btn btn-secondary" [routerLink]="backLink()">กลับไปหน้ากลุ่มวิชา</a>
+</div>
+
+@if (data.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (data.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลสำหรับคัดลอกได้
+  </p>
+} @else if (!sources().length) {
+  <div class="card p-10 text-center">
+    <p class="font-semibold">ไม่พบวิชาเอกต้นทางที่คัดลอกได้</p>
+    <p class="text-sm text-slate-600">ยังไม่มีวิชาเอกอื่นในหลักสูตรนี้ที่มีกลุ่มวิชาในหมวดนี้ซึ่งอนุญาตให้คัดลอก</p>
+  </div>
+} @else {
+  <div class="grid gap-5 lg:grid-cols-[22rem_1fr]">
+    <aside class="space-y-5">
+      <section class="card p-4" aria-labelledby="copy-step1">
+        <h2 id="copy-step1" class="mb-3 font-semibold">1. เลือกวิชาเอกต้นทาง</h2>
+        <ul class="space-y-2">
+          @for (s of sources(); track s.majorId) {
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition"
+                [class.border-brand-600]="sourceMajorId() === s.majorId"
+                [class.bg-brand-50]="sourceMajorId() === s.majorId"
+                [class.border-slate-200]="sourceMajorId() !== s.majorId"
+                [attr.aria-pressed]="sourceMajorId() === s.majorId"
+                [disabled]="saving()"
+                (click)="sourceMajorId.set(s.majorId)"
+              >
+                <span class="font-medium">{{ s.majorNameTh }}</span>
+                <span class="text-sm text-slate-600">{{ s.groups.length }} กลุ่ม</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (selectedSource()) {
+        <fieldset class="card space-y-2 p-4">
+          <legend class="mb-1 font-semibold">2. เลือกกลุ่มวิชา</legend>
+          @if (sourceGroups().length > 1) {
+            <label
+              class="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3"
+              [class.border-brand-600]="groupTypeId() === ALL"
+              [class.bg-brand-50]="groupTypeId() === ALL"
+            >
+              <input
+                type="radio"
+                name="copy-group"
+                [checked]="groupTypeId() === ALL"
+                [disabled]="saving()"
+                (change)="groupTypeId.set(ALL)"
+              />
+              <span>ทุกกลุ่มในหมวดนี้ ({{ sourceGroups().length }} กลุ่ม)</span>
+            </label>
+          }
+          @for (g of sourceGroups(); track g.groupTypeId) {
+            <label
+              class="flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3"
+              [class.border-brand-600]="groupTypeId() === g.groupTypeId"
+              [class.bg-brand-50]="groupTypeId() === g.groupTypeId"
+            >
+              <input
+                type="radio"
+                name="copy-group"
+                class="mt-1"
+                [checked]="groupTypeId() === g.groupTypeId"
+                [disabled]="saving()"
+                (change)="groupTypeId.set(g.groupTypeId)"
+              />
+              <span>
+                <span class="block font-medium">{{ g.groupTypeNameTh }}</span>
+                <span class="block text-sm text-slate-600"
+                  >{{ g.courseCount }} รายวิชา · ขั้นต่ำ {{ g.minCredits }} หน่วยกิต</span
+                >
+                <span class="mt-1 flex flex-wrap gap-1">
+                  @if (g.isCore) {
+                    <span class="badge badge-purple">กลุ่มวิชาแกน</span>
+                  }
+                  @if (g.alreadyExistsInTarget) {
+                    <span class="badge badge-amber">ปลายทางมีกลุ่มนี้แล้ว</span>
+                  }
+                  @if (g.duplicateCourseCount) {
+                    <span class="badge badge-gray">ซ้ำ {{ g.duplicateCourseCount }} วิชา</span>
+                  }
+                </span>
+              </span>
+            </label>
+          }
+        </fieldset>
+      }
+    </aside>
+
+    <section class="space-y-4" aria-label="ตรวจสอบก่อนยืนยัน">
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div class="card p-4">
+          <span class="text-sm text-slate-600">กลุ่มที่จะสร้างใหม่</span
+          ><strong class="block text-2xl">{{ totals().newGroups }}</strong>
+        </div>
+        <div class="card p-4">
+          <span class="text-sm text-slate-600">รายวิชาที่จะเพิ่ม</span
+          ><strong class="block text-2xl text-green-700">{{ totals().newCourses }}</strong>
+        </div>
+        <div class="card p-4">
+          <span class="text-sm text-slate-600">ข้าม (ซ้ำในวิชาเอก)</span
+          ><strong class="block text-2xl text-amber-700">{{ totals().skipped }}</strong>
+        </div>
+      </div>
+
+      @for (item of plan(); track item.group.groupTypeId) {
+        <article class="card p-4">
+          <header class="mb-3">
+            <h3 class="font-semibold">{{ item.group.groupTypeNameTh }}</h3>
+            <p class="text-sm text-slate-600">
+              {{ item.group.alreadyExistsInTarget ? 'เพิ่มรายวิชาเข้ากลุ่มเดิม' : 'สร้างกลุ่มใหม่' }} · ขั้นต่ำ
+              {{ item.group.minCredits }} หน่วยกิต
+            </p>
+          </header>
+          @if (!item.rows.length) {
+            <p class="text-sm text-slate-500">กลุ่มนี้ไม่มีรายวิชา (คัดลอกเฉพาะโครงสร้างกลุ่ม)</p>
+          } @else {
+            <div class="table-wrap">
+              <table class="table" aria-label="รายวิชาที่จะคัดลอก">
+                <thead>
+                  <tr>
+                    <th scope="col">รหัสวิชา</th>
+                    <th scope="col">ชื่อวิชา</th>
+                    <th scope="col" class="text-center">หน่วยกิต</th>
+                    <th scope="col">ผลการคัดลอก</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of item.rows; track row.courseId) {
+                    <tr>
+                      <td>{{ row.courseCode || '-' }}</td>
+                      <td>{{ row.courseNameTh }}</td>
+                      <td class="text-center">{{ row.credit }}</td>
+                      <td>
+                        @switch (row.status) {
+                          @case ('new') {
+                            <span class="badge badge-green">เพิ่มเข้ากลุ่ม</span>
+                          }
+                          @case ('existing') {
+                            <span class="badge badge-amber"
+                              >ข้าม · มีแล้วใน “{{ row.conflictGroupName }}”</span
+                            >
+                          }
+                          @default {
+                            <span class="badge badge-gray"
+                              >ข้าม · ซ้ำกับ “{{ row.conflictGroupName }}”</span
+                            >
+                          }
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      } @empty {
+        <p class="card p-8 text-center text-slate-500">เลือกกลุ่มวิชาทางด้านซ้ายเพื่อดูรายวิชาที่จะคัดลอก</p>
+      }
+
+      <footer class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-sm text-slate-700">
+          @if (selectedSource(); as s) {
+            จาก <strong>{{ s.majorNameTh }}</strong> → <strong>{{ major()?.majorNameTh }}</strong> ·
+            เพิ่ม {{ totals().newCourses }} วิชา, ข้าม {{ totals().skipped }} วิชา
+          } @else {
+            เลือกวิชาเอกต้นทาง
+          }
+        </p>
+        <div class="flex gap-2">
+          <a class="btn btn-secondary" [routerLink]="backLink()">ยกเลิก</a>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!canConfirm()"
+            (click)="confirmCopy()"
+          >
+            {{
+              saving()
+                ? 'กำลังคัดลอก...'
+                : groupTypeId() === ALL
+                  ? 'คัดลอกทุกกลุ่มในหมวดนี้'
+                  : 'คัดลอกกลุ่มวิชาที่เลือก'
+            }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+}

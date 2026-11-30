@@ -1,0 +1,131 @@
+<header class="mb-6">
+  <h1 class="page-title">ตรวจสอบข้อมูลซ้ำหรือคล้ายคลึง</h1>
+  <p class="page-subtitle">ผลความคล้ายเป็นคำเตือนเพื่อช่วยตรวจสอบ และไม่ปฏิเสธการบันทึกข้อมูล</p>
+</header>
+
+<div class="card mb-4 grid gap-4 p-4 md:grid-cols-[14rem_1fr]">
+  <div>
+    <label class="field-label" for="sim-type">ประเภทข้อมูล</label>
+    <select
+      id="sim-type"
+      class="input"
+      [ngModel]="entityType()"
+      (ngModelChange)="changeType($event)"
+    >
+      <option value="course">รายวิชา</option>
+      <option value="curriculum">หลักสูตร</option>
+      <option value="major">สาขาวิชา</option>
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="sim-search">{{ searchLabel() }}</label>
+    <div class="flex gap-2">
+      <input
+        id="sim-search"
+        class="input"
+        type="search"
+        autocomplete="off"
+        [readonly]="!!selected()"
+        [(ngModel)]="keyword"
+      />
+      <span class="sr-only" role="status">พบ {{ (options.value() ?? []).length }} รายการ</span>
+      @if (selected()) {
+        <button id="sim-change" type="button" class="btn btn-secondary" (click)="clearSelection()">
+          เปลี่ยน
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+@if (!selected()) {
+  <section class="card mb-4 p-2" aria-label="ผลการค้นหา">
+    @if (options.isLoading()) {
+      <p class="p-4 text-slate-500">กำลังค้นหา...</p>
+    } @else if (optionsError()) {
+      <p class="p-4 text-red-800" role="alert">{{ optionsError() }}</p>
+    } @else {
+      <ul class="max-h-96 overflow-y-auto">
+        @for (o of options.value() ?? []; track o.id) {
+          <li>
+            <button
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left hover:bg-brand-50"
+              (click)="select(o)"
+            >
+              <strong class="block">{{ o.label }}</strong>
+              @if (o.sub) {
+                <small class="text-slate-600">{{ o.sub }}</small>
+              }
+            </button>
+          </li>
+        } @empty {
+          <li class="p-4 text-center text-slate-500">ไม่พบข้อมูล</li>
+        }
+      </ul>
+    }
+  </section>
+} @else {
+  <section class="card mb-4 border-brand-200 bg-brand-50/50 p-4" aria-label="รายการที่เลือก">
+    <strong class="block">{{ selected()?.label }}</strong>
+    <span class="text-sm text-slate-600">{{ selected()?.sub || '-' }}</span>
+  </section>
+}
+
+@if (checking()) {
+  <p class="text-slate-500" role="status">กำลังตรวจสอบ...</p>
+}
+@if (checkError()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ checkError() }}
+  </p>
+}
+
+@if (results(); as list) {
+  <section aria-labelledby="sim-result" aria-live="polite">
+    <h2 id="sim-result" class="mb-3 text-lg font-semibold">ผลการตรวจสอบ</h2>
+    @for (r of list; track r.entityId) {
+      <article
+        class="card mb-3 flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between"
+      >
+        <div class="min-w-0">
+          <strong class="block">
+            @if (entityType() !== 'major') {
+              {{ r.code || '#' + r.entityId }} -
+            }
+            {{ r.nameTh }}
+          </strong>
+          @if (r.nameEn) {
+            <small class="block text-slate-600">{{ r.nameEn }}</small>
+          }
+          @if (entityType() === 'major' && (r.contextCode || r.contextName)) {
+            <small class="block text-slate-600"
+              >หลักสูตร {{ r.contextCode || '-' }} - {{ r.contextName || '-' }}</small
+            >
+          }
+          <small class="block text-slate-500">{{ yearLabel() }} {{ r.year || '-' }}</small>
+        </div>
+        <div class="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+          <span
+            class="badge"
+            [class.badge-red]="r.matchType === 'EXACT'"
+            [class.badge-amber]="r.matchType !== 'EXACT'"
+          >
+            {{ r.matchType === 'EXACT' ? 'ซ้ำ' : 'คล้าย' }}
+          </span>
+          <span class="text-sm text-slate-700">
+            @if (entityType() !== 'major') {
+              รหัส: {{ r.codeMatch ? 'ตรงกัน' : r.codeSimilarity + '%' }} ·
+            }
+            ชื่อ: {{ r.nameSimilarity }}%
+            @if (r.descriptionSimilarity !== null) {
+              · คำอธิบาย: {{ r.descriptionSimilarity }}%
+            }
+          </span>
+        </div>
+      </article>
+    } @empty {
+      <p class="card p-8 text-center text-green-800">ไม่พบข้อมูลใกล้เคียง</p>
+    }
+  </section>
+}

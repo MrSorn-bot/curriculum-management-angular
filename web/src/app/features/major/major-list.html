@@ -1,0 +1,233 @@
+@if (contextId()) {
+  <app-breadcrumb [items]="breadcrumb()" />
+}
+
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">การจัดการหลักสูตร</p>
+    <h1 class="page-title">วิชาเอก / สาขาในหลักสูตร</h1>
+    <p class="page-subtitle">
+      @if (contextId()) {
+        {{ contextCurriculum()?.curriculumNameTh || '-' }} · จัดการสาขา โครงสร้าง และอาจารย์ของหลักสูตรนี้
+      } @else {
+        เลือกหลักสูตรเพื่อดูและจัดการวิชาเอก / สาขาที่อยู่ภายในหลักสูตร
+      }
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    @if (contextId()) {
+      <a routerLink="/curriculums" class="btn btn-secondary">กลับไปหน้าหลักสูตร</a>
+    }
+    @if (auth.isStaff()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!selectedCurriculumId()"
+        (click)="openCreate()"
+      >
+        <app-icon name="plus" [size]="16" /> เพิ่มวิชาเอก / สาขา
+      </button>
+    }
+  </div>
+</div>
+
+@if (contextCurriculum(); as c) {
+  <section class="mb-4 grid gap-3 sm:grid-cols-3" aria-label="ข้อมูลสรุปหลักสูตร">
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">หลักสูตร</span
+      ><strong class="block truncate">{{ c.curriculumNameTh }}</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">ปีหลักสูตร</span
+      ><strong class="block">{{ c.curriculumYear }}</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">จำนวนสาขา</span
+      ><strong class="block">{{ rows().length }} สาขา</strong>
+    </div>
+  </section>
+}
+
+<div class="card mb-4 grid gap-4 p-4" [class.md:grid-cols-2]="!contextId()">
+  <div>
+    <label class="field-label" for="major-search">ค้นหา</label>
+    <input
+      id="major-search"
+      class="input"
+      type="search"
+      placeholder="ชื่อวิชาเอก / สาขา"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+  </div>
+  @if (!contextId()) {
+    <div>
+      <label class="field-label" for="major-curriculum">หลักสูตร</label>
+      <select
+        id="major-curriculum"
+        class="input"
+        [ngModel]="filterCurriculumId() ?? ''"
+        (ngModelChange)="onCurriculumChange($event)"
+      >
+        <option value="">-- เลือกหลักสูตร --</option>
+        @for (c of curriculums.value() ?? []; track c.curriculumId) {
+          <option [value]="c.curriculumId">
+            {{ c.curriculumNameTh }} ({{ c.curriculumYear }})
+          </option>
+        }
+      </select>
+    </div>
+  }
+</div>
+
+@if (majors.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (!selectedCurriculumId()) {
+  <div class="card p-10 text-center">
+    <p class="font-semibold">กรุณาเลือกหลักสูตรก่อน</p>
+    <p class="text-sm text-slate-600">ระบบจะแสดงวิชาเอก / สาขาที่เชื่อมกับหลักสูตรที่เลือก</p>
+  </div>
+} @else if (majors.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    โหลดข้อมูลสาขาวิชาไม่สำเร็จ
+  </p>
+} @else if (rows().length === 0) {
+  <div class="card p-10 text-center">
+    <p class="font-semibold">ยังไม่มีวิชาเอก / สาขาในหลักสูตรนี้</p>
+    <p class="text-sm text-slate-600">เพิ่มสาขาโดยเลือกจากข้อมูลตั้งต้น วิชาเอก / สาขา</p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table class="table" aria-label="รายการวิชาเอก">
+      <thead>
+        <tr>
+          @if (!contextId()) {
+            <th scope="col">หลักสูตร</th>
+          }
+          <th scope="col">วิชาเอก / สาขา</th>
+          <th scope="col">ชื่อภาษาอังกฤษ</th>
+          <th scope="col">เอกสารแนบ</th>
+          <th scope="col" class="text-center">หน่วยกิตขั้นต่ำ</th>
+          <th scope="col" class="text-center">ลำดับ</th>
+          <th scope="col" class="text-center">สถานะ</th>
+          <th scope="col" class="text-right">การจัดการ</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of rows(); track item.majorId) {
+          <tr>
+            @if (!contextId()) {
+              <td class="max-w-56 truncate">{{ item.curriculumNameTh }}</td>
+            }
+            <td class="font-medium text-slate-900">
+              {{ item.majorNameTh }}
+              <span class="block text-xs font-normal text-slate-500">{{ item.majorCode }}</span>
+            </td>
+            <td>{{ item.majorNameEn || '-' }}</td>
+            <td>
+              <div class="flex flex-wrap gap-1.5">
+                @if (item.tqf2.length) {
+                  <button
+                    type="button"
+                    class="badge badge-blue"
+                    (click)="openDocuments(item, 'tqf2')"
+                  >
+                    มคอ.2 ({{ item.tqf2.length }})
+                  </button>
+                }
+                @if (item.career.length) {
+                  <button
+                    type="button"
+                    class="badge badge-green"
+                    (click)="openDocuments(item, 'career')"
+                  >
+                    อาชีพ ({{ item.career.length }})
+                  </button>
+                }
+                @if (!item.tqf2.length && !item.career.length) {
+                  <span class="text-slate-500">-</span>
+                }
+              </div>
+            </td>
+            <td class="text-center">{{ item.minTotalCredits }}</td>
+            <td class="text-center">
+              <label class="sr-only" [for]="'order-' + item.majorId"
+                >ลำดับของ {{ item.majorNameTh }}</label
+              >
+              <div class="flex items-center justify-center gap-1">
+                <select
+                  #orderSelect
+                  [id]="'order-' + item.majorId"
+                  class="input w-20 py-1"
+                  [value]="item.sortOrder"
+                  [disabled]="!auth.isStaff()"
+                >
+                  @for (order of orderOptions(); track order) {
+                    <option [value]="order" [selected]="order === item.sortOrder">
+                      {{ order }}
+                    </option>
+                  }
+                </select>
+                @if (auth.isStaff()) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    [attr.aria-label]="'ย้าย ' + item.majorNameTh + ' ไปลำดับที่เลือก'"
+                    [attr.aria-disabled]="reorderingId() !== null"
+                    (click)="reorder(item, orderSelect.value)"
+                  >
+                    ย้าย
+                  </button>
+                }
+              </div>
+            </td>
+            <td class="text-center"><app-status-badge [status]="item.status" /></td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <a
+                  class="btn btn-primary btn-sm"
+                  [routerLink]="['/majors', item.majorId, 'component-types']"
+                  >จัดการโครงสร้าง</a
+                >
+                <a
+                  class="btn btn-secondary btn-sm"
+                  [routerLink]="[
+                    '/curriculums',
+                    item.curriculumId,
+                    'majors',
+                    item.majorId,
+                    'lecturers',
+                  ]"
+                  >อาจารย์</a
+                >
+                @if (auth.isStaff()) {
+                  <a
+                    [attr.aria-label]="'แก้ไข ' + item.majorNameTh"
+                    class="btn btn-secondary btn-sm"
+                    [routerLink]="['/majors', item.majorId, 'edit']"
+                    >แก้ไข</a
+                  >
+                  <button
+                    [attr.aria-label]="'ลบ ' + item.majorNameTh"
+                    type="button"
+                    class="btn btn-danger-soft btn-sm"
+                    (click)="remove(item)"
+                  >
+                    ลบ
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<app-document-viewer
+  [(open)]="viewerOpen"
+  [heading]="viewerTitle()"
+  [documents]="viewerDocs()"
+  [initialFilePath]="viewerPath()"
+/>

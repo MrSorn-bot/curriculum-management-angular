@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/protect-files.js",
+            "timeout": 10,
+            "statusMessage": "Checking protected files..."
+          }
+        ]
+      }
+    ]
+  }
+}

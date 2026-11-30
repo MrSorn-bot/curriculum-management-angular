@@ -1,0 +1,124 @@
+<button type="button" class="skip-link" (click)="skipToContent()">ข้ามไปเนื้อหาหลัก</button>
+
+<div class="min-h-screen lg:flex" (keydown.escape)="closeSidebar()">
+  @if (sidebarOpen()) {
+    <div
+      class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
+      aria-hidden="true"
+      (click)="closeSidebar()"
+    ></div>
+  }
+
+  <aside
+    id="main-navigation"
+    class="on-dark fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-sidebar text-white shadow-xl transition-[translate,visibility] lg:visible lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:translate-x-0 lg:shadow-none"
+    [class.-translate-x-full]="!sidebarOpen()"
+    [class.invisible]="!sidebarOpen()"
+  >
+    <div class="flex h-16 shrink-0 items-center gap-3 border-b border-white/15 px-5">
+      <a routerLink="/dashboard" class="flex min-w-0 items-center gap-2.5 rounded-md">
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
+          <app-icon name="graduation" [size]="20" />
+        </span>
+        <span class="min-w-0 leading-tight">
+          <span class="block truncate font-bold">Curriculum</span>
+          <span class="block truncate text-sm text-blue-100">Course Management</span>
+        </span>
+      </a>
+      <button
+        #closeButton
+        type="button"
+        class="ml-auto rounded-lg p-2 text-blue-100 hover:bg-white/10 lg:hidden"
+        aria-label="ปิดเมนู"
+        (click)="closeSidebar()"
+      >
+        <app-icon name="x" />
+      </button>
+    </div>
+
+    <nav class="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label="เมนูจัดการระบบ">
+      @for (group of groups(); track group.label) {
+        <section>
+          <h2 class="mb-1.5 px-3 text-xs font-semibold tracking-wide text-blue-200 uppercase">
+            {{ group.label }}
+          </h2>
+          <ul class="space-y-1">
+            @for (item of group.items; track item.link) {
+              <li>
+                <a
+                  [routerLink]="item.link"
+                  class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-100 transition hover:bg-white/10"
+                  [class.bg-brand-600]="activeLink() === item.link"
+                  [class.text-white]="activeLink() === item.link"
+                  [attr.aria-current]="activeLink() === item.link ? 'page' : null"
+                  >{{ item.label }}</a
+                >
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      <a
+        routerLink="/browse"
+        class="flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-medium text-slate-100 hover:bg-white/10"
+      >
+        <app-icon name="eye" [size]="16" /> ดูหน้าฝั่งผู้ใช้
+      </a>
+    </nav>
+
+    <div class="shrink-0 border-t border-white/15 p-3">
+      <a
+        routerLink="/profile"
+        class="flex items-center gap-3 rounded-lg p-2 hover:bg-white/10"
+        title="ข้อมูลส่วนตัว"
+      >
+        <app-avatar
+          [imagePath]="auth.user()?.profileImageUrl"
+          [name]="auth.displayName()"
+          alt=""
+          [size]="36"
+        />
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-semibold">{{ auth.displayName() }}</span>
+          <span class="block truncate text-xs text-blue-100">{{ roleText() }}</span>
+        </span>
+      </a>
+    </div>
+  </aside>
+
+  <div class="flex min-h-screen min-w-0 flex-1 flex-col">
+    <header
+      class="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8"
+    >
+      <button
+        #menuButton
+        type="button"
+        class="btn btn-secondary lg:hidden"
+        aria-controls="main-navigation"
+        [attr.aria-expanded]="sidebarOpen()"
+        (click)="openSidebar()"
+      >
+        <app-icon name="menu" /> <span class="sr-only sm:not-sr-only">เมนู</span>
+      </button>
+      <div class="min-w-0 flex-1">
+        <p class="truncate font-semibold text-slate-900">ระบบบริหารหลักสูตรและรายวิชา</p>
+        <p class="hidden truncate text-sm text-slate-500 sm:block">
+          Curriculum &amp; Course Management
+        </p>
+      </div>
+      <button type="button" class="btn btn-ghost" (click)="logout()">
+        <app-icon name="logout" [size]="16" />
+        <span class="sr-only sm:not-sr-only">ออกจากระบบ</span>
+      </button>
+    </header>
+
+    <main
+      #mainContent
+      id="main-content"
+      tabindex="-1"
+      class="w-full min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8"
+    >
+      <router-outlet />
+    </main>
+  </div>
+</div>

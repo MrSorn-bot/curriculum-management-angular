@@ -1,0 +1,172 @@
+<div class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  <div>
+    <h1 class="page-title">คลังหน่วยกิต: {{ sourceLabel() }}</h1>
+    <p class="page-subtitle">รายวิชาปกติที่เทียบได้จากหลักสูตร/รายวิชาระยะสั้นนี้</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    @if (source.value()) {
+      <app-pdf-actions reportPath="credit-transfers" [params]="filters()" />
+    }
+    <a class="btn btn-secondary" routerLink="/short-course-transfers">กลับ</a>
+    @if (auth.isStaff()) {
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="!source.value()"
+        (click)="courseEditOpen.set(true)"
+      >
+        แก้ไขหลักสูตร
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!source.value()"
+        (click)="openTransfer(null)"
+      >
+        <app-icon name="plus" [size]="16" /> เพิ่มรายวิชาที่เทียบได้
+      </button>
+    }
+  </div>
+</div>
+
+@if (sourceError()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ sourceError() }}
+  </p>
+}
+
+<div class="mb-4 grid gap-3 sm:grid-cols-2" aria-live="polite">
+  <div class="card p-4">
+    <span class="text-sm text-slate-600">จำนวนรายวิชาที่เทียบได้</span
+    ><strong class="block text-2xl">{{ courseCount() }}</strong>
+  </div>
+  <div class="card p-4">
+    <span class="text-sm text-slate-600">รวมหน่วยกิตที่เทียบได้</span
+    ><strong class="block text-2xl text-brand-700">{{ totalCredits() }}</strong>
+  </div>
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-5">
+  <div class="sm:col-span-2">
+    <label class="field-label" for="sctdt-search">ค้นหา</label>
+    <input
+      id="sctdt-search"
+      class="input"
+      type="search"
+      placeholder="ID รหัส หรือชื่อรายวิชาปกติ"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ (items.value() ?? []).length }} รายการ</span>
+  </div>
+  <div>
+    <label class="field-label" for="sctdt-status">สถานะ</label>
+    <select id="sctdt-status" class="input" [(ngModel)]="status">
+      <option value="">ทุกสถานะ</option>
+      <option value="ACTIVE">ใช้งาน</option>
+      <option value="INACTIVE">ไม่ใช้งาน</option>
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="sctdt-sort">เรียงตาม</label>
+    <select id="sctdt-sort" class="input" [(ngModel)]="sortBy">
+      <option value="targetCourseNameTh">ชื่อรายวิชาปกติ</option>
+      <option value="targetCourseCode">รหัสรายวิชาปกติ</option>
+      <option value="transferCredits">หน่วยกิตที่เทียบได้</option>
+      <option value="status">สถานะ</option>
+      <option value="shortCourseTransferId">ลำดับรายการ</option>
+    </select>
+  </div>
+  <div class="flex items-end gap-2">
+    <div class="flex-1">
+      <label class="field-label" for="sctdt-dir">ทิศทาง</label>
+      <select id="sctdt-dir" class="input" [(ngModel)]="sortDirection">
+        <option value="asc">น้อยไปมาก</option>
+        <option value="desc">มากไปน้อย</option>
+      </select>
+    </div>
+    <button type="button" class="btn btn-secondary" (click)="clearFilters()">ล้าง</button>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table class="table" aria-label="รายวิชาที่เทียบโอนได้">
+    <thead>
+      <tr>
+        <th scope="col">รายวิชาปกติที่เทียบได้</th>
+        <th scope="col" class="text-center">หน่วยกิตรายวิชา</th>
+        <th scope="col" class="text-center">หน่วยกิตที่เทียบได้</th>
+        <th scope="col" class="text-center">สถานะ</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (items.isLoading()) {
+        <tr>
+          <td colspan="5" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (item of items.value() ?? []; track item.shortCourseTransferId) {
+          <tr>
+            <td class="min-w-64">
+              <strong class="block text-slate-900">{{ targetLabel(item) }}</strong>
+              <small class="text-slate-500"
+                >{{ item.targetCourseCategoryNameTh }} ·
+                {{ item.targetCourseMajorMasterNameTh }}</small
+              >
+            </td>
+            <td class="text-center">{{ item.targetCourseCredit }}</td>
+            <td class="text-center">
+              <span class="badge badge-blue">{{ item.transferCredits }}</span>
+            </td>
+            <td class="text-center"><app-status-badge [status]="item.status" /></td>
+            <td>
+              @if (auth.isStaff()) {
+                <div class="flex justify-end gap-2">
+                  <button
+                    [attr.aria-label]="'แก้ไข ' + targetLabel(item)"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openTransfer(item)"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    [attr.aria-label]="'ลบ ' + targetLabel(item)"
+                    type="button"
+                    class="btn btn-danger-soft btn-sm"
+                    (click)="remove(item)"
+                  >
+                    ลบ
+                  </button>
+                </div>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="py-10 text-center text-slate-500">
+              ยังไม่มีรายวิชาที่เทียบได้สำหรับรายการนี้
+            </td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (auth.isStaff()) {
+  <app-short-course-transfer-dialog
+    [(open)]="transferOpen"
+    [sourceCourseId]="id()"
+    [sourceLabel]="sourceLabel()"
+    [editing]="editingTransfer()"
+    (saved)="items.reload()"
+  />
+  <app-short-course-edit-dialog
+    [(open)]="courseEditOpen"
+    [courseId]="id()"
+    (saved)="onCourseSaved()"
+  />
+}

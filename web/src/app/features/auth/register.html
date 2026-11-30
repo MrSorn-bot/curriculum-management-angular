@@ -1,0 +1,110 @@
+<app-auth-card heading="สมัครสมาชิก" subheading="สร้างบัญชีเพื่อดูข้อมูลหลักสูตรและรายวิชา">
+  <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div>
+      <label class="field-label" for="reg-fullname">ชื่อ-นามสกุล</label>
+      <input
+        id="reg-fullname"
+        class="input"
+        type="text"
+        autocomplete="name"
+        formControlName="fullName"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="reg-username"
+        >ชื่อผู้ใช้ <span class="text-red-700">*</span></label
+      >
+      <input
+        id="reg-username"
+        class="input"
+        type="text"
+        autocomplete="username"
+        formControlName="userName"
+        [class.input-invalid]="showError('userName')"
+      />
+      @if (showError('userName')) {
+        <p id="reg-username-error" class="field-error">กรุณากรอกชื่อผู้ใช้ (ไม่เกิน 50 ตัวอักษร)</p>
+      }
+    </div>
+    <div>
+      <label class="field-label" for="reg-email">อีเมล <span class="text-red-700">*</span></label>
+      <input
+        id="reg-email"
+        class="input"
+        type="email"
+        autocomplete="email"
+        formControlName="email"
+        [class.input-invalid]="showError('email')"
+      />
+      @if (showError('email')) {
+        <p id="reg-email-error" class="field-error">กรุณากรอกอีเมลให้ถูกต้อง</p>
+      }
+    </div>
+    <div>
+      <label class="field-label" for="reg-phone">เบอร์โทรศัพท์</label>
+      <input
+        id="reg-phone"
+        class="input"
+        type="tel"
+        autocomplete="tel"
+        formControlName="phoneNumber"
+      />
+      @if (showError('phoneNumber')) {
+        <p id="reg-phone-error" class="field-error">เบอร์โทรศัพท์ไม่ถูกต้อง</p>
+      }
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="field-label" for="reg-password"
+          >รหัสผ่าน <span class="text-red-700">*</span></label
+        >
+        <input
+          id="reg-password"
+          class="input"
+          type="password"
+          autocomplete="new-password"
+          formControlName="password"
+          [class.input-invalid]="showError('password')"
+        />
+        @if (showError('password')) {
+          <p id="reg-password-error" class="field-error">อย่างน้อย 6 ตัวอักษร</p>
+        }
+      </div>
+      <div>
+        <label class="field-label" for="reg-confirm"
+          >ยืนยันรหัสผ่าน <span class="text-red-700">*</span></label
+        >
+        <input
+          id="reg-confirm"
+          class="input"
+          type="password"
+          autocomplete="new-password"
+          formControlName="confirmPassword"
+          [class.input-invalid]="showError('confirmPassword') || mismatch()"
+          [invalidWhen]="mismatch()"
+        />
+        @if (mismatch()) {
+          <p id="reg-confirm-error" class="field-error">รหัสผ่านไม่ตรงกัน</p>
+        } @else if (showError('confirmPassword')) {
+          <p id="reg-confirm-error" class="field-error">กรุณายืนยันรหัสผ่าน</p>
+        }
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <p
+        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+        role="alert"
+      >
+        {{ errorMessage() }}
+      </p>
+    }
+
+    <button type="submit" class="btn btn-primary w-full" [attr.aria-disabled]="auth.loading()">
+      {{ auth.loading() ? 'กำลังสมัครสมาชิก...' : 'สมัครสมาชิก' }}
+    </button>
+  </form>
+  <p class="mt-6 text-center text-sm text-slate-600">
+    มีบัญชีแล้ว? <a routerLink="/login" class="link">เข้าสู่ระบบ</a>
+  </p>
+</app-auth-card>

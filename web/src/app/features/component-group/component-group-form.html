@@ -1,0 +1,197 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">โครงสร้างหลักสูตร</p>
+    <h1 class="page-title">{{ editId() ? 'แก้ไขกลุ่มวิชา' : 'เลือกกลุ่มวิชาเข้าหลักสูตร' }}</h1>
+    <p class="page-subtitle">
+      {{ major()?.majorNameTh || '-' }}
+      @if (fixedTypeName()) {
+        · หมวด {{ fixedTypeName() }}
+      }
+    </p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="back()">กลับ</button>
+</div>
+
+@if (loading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (editId()) {
+  <form
+    class="card grid max-w-3xl gap-4 p-5 md:grid-cols-2"
+    [formGroup]="editForm"
+    (ngSubmit)="save()"
+    novalidate
+  >
+    <div>
+      <label class="field-label" for="cgf-type">หมวดวิชา</label>
+      <select
+        id="cgf-type"
+        class="input"
+        [ngModel]="typeFilter() ?? ''"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="setTypeFilter($event)"
+      >
+        <option value="">ทุกหมวด</option>
+        @for (t of componentTypes(); track t.componentTypeId) {
+          <option [value]="t.componentTypeId">{{ t.componentTypeNameTh }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="cgf-group">กลุ่มวิชา *</label>
+      <select id="cgf-group" class="input" formControlName="groupTypeId">
+        <option [ngValue]="0">-- เลือกกลุ่มวิชา --</option>
+        @for (g of editOptions(); track g.groupTypeId) {
+          <option [ngValue]="g.groupTypeId" [disabled]="isExisting(g.groupTypeId)">
+            {{ g.groupTypeNameTh }}{{ isExisting(g.groupTypeId) ? ' (มีแล้ว)' : '' }}
+          </option>
+        }
+      </select>
+      <app-field-error [control]="editForm.controls.groupTypeId" [submitted]="submitted()"
+        >กรุณาเลือกกลุ่มวิชา</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="cgf-credits">หน่วยกิตขั้นต่ำ *</label>
+      <input id="cgf-credits" class="input" type="number" min="0" formControlName="minCredits" />
+      <app-field-error [control]="editForm.controls.minCredits" [submitted]="submitted()"
+        >ต้องไม่น้อยกว่า 0</app-field-error
+      >
+    </div>
+    <div class="flex items-end justify-end gap-2 md:col-span-2">
+      <button type="button" class="btn btn-secondary" (click)="back()">ยกเลิก</button>
+      <button type="submit" class="btn btn-primary" [attr.aria-disabled]="saving()">
+        {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <div class="card mb-4 grid gap-4 p-4 md:grid-cols-3">
+    @if (!fixedTypeId()) {
+      <div>
+        <label class="field-label" for="cgf-filter-type">หมวดวิชา</label>
+        <select
+          id="cgf-filter-type"
+          class="input"
+          [ngModel]="typeFilter() ?? ''"
+          (ngModelChange)="setTypeFilter($event)"
+        >
+          <option value="">ทุกหมวด</option>
+          @for (t of componentTypes(); track t.componentTypeId) {
+            <option [value]="t.componentTypeId">{{ t.componentTypeNameTh }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div [class.md:col-span-2]="!!fixedTypeId()">
+      <label class="field-label" for="cgf-search">ค้นหากลุ่มวิชา</label>
+      <input id="cgf-search" class="input" type="search" [(ngModel)]="search" />
+      <span class="sr-only" role="status">พบ {{ visibleGroupTypes().length }} รายการ</span>
+    </div>
+    <div class="flex flex-wrap items-end gap-2">
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="h-4 w-4" [(ngModel)]="selectedOnly" /> เฉพาะที่เลือก
+      </label>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="clearFilters()">
+        ล้างตัวกรอง
+      </button>
+    </div>
+  </div>
+
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <span class="text-sm text-slate-700"
+      >เลือกแล้ว <strong>{{ selectedCount() }}</strong> กลุ่ม</span
+    >
+    <button type="button" class="btn btn-secondary btn-sm" (click)="selectAllVisible()">
+      เลือกทั้งหมดที่แสดง
+    </button>
+    <button
+      type="button"
+      class="btn btn-ghost btn-sm"
+      [disabled]="!selectedCount()"
+      (click)="clearSelection()"
+    >
+      ล้างที่เลือก
+    </button>
+  </div>
+
+  <div class="table-wrap mb-4">
+    <table class="table" aria-label="กลุ่มวิชาที่เลือกได้">
+      <thead>
+        <tr>
+          <th scope="col" class="w-12"><span class="sr-only">เลือก</span></th>
+          <th scope="col">หมวดวิชา</th>
+          <th scope="col">กลุ่มวิชา</th>
+          <th scope="col" class="w-40">หน่วยกิตขั้นต่ำ</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (g of visibleGroupTypes(); track g.groupTypeId) {
+          <tr [class.opacity-60]="g.isExisting">
+            <td>
+              <input
+                type="checkbox"
+                class="h-4 w-4"
+                [id]="'cgf-sel-' + g.groupTypeId"
+                [checked]="g.isSelected"
+                [disabled]="g.isExisting"
+                (change)="toggle(g.groupTypeId, $any($event.target).checked)"
+              />
+            </td>
+            <td>{{ g.componentTypeNameTh }}</td>
+            <td>
+              <label [for]="'cgf-sel-' + g.groupTypeId" class="font-medium text-slate-900">{{
+                g.groupTypeNameTh
+              }}</label>
+              @if (g.isExisting) {
+                <span class="badge badge-gray ml-2">มีในสาขาแล้ว</span>
+              }
+            </td>
+            <td>
+              @if (g.isSelected) {
+                <label class="sr-only" [for]="'cgf-cr-' + g.groupTypeId"
+                  >หน่วยกิตขั้นต่ำของ {{ g.groupTypeNameTh }}</label
+                >
+                <input
+                  [id]="'cgf-cr-' + g.groupTypeId"
+                  class="input py-1"
+                  type="number"
+                  min="0"
+                  [value]="g.minCredits"
+                  [class.input-invalid]="g.minCredits < 0"
+                  [attr.aria-invalid]="g.minCredits < 0 ? 'true' : null"
+                  [attr.aria-describedby]="
+                    g.minCredits < 0 ? 'cgf-cr-' + g.groupTypeId + '-error' : null
+                  "
+                  (input)="setCredits(g.groupTypeId, $any($event.target).value)"
+                />
+                @if (g.minCredits < 0) {
+                  <p [id]="'cgf-cr-' + g.groupTypeId + '-error'" class="field-error" role="alert">
+                    ต้องไม่น้อยกว่า 0
+                  </p>
+                }
+              } @else {
+                <span class="text-slate-500">-</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="py-8 text-center text-slate-500">ไม่พบกลุ่มวิชา</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="flex justify-end gap-2">
+    <button type="button" class="btn btn-secondary" (click)="back()">ยกเลิก</button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="saving() || !selectedCount()"
+      (click)="save()"
+    >
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก ' + selectedCount() + ' กลุ่ม' }}
+    </button>
+  </div>
+}

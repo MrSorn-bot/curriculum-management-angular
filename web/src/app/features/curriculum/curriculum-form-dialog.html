@@ -1,0 +1,226 @@
+<app-modal
+  [(open)]="open"
+  [heading]="curriculum() ? 'แก้ไขหลักสูตร' : 'เพิ่มหลักสูตร'"
+  description="กรอกข้อมูลหลักสูตรให้ครบถ้วน"
+  size="lg"
+>
+  <form
+    id="curriculum-form"
+    class="grid gap-4 md:grid-cols-2"
+    [formGroup]="form"
+    (ngSubmit)="submit()"
+    novalidate
+  >
+    <div>
+      <label class="field-label" for="cf-code">รหัสหลักสูตร *</label>
+      <input id="cf-code" class="input" formControlName="curriculumCode" />
+      <app-field-error [control]="form.controls.curriculumCode" [submitted]="submitted()"
+        >กรุณากรอกรหัสหลักสูตร</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="cf-status">สถานะ</label>
+      <select id="cf-status" class="input" formControlName="status">
+        <option value="ACTIVE">กำลังใช้งาน</option>
+        <option value="INACTIVE">ปิดหลักสูตร</option>
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="cf-name-th">ชื่อหลักสูตร (ไทย) *</label>
+      <input id="cf-name-th" class="input" formControlName="curriculumNameTh" />
+      <app-field-error [control]="form.controls.curriculumNameTh" [submitted]="submitted()"
+        >กรุณากรอกชื่อหลักสูตร</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="cf-name-en">ชื่อหลักสูตร (อังกฤษ)</label>
+      <input id="cf-name-en" class="input" formControlName="curriculumNameEn" />
+    </div>
+    <div>
+      <label class="field-label" for="cf-year">ปีหลักสูตร (พ.ศ.) *</label>
+      <input
+        id="cf-year"
+        class="input"
+        type="number"
+        formControlName="curriculumYear"
+        aria-describedby="cf-year-hint"
+      />
+      <p id="cf-year-hint" class="mt-1 text-xs text-slate-500">ปีปัจจุบัน: {{ currentYear }}</p>
+      <app-field-error [control]="form.controls.curriculumYear" [submitted]="submitted()"
+        >ปี พ.ศ. ไม่ถูกต้อง</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="cf-start">ปีที่เริ่มใช้ (พ.ศ.) *</label>
+      <input id="cf-start" class="input" type="number" formControlName="startAcademicYear" />
+      <app-field-error [control]="form.controls.startAcademicYear" [submitted]="submitted()"
+        >ปี พ.ศ. ไม่ถูกต้อง</app-field-error
+      >
+    </div>
+    <div class="md:col-span-2">
+      <label class="field-label" for="cf-council">วันที่สภามหาวิทยาลัยให้ความเห็นชอบหลักสูตร</label>
+      <input
+        id="cf-council"
+        class="input md:max-w-xs"
+        type="date"
+        formControlName="councilApprovalDate"
+      />
+    </div>
+
+    <fieldset
+      class="grid gap-4 rounded-xl border border-slate-200 p-4 md:col-span-2 md:grid-cols-2"
+    >
+      <legend class="px-1 text-sm font-semibold text-slate-700">ปริญญา</legend>
+      <p class="sr-only md:col-span-2" role="status">{{ presetNotice() }}</p>
+      <div>
+        <label class="field-label" for="cf-level">ระดับหลักสูตร *</label>
+        <select
+          id="cf-level"
+          class="input"
+          formControlName="degreeLevel"
+          (change)="applyDegreePreset()"
+        >
+          @for (level of degreeLevels; track level.value) {
+            <option [value]="level.value">{{ level.label }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="cf-degree-type">ประเภทชื่อปริญญา</label>
+        <select
+          id="cf-degree-type"
+          class="input"
+          formControlName="degreeType"
+          (change)="applyDegreePreset()"
+        >
+          <option value="SCIENCE">วิทยาศาสตร์</option>
+          <option value="EDUCATION">ครุศาสตร์</option>
+          <option value="CUSTOM">กำหนดเอง</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="cf-dn-th">ชื่อปริญญา (ไทย) *</label>
+        <input
+          id="cf-dn-th"
+          class="input"
+          formControlName="degreeNameTh"
+          [readonly]="!isCustomDegree()"
+          [class.bg-slate-50]="!isCustomDegree()"
+        />
+        <app-field-error [control]="form.controls.degreeNameTh" [submitted]="submitted()"
+          >กรุณากรอกชื่อปริญญา</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="cf-dn-en">ชื่อปริญญา (อังกฤษ)</label>
+        <input
+          id="cf-dn-en"
+          class="input"
+          formControlName="degreeNameEn"
+          [readonly]="!isCustomDegree()"
+          [class.bg-slate-50]="!isCustomDegree()"
+        />
+      </div>
+      <div>
+        <label class="field-label" for="cf-da-th">อักษรย่อ (ไทย) *</label>
+        <input
+          id="cf-da-th"
+          class="input"
+          formControlName="degreeAbbrTh"
+          [readonly]="!isCustomDegree()"
+          [class.bg-slate-50]="!isCustomDegree()"
+        />
+        <app-field-error [control]="form.controls.degreeAbbrTh" [submitted]="submitted()"
+          >กรุณากรอกอักษรย่อ</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="cf-da-en">อักษรย่อ (อังกฤษ)</label>
+        <input
+          id="cf-da-en"
+          class="input"
+          formControlName="degreeAbbrEn"
+          [readonly]="!isCustomDegree()"
+          [class.bg-slate-50]="!isCustomDegree()"
+        />
+      </div>
+    </fieldset>
+
+    <div class="md:col-span-2">
+      <label class="field-label" for="cf-desc">รายละเอียด</label>
+      <textarea id="cf-desc" class="input" rows="3" formControlName="description"></textarea>
+    </div>
+
+    <section
+      class="rounded-xl border border-dashed border-slate-300 p-4 md:col-span-2"
+      aria-labelledby="cf-tqf2"
+    >
+      <h3 id="cf-tqf2" class="font-semibold">ไฟล์ มคอ.2</h3>
+      <p class="mb-3 text-sm text-slate-600">
+        ใช้ร่วมกันทุกวิชาเอก / สาขาของหลักสูตรนี้ · PDF 1 ไฟล์ ไม่เกิน 50 MB
+      </p>
+      @for (path of existingFiles(); track path) {
+        <div
+          class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+        >
+          <span class="min-w-0 truncate text-sm">{{ fileName(path) }}</span>
+          <span class="flex shrink-0 gap-2">
+            <button
+              [attr.aria-label]="'เปิดดู ' + fileName(path)"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              (click)="preview(path)"
+            >
+              เปิดดู
+            </button>
+            <button
+              [attr.aria-label]="'ลบ ' + fileName(path)"
+              type="button"
+              class="btn btn-danger-soft btn-sm"
+              (click)="removeFile(path)"
+            >
+              ลบ
+            </button>
+          </span>
+        </div>
+      }
+      <label class="field-label" for="cf-file">เลือกไฟล์ PDF</label>
+      <input
+        id="cf-file"
+        type="file"
+        accept=".pdf,application/pdf"
+        class="text-sm"
+        [attr.aria-invalid]="fileError() ? 'true' : null"
+        [attr.aria-describedby]="fileError() ? 'cf-file-error' : null"
+        (change)="selectFile($event)"
+      />
+      @if (fileError()) {
+        <p id="cf-file-error" class="field-error" role="alert">{{ fileError() }}</p>
+      }
+      @if (tqf2File(); as file) {
+        <p class="mt-2 text-sm text-slate-600">
+          เลือก {{ file.name }} (อัปโหลดเมื่อกดบันทึก{{ existingFiles().length ? ' และแทนที่ไฟล์เดิม' : '' }})
+        </p>
+      }
+    </section>
+  </form>
+
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">ยกเลิก</button>
+    <button
+      type="submit"
+      form="curriculum-form"
+      class="btn btn-primary"
+      [attr.aria-disabled]="saving()"
+    >
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+    </button>
+  </ng-container>
+</app-modal>
+
+<app-document-viewer
+  [(open)]="viewerOpen"
+  heading="เอกสาร มคอ.2"
+  [documents]="viewerDocs()"
+  [initialFilePath]="viewerPath()"
+/>

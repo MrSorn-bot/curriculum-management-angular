@@ -1,0 +1,128 @@
+<app-breadcrumb [items]="breadcrumb()" />
+
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">วิชาเอก</p>
+    <h1 class="page-title">อาจารย์ใน{{ majorName() }}</h1>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openAdd()">
+    <app-icon name="plus" [size]="16" /> เพิ่มอาจารย์
+  </button>
+</div>
+
+<div class="card mb-4 p-4">
+  <label class="field-label" for="ml-search">ค้นหาอาจารย์</label>
+  <input
+    id="ml-search"
+    class="input"
+    type="search"
+    placeholder="ชื่อภาษาไทย ภาษาอังกฤษ หรือตำแหน่งทางวิชาการ"
+    [(ngModel)]="search"
+  />
+  <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+</div>
+
+@if (roles.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลด...</p>
+} @else if (roles.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลอาจารย์ได้
+  </p>
+} @else if (!rows().length) {
+  <p class="card p-10 text-center text-slate-500">ยังไม่มีอาจารย์ในวิชาเอกนี้</p>
+} @else {
+  <div class="table-wrap">
+    <table class="table" aria-label="อาจารย์ประจำวิชาเอก">
+      <thead>
+        <tr>
+          <th scope="col">ชื่ออาจารย์</th>
+          <th scope="col">ตำแหน่งทางวิชาการ</th>
+          <th scope="col">บทบาท</th>
+          <th scope="col">วันที่เริ่ม</th>
+          <th scope="col" class="text-center">ลำดับ</th>
+          <th scope="col" class="text-right">จัดการ</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of rows(); track item.lecturerMajorRoleId) {
+          <tr>
+            <td>
+              <a class="flex items-center gap-3" [routerLink]="['/lecturers', item.lecturerId]">
+                <app-avatar
+                  [imagePath]="item.lecturerImagePath"
+                  [name]="item.lecturerNameTh"
+                  [size]="36"
+                />
+                <span class="link">{{ item.prefixTh }} {{ item.lecturerNameTh }}</span>
+              </a>
+            </td>
+            <td>{{ item.academicRank || '-' }}</td>
+            <td>{{ item.roleType }}</td>
+            <td class="whitespace-nowrap">{{ formatDate(item.startDate) }}</td>
+            <td class="text-center">
+              <label class="sr-only" [for]="'lr-order-' + item.lecturerMajorRoleId"
+                >ลำดับของ {{ item.lecturerNameTh }}</label
+              >
+              <div class="flex items-center justify-center gap-1">
+                <select
+                  #orderSelect
+                  [id]="'lr-order-' + item.lecturerMajorRoleId"
+                  class="input w-20 py-1"
+                >
+                  @for (order of orderOptions(); track order) {
+                    <option [value]="order" [selected]="order === item.sortOrder">
+                      {{ order }}
+                    </option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  [attr.aria-label]="'ย้าย ' + item.lecturerNameTh + ' ไปลำดับที่เลือก'"
+                  [attr.aria-disabled]="reorderingId() !== null"
+                  (click)="reorder(item, orderSelect.value)"
+                >
+                  ย้าย
+                </button>
+              </div>
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <a
+                  [attr.aria-label]="'ดู ' + item.lecturerNameTh"
+                  class="btn btn-secondary btn-sm"
+                  [routerLink]="['/lecturers', item.lecturerId]"
+                  >ดู</a
+                >
+                <button
+                  [attr.aria-label]="'แก้บทบาท ' + item.lecturerNameTh"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="openEditRole(item)"
+                >
+                  แก้บทบาท
+                </button>
+                <button
+                  [attr.aria-label]="'นำออก ' + item.lecturerNameTh"
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  (click)="remove(item)"
+                >
+                  นำออก
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<app-major-lecturer-dialog
+  [(mode)]="dialogMode"
+  [majorId]="id()"
+  [majorName]="majorName()"
+  [role]="editingRole()"
+  (saved)="onSaved()"
+/>

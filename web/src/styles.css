@@ -1,0 +1,190 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Sarabun', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: var(--color-blue-50);
+  --color-brand-100: var(--color-blue-100);
+  --color-brand-200: var(--color-blue-200);
+  --color-brand-600: var(--color-blue-600);
+  --color-brand-700: var(--color-blue-700);
+  --color-brand-800: var(--color-blue-800);
+  --color-brand-900: var(--color-blue-900);
+  --color-sidebar: #17345f;
+
+  /* Accent palette used to tell curriculum components apart (cards, chart slices). */
+  --color-accent-1: var(--color-blue-600);
+  --color-accent-2: var(--color-teal-600);
+  --color-accent-3: var(--color-amber-600);
+  --color-accent-4: var(--color-purple-600);
+  --color-accent-5: var(--color-green-600);
+}
+
+@layer base {
+  html,
+  body {
+    min-width: 320px;
+    background: var(--color-slate-50);
+    color: var(--color-slate-900);
+  }
+
+  body {
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* blue-700 keeps >= 3:1 against white and slate-50 (WCAG 1.4.11); dark surfaces opt into white. */
+  :focus-visible {
+    outline: 3px solid var(--color-blue-700);
+    outline-offset: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--color-white);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50;
+  }
+  /* <label class="btn"> wrapping a visually hidden file input: show the ring on the label (2.4.7). */
+  .btn:has(input:focus-visible) {
+    outline: 3px solid var(--color-blue-700);
+    outline-offset: 2px;
+  }
+  .btn-sm {
+    @apply min-h-8 px-2.5 py-1 text-sm;
+  }
+  .btn-primary {
+    @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700;
+  }
+  .btn-secondary {
+    @apply border-brand-200 bg-brand-50 text-brand-800 hover:border-blue-300 hover:bg-brand-100;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-brand-700 hover:bg-brand-50;
+  }
+  .btn-danger {
+    @apply border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700;
+  }
+  .btn-danger-soft {
+    @apply border-red-200 bg-red-50 text-red-700 hover:bg-red-100;
+  }
+
+  .field-label {
+    @apply mb-1 block text-sm font-medium text-slate-700;
+  }
+  .input {
+    @apply block w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-brand-600 disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .input-invalid {
+    @apply border-red-600 focus:border-red-700;
+  }
+  .field-error {
+    @apply mt-1 text-sm text-red-700;
+  }
+
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  }
+
+  .page-title {
+    @apply text-2xl font-bold text-slate-900;
+  }
+  .page-subtitle {
+    @apply mt-1 text-slate-600;
+  }
+
+  .table-wrap {
+    @apply overflow-x-auto rounded-xl border border-slate-200 bg-white;
+  }
+  .table {
+    @apply w-full min-w-max border-collapse text-left text-sm;
+  }
+  .table thead th {
+    @apply border-b border-brand-200 bg-brand-100 px-4 py-3 font-semibold text-brand-900;
+  }
+  .table tbody td {
+    @apply border-b border-slate-100 px-4 py-3 text-slate-700;
+  }
+  .table tbody tr:hover {
+    @apply bg-brand-50/50;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .badge-green {
+    @apply border-green-200 bg-green-50 text-green-800;
+  }
+  .badge-gray {
+    @apply border-slate-200 bg-slate-100 text-slate-700;
+  }
+  .badge-blue {
+    @apply border-blue-200 bg-blue-50 text-blue-800;
+  }
+  .badge-amber {
+    @apply border-amber-200 bg-amber-50 text-amber-800;
+  }
+  .badge-red {
+    @apply border-red-200 bg-red-50 text-red-800;
+  }
+  .badge-purple {
+    @apply border-purple-200 bg-purple-50 text-purple-800;
+  }
+
+  /* Underlined so links inside sentences are not told apart by colour alone (WCAG 1.4.1). */
+  .link {
+    @apply font-medium text-brand-700 underline underline-offset-2 hover:text-brand-900;
+  }
+
+  /* Hidden until focused: lets keyboard users jump past the navigation (WCAG 2.4.1). */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-800 focus:shadow-lg;
+  }
+}

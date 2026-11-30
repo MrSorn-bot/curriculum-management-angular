@@ -1,0 +1,214 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">ผู้ดูแลระบบ</p>
+    <h1 class="page-title">จัดการผู้ใช้งานและสิทธิ์</h1>
+    <p class="page-subtitle">สร้างบัญชี กำหนดสิทธิ์ และควบคุมสถานะผู้ใช้งาน</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreate()">
+    <app-icon name="plus" [size]="16" /> เพิ่มผู้ใช้งาน
+  </button>
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 sm:grid-cols-[1fr_14rem]">
+  <div>
+    <label class="field-label" for="um-search">ค้นหา</label>
+    <input
+      id="um-search"
+      class="input"
+      type="search"
+      placeholder="ชื่อผู้ใช้ อีเมล หรือชื่อ"
+      [ngModel]="search()"
+      (ngModelChange)="setSearch($event)"
+    />
+  </div>
+  <div>
+    <label class="field-label" for="um-role">สิทธิ์</label>
+    <select
+      id="um-role"
+      class="input"
+      [ngModel]="roleFilter()"
+      (ngModelChange)="setRoleFilter($event)"
+    >
+      <option value="">ทุกสิทธิ์</option>
+      @for (r of roles; track r.value) {
+        <option [value]="r.value">{{ r.label }}</option>
+      }
+    </select>
+  </div>
+</div>
+
+@if (users.error()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลผู้ใช้งานได้
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="รายชื่อผู้ใช้งาน">
+    <thead>
+      <tr>
+        <th scope="col">ผู้ใช้งาน</th>
+        <th scope="col">อีเมล</th>
+        <th scope="col">สร้างเมื่อ</th>
+        <th scope="col" class="text-center">สถานะ</th>
+        <th scope="col">สิทธิ์</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (users.isLoading()) {
+        <tr>
+          <td colspan="6" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (u of rows(); track u.id) {
+          <tr>
+            <td>
+              <strong class="block text-slate-900">{{ u.userName }}</strong>
+              <small class="text-slate-500">{{ u.fullName || '-' }}</small>
+              @if (isSelf(u)) {
+                <span class="badge badge-blue ml-1">คุณ</span>
+              }
+            </td>
+            <td class="break-all">{{ u.email }}</td>
+            <td class="whitespace-nowrap">{{ formatDate(u.createdAt) }}</td>
+            <td class="text-center">
+              <span
+                class="badge"
+                [class.badge-green]="u.isActive"
+                [class.badge-red]="!u.isActive"
+                >{{ u.isActive ? 'ใช้งาน' : 'ระงับ' }}</span
+              >
+            </td>
+            <td>
+              <label class="sr-only" [for]="'um-role-' + u.id">สิทธิ์ของ {{ u.userName }}</label>
+              <select
+                [id]="'um-role-' + u.id"
+                class="input py-1"
+                [disabled]="saving() || isSelf(u)"
+                [ngModel]="currentRole(u)"
+                (ngModelChange)="setRole(u, $event)"
+              >
+                @for (r of roles; track r.value) {
+                  <option [value]="r.value">{{ r.label }}</option>
+                }
+              </select>
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="saving() || !roleChanged(u)"
+                  (click)="saveRole(u)"
+                >
+                  บันทึกสิทธิ์
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="saving() || isSelf(u)"
+                  (click)="toggleStatus(u)"
+                >
+                  {{ u.isActive ? 'ระงับ' : 'เปิดใช้งาน' }}
+                </button>
+                <button
+                  [attr.aria-label]="'ลบ ' + u.userName"
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  [disabled]="saving() || isSelf(u)"
+                  (click)="remove(u)"
+                >
+                  ลบ
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="py-10 text-center text-slate-500">ไม่พบข้อมูลผู้ใช้งาน</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (users.value(); as p) {
+  <app-pagination
+    [pageIndex]="p.pageIndex"
+    [totalPages]="p.totalPages"
+    [totalCount]="p.totalCount"
+    [loading]="users.isLoading()"
+    (pageChange)="page.set($event)"
+  />
+}
+
+<app-modal [(open)]="createOpen" heading="เพิ่มผู้ใช้งาน" description="สร้างบัญชีและกำหนดสิทธิ์เริ่มต้น">
+  <form
+    id="um-form"
+    class="grid gap-4 sm:grid-cols-2"
+    [formGroup]="form"
+    (ngSubmit)="createUser()"
+    novalidate
+  >
+    <div>
+      <label class="field-label" for="umf-user">ชื่อผู้ใช้ *</label>
+      <input id="umf-user" class="input" autocomplete="off" formControlName="userName" />
+      <app-field-error [control]="form.controls.userName" [submitted]="submitted()"
+        >กรุณากรอกชื่อผู้ใช้</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="umf-email">อีเมล *</label>
+      <input id="umf-email" class="input" type="email" autocomplete="off" formControlName="email" />
+      <app-field-error [control]="form.controls.email" [submitted]="submitted()"
+        >กรุณากรอกอีเมลให้ถูกต้อง</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="umf-pass">รหัสผ่าน *</label>
+      <input
+        id="umf-pass"
+        class="input"
+        type="password"
+        autocomplete="new-password"
+        formControlName="password"
+      />
+      <app-field-error [control]="form.controls.password" [submitted]="submitted()"
+        >อย่างน้อย 6 ตัวอักษร</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="umf-role">สิทธิ์เริ่มต้น</label>
+      <select id="umf-role" class="input" formControlName="role">
+        @for (r of roles; track r.value) {
+          <option [value]="r.value">{{ r.label }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="umf-name">ชื่อ-นามสกุล</label
+      ><input id="umf-name" class="input" formControlName="fullName" />
+    </div>
+    <div>
+      <label class="field-label" for="umf-phone">โทรศัพท์</label
+      ><input id="umf-phone" class="input" type="tel" formControlName="phoneNumber" />
+    </div>
+  </form>
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="saving()"
+      (click)="createOpen.set(false)"
+    >
+      ยกเลิก
+    </button>
+    <button type="submit" form="um-form" class="btn btn-primary" [attr.aria-disabled]="saving()">
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+    </button>
+  </ng-container>
+</app-modal>

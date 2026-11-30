@@ -1,0 +1,142 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">ข้อมูลตั้งต้น</p>
+    <h1 class="page-title">วิชาเอก / สาขา</h1>
+    <p class="page-subtitle">รายชื่อวิชาเอก / สาขากลางที่ใช้เลือกเข้าหลักสูตรและเป็นเจ้าของรายวิชา</p>
+  </div>
+  @if (auth.isStaff()) {
+    <button type="button" class="btn btn-primary" (click)="openDialog(null)">
+      <app-icon name="plus" [size]="16" /> เพิ่มวิชาเอก / สาขา
+    </button>
+  }
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 sm:grid-cols-[1fr_14rem]">
+  <div>
+    <label class="field-label" for="mm-search">ค้นหา</label>
+    <input
+      id="mm-search"
+      class="input"
+      type="search"
+      placeholder="ชื่อภาษาไทย / อังกฤษ"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+  </div>
+  <div>
+    <label class="field-label" for="mm-status">สถานะ</label>
+    <select id="mm-status" class="input" [(ngModel)]="status">
+      <option value="">ทั้งหมด</option>
+      <option value="ACTIVE">ใช้งาน</option>
+      <option value="INACTIVE">ไม่ใช้งาน</option>
+    </select>
+  </div>
+</div>
+
+@if (items.error()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลวิชาเอก / สาขาได้
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="วิชาเอก / สาขา">
+    <thead>
+      <tr>
+        <th scope="col">ชื่อภาษาไทย</th>
+        <th scope="col">ชื่อภาษาอังกฤษ</th>
+        <th scope="col">คำอธิบาย</th>
+        <th scope="col" class="text-center">สถานะ</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (items.isLoading()) {
+        <tr>
+          <td colspan="5" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (m of rows(); track m.majorMasterId) {
+          <tr>
+            <td class="font-medium text-slate-900">{{ m.nameTh }}</td>
+            <td>{{ m.nameEn || '-' }}</td>
+            <td class="max-w-md text-sm">{{ m.description || '-' }}</td>
+            <td class="text-center"><app-status-badge [status]="m.status" /></td>
+            <td>
+              @if (auth.isStaff()) {
+                <div class="flex justify-end gap-2">
+                  <button
+                    [attr.aria-label]="'แก้ไข ' + m.nameTh"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openDialog(m)"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    [attr.aria-label]="'ลบ ' + m.nameTh"
+                    type="button"
+                    class="btn btn-danger-soft btn-sm"
+                    (click)="remove(m)"
+                  >
+                    ลบ
+                  </button>
+                </div>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal
+  [(open)]="dialogOpen"
+  [heading]="editing() ? 'แก้ไขวิชาเอก / สาขา' : 'เพิ่มวิชาเอก / สาขา'"
+  size="sm"
+>
+  <form id="mm-form" class="space-y-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div>
+      <label class="field-label" for="mm-name-th">ชื่อภาษาไทย *</label>
+      <input id="mm-name-th" class="input" formControlName="nameTh" />
+      <app-field-error [control]="form.controls.nameTh" [submitted]="submitted()"
+        >กรุณากรอกชื่อภาษาไทย</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="mm-name-en">ชื่อภาษาอังกฤษ</label>
+      <input id="mm-name-en" class="input" formControlName="nameEn" />
+    </div>
+    <div>
+      <label class="field-label" for="mm-desc">คำอธิบาย</label>
+      <textarea id="mm-desc" class="input" rows="3" formControlName="description"></textarea>
+    </div>
+    <div>
+      <label class="field-label" for="mm-status-f">สถานะ</label>
+      <select id="mm-status-f" class="input" formControlName="status">
+        <option value="ACTIVE">ใช้งาน</option>
+        <option value="INACTIVE">ไม่ใช้งาน</option>
+      </select>
+    </div>
+  </form>
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="saving()"
+      (click)="dialogOpen.set(false)"
+    >
+      ยกเลิก
+    </button>
+    <button type="submit" form="mm-form" class="btn btn-primary" [attr.aria-disabled]="saving()">
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+    </button>
+  </ng-container>
+</app-modal>

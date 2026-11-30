@@ -1,0 +1,312 @@
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">การจัดการรายวิชา</p>
+    <h1 class="page-title">รายวิชา</h1>
+    <p class="page-subtitle">เลือกวิชาเอก / สาขา → ประเภทรายวิชา → รายวิชา</p>
+  </div>
+  @if (category()) {
+    <app-pdf-actions reportPath="courses" [params]="pdfParams()" />
+  }
+</div>
+
+<ol class="mb-5 grid gap-2 sm:grid-cols-3" aria-label="ขั้นตอน">
+  @for (s of steps; track s.n) {
+    <li>
+      <button
+        type="button"
+        class="flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left"
+        [class.border-brand-600]="step() === s.n"
+        [class.bg-brand-50]="step() === s.n"
+        [class.border-slate-200]="step() !== s.n"
+        [class.bg-white]="step() !== s.n"
+        [attr.aria-current]="step() === s.n ? 'step' : null"
+        [disabled]="s.n > step() || s.n === 3"
+        (click)="s.n === 1 ? goTo(null) : goTo(masterId())"
+      >
+        <span
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+          [class.bg-brand-600]="step() >= s.n"
+          [class.text-white]="step() >= s.n"
+          [class.bg-slate-200]="step() < s.n"
+          >{{ s.n }}</span
+        >
+        @if (step() > s.n) {
+          <span class="sr-only">(เสร็จแล้ว)</span>
+        }
+        <span class="min-w-0">
+          <span class="block text-sm font-semibold">{{ s.label }}</span>
+          <span class="block truncate text-xs text-slate-600">
+            @if (s.n === 1) {
+              {{ master()?.nameTh || 'ยังไม่ได้เลือก' }}
+            } @else if (s.n === 2) {
+              {{ category()?.nameTh || 'ยังไม่ได้เลือก' }}
+            } @else {
+              จัดการรายวิชา
+            }
+          </span>
+        </span>
+      </button>
+    </li>
+  }
+</ol>
+
+@switch (step()) {
+  @case (1) {
+    <section class="card p-5" aria-labelledby="course-step1">
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h2 id="course-step1" class="text-lg font-semibold" tabindex="-1">เลือกวิชาเอก / สาขา</h2>
+        <div class="sm:w-80">
+          <label class="field-label" for="course-master-search">ค้นหาวิชาเอก / สาขา</label>
+          <input id="course-master-search" class="input" type="search" [(ngModel)]="masterSearch" />
+          <span class="sr-only" role="status">พบ {{ filteredMasters().length }} รายการ</span>
+        </div>
+      </div>
+      @if (masters.isLoading()) {
+        <p class="py-8 text-center text-slate-500" role="status">กำลังโหลด...</p>
+      } @else {
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          @for (m of filteredMasters(); track m.majorMasterId) {
+            <button
+              type="button"
+              class="card p-4 text-left hover:border-brand-200 hover:shadow-md"
+              (click)="goTo(m.majorMasterId)"
+            >
+              <strong class="block">{{ m.nameTh }}</strong>
+              <span class="text-sm text-slate-600">{{ m.nameEn || '-' }}</span>
+            </button>
+          } @empty {
+            <p class="col-span-full py-8 text-center text-slate-500">ไม่พบวิชาเอก / สาขา</p>
+          }
+        </div>
+      }
+    </section>
+  }
+  @case (2) {
+    <section class="card p-5" aria-labelledby="course-step2">
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="course-step2" class="text-lg font-semibold" tabindex="-1">
+            ประเภทรายวิชาของ {{ master()?.nameTh }}
+          </h2>
+          <button type="button" class="link text-sm" (click)="goTo(null)">
+            ← เปลี่ยนวิชาเอก / สาขา
+          </button>
+        </div>
+        @if (auth.isStaff()) {
+          <button type="button" class="btn btn-primary" (click)="openCategory(null)">
+            <app-icon name="plus" [size]="16" /> เพิ่มประเภทรายวิชา
+          </button>
+        }
+      </div>
+      @if (categories.isLoading()) {
+        <p class="py-8 text-center text-slate-500" role="status">กำลังโหลด...</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="table" aria-label="ประเภทรายวิชา">
+            <thead>
+              <tr>
+                <th scope="col" class="w-24 text-center">ลำดับ</th>
+                <th scope="col">ประเภทรายวิชา</th>
+                <th scope="col">คำอธิบาย</th>
+                <th scope="col" class="text-center">สถานะ</th>
+                <th scope="col" class="text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of categories.value() ?? []; track c.courseCategoryId) {
+                <tr>
+                  <td class="text-center">
+                    @if (auth.isStaff()) {
+                      <label class="sr-only" [for]="'cat-order-' + c.courseCategoryId">ลำดับ</label>
+                      <select
+                        [id]="'cat-order-' + c.courseCategoryId"
+                        class="input w-20 py-1"
+                        (change)="reorderCategory(c, $any($event.target).value)"
+                      >
+                        @for (o of categoryOrderOptions(); track o) {
+                          <option [value]="o" [selected]="o === c.sortOrder">{{ o }}</option>
+                        }
+                      </select>
+                    } @else {
+                      {{ c.sortOrder }}
+                    }
+                  </td>
+                  <td>
+                    <strong class="block text-slate-900">{{ c.nameTh }}</strong>
+                    <span class="text-xs text-slate-500">{{ c.nameEn }}</span>
+                  </td>
+                  <td class="max-w-sm text-sm">{{ c.description || '-' }}</td>
+                  <td class="text-center"><app-status-badge [status]="c.status" /></td>
+                  <td>
+                    <div class="flex justify-end gap-2">
+                      <button
+                        [attr.aria-label]="'ดูรายวิชา ' + c.nameTh"
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        (click)="goTo(masterId(), c.courseCategoryId)"
+                      >
+                        ดูรายวิชา
+                      </button>
+                      @if (auth.isStaff()) {
+                        <button
+                          [attr.aria-label]="'แก้ไข ' + c.nameTh"
+                          type="button"
+                          class="btn btn-secondary btn-sm"
+                          (click)="openCategory(c)"
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          [attr.aria-label]="'ลบ ' + c.nameTh"
+                          type="button"
+                          class="btn btn-danger-soft btn-sm"
+                          (click)="deleteCategory(c)"
+                        >
+                          ลบ
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="py-8 text-center text-slate-500">ยังไม่มีประเภทรายวิชา</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+  @case (3) {
+    <section class="card p-5" aria-labelledby="course-step3">
+      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h2 id="course-step3" class="text-lg font-semibold" tabindex="-1">
+            {{ category()?.nameTh }}
+          </h2>
+          <button type="button" class="link text-sm" (click)="goTo(masterId())">
+            ← เปลี่ยนประเภทรายวิชา
+          </button>
+        </div>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div class="sm:w-72">
+            <label class="field-label" for="course-search">ค้นหา</label>
+            <input
+              id="course-search"
+              class="input"
+              type="search"
+              placeholder="รหัส / ชื่อรายวิชา"
+              [(ngModel)]="search"
+            />
+            <span class="sr-only" role="status"
+              >พบ {{ (courses.value() ?? []).length }} รายการ</span
+            >
+          </div>
+          <div class="sm:w-40">
+            <label class="field-label" for="course-status">สถานะ</label>
+            <select id="course-status" class="input" [(ngModel)]="status">
+              <option value="">ทั้งหมด</option>
+              <option value="ACTIVE">ใช้งาน</option>
+              <option value="INACTIVE">ไม่ใช้งาน</option>
+            </select>
+          </div>
+          @if (auth.isStaff()) {
+            <a class="btn btn-primary" routerLink="/courses/create" [queryParams]="formQuery()">
+              <app-icon name="plus" [size]="16" /> เพิ่มรายวิชา
+            </a>
+          }
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table" aria-label="รายวิชา">
+          <thead>
+            <tr>
+              <th scope="col">รหัสวิชา</th>
+              <th scope="col">ชื่อรายวิชา</th>
+              <th scope="col" class="text-center">หน่วยกิต</th>
+              <th scope="col" class="text-center">ปี</th>
+              <th scope="col">ประเภท</th>
+              <th scope="col" class="text-center">สถานะ</th>
+              <th scope="col" class="text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (courses.isLoading()) {
+              <tr>
+                <td colspan="7" class="py-8 text-center text-slate-500">
+                  <span role="status">กำลังโหลด...</span>
+                </td>
+              </tr>
+            } @else {
+              @for (c of courses.value() ?? []; track c.courseId) {
+                <tr>
+                  <td class="whitespace-nowrap">{{ codeOf(c) }}</td>
+                  <td>
+                    <button type="button" class="link text-left" (click)="showDetail(c)">
+                      {{ c.courseNameTh }}
+                    </button>
+                    <span class="block text-xs text-slate-500">{{ c.courseNameEn }}</span>
+                  </td>
+                  <td class="text-center whitespace-nowrap">{{ credits(c) }}</td>
+                  <td class="text-center">{{ c.courseYear ?? '-' }}</td>
+                  <td>
+                    <span class="badge badge-blue">{{ typeLabel(c.courseType) }}</span>
+                  </td>
+                  <td class="text-center"><app-status-badge [status]="c.status" /></td>
+                  <td>
+                    <div class="flex justify-end gap-2">
+                      <button
+                        [attr.aria-label]="'ดู ' + c.courseNameTh"
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="showDetail(c)"
+                      >
+                        ดู
+                      </button>
+                      @if (auth.isStaff()) {
+                        <a
+                          [attr.aria-label]="'แก้ไข ' + c.courseNameTh"
+                          class="btn btn-secondary btn-sm"
+                          [routerLink]="['/courses', c.courseId, 'edit']"
+                          [queryParams]="formQuery()"
+                          >แก้ไข</a
+                        >
+                        <button
+                          [attr.aria-label]="'ลบ ' + c.courseNameTh"
+                          type="button"
+                          class="btn btn-danger-soft btn-sm"
+                          (click)="deleteCourse(c)"
+                        >
+                          ลบ
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="py-8 text-center text-slate-500">ไม่พบรายวิชา</td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}
+
+<app-course-category-dialog
+  [(open)]="categoryDialogOpen"
+  [master]="master()"
+  [editing]="editingCategory()"
+  (saved)="categories.reload()"
+/>
+<app-course-detail-dialog
+  [(open)]="detailOpen"
+  [course]="detailCourse()"
+  [canEdit]="auth.isStaff()"
+  (edit)="editFromDetail($event)"
+/>

@@ -1,0 +1,156 @@
+<app-breadcrumb [items]="breadcrumb()" />
+
+<header class="mb-6">
+  <p class="text-sm font-semibold text-brand-700">ข้อมูลการศึกษา</p>
+  <h1 class="page-title">{{ heading() }}</h1>
+  <p class="page-subtitle">{{ description() }}</p>
+</header>
+
+<div
+  class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4"
+  role="search"
+  aria-label="ค้นหารายวิชา"
+>
+  <div class="sm:col-span-2">
+    <label class="field-label" for="brc-search">ค้นหา</label>
+    <input
+      id="brc-search"
+      class="input"
+      type="search"
+      placeholder="รหัสหรือชื่อรายวิชา"
+      [ngModel]="keyword()"
+      (ngModelChange)="setFilter(keyword, $event)"
+    />
+  </div>
+  <div>
+    <label class="field-label" for="brc-year">ปีรายวิชา (พ.ศ.)</label>
+    <input
+      id="brc-year"
+      class="input"
+      type="number"
+      min="2400"
+      max="2700"
+      [ngModel]="year()"
+      (ngModelChange)="setFilter(year, toNumber($event))"
+    />
+  </div>
+  <div>
+    <label class="field-label" for="brc-status">สถานะ</label>
+    <select
+      id="brc-status"
+      class="input"
+      [ngModel]="status()"
+      (ngModelChange)="setFilter(status, $event)"
+    >
+      <option value="">ทุกสถานะ</option>
+      <option value="ACTIVE">ใช้งาน</option>
+      <option value="INACTIVE">ไม่ใช้งาน</option>
+    </select>
+  </div>
+</div>
+
+<nav class="mb-4 flex flex-wrap items-center gap-2 text-sm" aria-label="ตำแหน่งปัจจุบัน">
+  <button type="button" class="link" (click)="goTo(null)">ทุกวิชาเอก / สาขา</button>
+  @if (master(); as m) {
+    <span aria-hidden="true">/</span>
+    <button type="button" class="link" (click)="goTo(m.majorMasterId)">{{ m.nameTh }}</button>
+  }
+  @if (category(); as c) {
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ c.nameTh }}</span>
+  }
+</nav>
+
+@if (!master() && !showCourses()) {
+  <section class="card p-5" aria-labelledby="brc-step1">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <h2 id="brc-step1" class="text-lg font-semibold" tabindex="-1">เลือกวิชาเอก / สาขา</h2>
+      <div class="sm:w-72">
+        <label class="field-label" for="brc-master-search">ค้นหาวิชาเอก / สาขา</label>
+        <input id="brc-master-search" class="input" type="search" [(ngModel)]="masterSearch" />
+        <span class="sr-only" role="status">พบ {{ filteredMasters().length }} รายการ</span>
+      </div>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      @for (m of filteredMasters(); track m.majorMasterId) {
+        <button
+          type="button"
+          class="card p-4 text-left hover:border-brand-200 hover:shadow-md"
+          (click)="goTo(m.majorMasterId)"
+        >
+          <strong class="block">{{ m.nameTh }}</strong>
+          <span class="text-sm text-slate-600">{{ m.nameEn || '-' }}</span>
+        </button>
+      } @empty {
+        <p class="col-span-full py-6 text-center text-slate-500">
+          {{ masters.isLoading() ? 'กำลังโหลด...' : 'ไม่พบวิชาเอก / สาขา' }}
+        </p>
+      }
+    </div>
+  </section>
+} @else if (master() && !category() && !showCourses()) {
+  <section class="card p-5" aria-labelledby="brc-step2">
+    <h2 id="brc-step2" class="mb-4 text-lg font-semibold" tabindex="-1">
+      ประเภทรายวิชาของ {{ master()?.nameTh }}
+    </h2>
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      @for (c of categories.value() ?? []; track c.courseCategoryId) {
+        <button
+          type="button"
+          class="card p-4 text-left hover:border-brand-200 hover:shadow-md"
+          (click)="goTo(masterId(), c.courseCategoryId)"
+        >
+          <strong class="block">{{ c.nameTh }}</strong>
+          <span class="text-sm text-slate-600">{{ c.description || c.nameEn || '-' }}</span>
+        </button>
+      } @empty {
+        <p class="col-span-full py-6 text-center text-slate-500">
+          {{ categories.isLoading() ? 'กำลังโหลด...' : 'ยังไม่มีประเภทรายวิชา' }}
+        </p>
+      }
+    </div>
+  </section>
+} @else {
+  <h2 id="brc-results" class="sr-only" tabindex="-1">ผลการค้นหารายวิชา</h2>
+  @if (courses.error()) {
+    <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+      ไม่สามารถโหลดข้อมูลได้ กรุณาลองใหม่อีกครั้ง
+    </p>
+  }
+  @if (courses.isLoading()) {
+    <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+  } @else {
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      @for (c of courses.value()?.data ?? []; track c.courseId) {
+        <article class="card flex flex-col p-5">
+          <span class="text-sm font-semibold text-brand-700">{{ codeOf(c) }}</span>
+          <h2 class="mt-1 font-bold">{{ c.courseNameTh }}</h2>
+          <p class="text-sm text-slate-600">{{ c.courseNameEn || '-' }}</p>
+          <div class="my-3 flex flex-wrap gap-2">
+            @if (courseType() === 1) {
+              <span class="badge badge-blue">{{ hours(c) }} ชั่วโมง</span>
+            } @else {
+              <span class="badge badge-blue">{{ credits(c) }}</span>
+            }
+            <span class="badge badge-gray">{{ c.courseCategoryNameTh }}</span>
+            <app-status-badge [status]="c.status" />
+          </div>
+          <a class="btn btn-primary mt-auto" [routerLink]="[detailBase(), c.courseId]"
+            >ดูรายละเอียด</a
+          >
+        </article>
+      } @empty {
+        <p class="card col-span-full p-10 text-center text-slate-500">ไม่พบข้อมูล</p>
+      }
+    </div>
+  }
+  @if (courses.value(); as p) {
+    <app-pagination
+      [pageIndex]="p.pageIndex"
+      [totalPages]="p.totalPages"
+      [totalCount]="p.totalCount"
+      [loading]="courses.isLoading()"
+      (pageChange)="page.set($event)"
+    />
+  }
+}

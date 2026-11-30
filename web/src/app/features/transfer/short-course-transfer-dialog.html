@@ -1,0 +1,173 @@
+<app-modal
+  [(open)]="open"
+  [heading]="editing() ? 'แก้ไขการเทียบโอน' : 'เพิ่มรายวิชาที่เทียบได้'"
+  [description]="'ต้นทาง: ' + sourceLabel()"
+  size="lg"
+>
+  @if (error()) {
+    <p
+      class="mb-3 whitespace-pre-line rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+      role="alert"
+    >
+      {{ error() }}
+    </p>
+  }
+
+  <label class="field-label" for="sctd-search">ค้นหารหัสวิชา / ชื่อรายวิชาปกติ</label>
+  <input
+    id="sctd-search"
+    class="input mb-3"
+    type="search"
+    placeholder="ID รหัส หรือชื่อรายวิชาปกติ"
+    [(ngModel)]="search"
+  />
+  <span class="sr-only" role="status">พบ {{ (options.value() ?? []).length }} รายการ</span>
+  @if (options.isLoading()) {
+    <p class="mb-2 text-sm text-slate-500">กำลังค้นหารายวิชาปกติ...</p>
+  }
+
+  @if (editing()) {
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div class="sm:col-span-3">
+        <label class="field-label" for="sctd-target">รายวิชาปกติที่เทียบได้ *</label>
+        <select
+          id="sctd-target"
+          class="input"
+          [ngModel]="editTargetId()"
+          (ngModelChange)="changeEditTarget($event)"
+        >
+          <option [ngValue]="0">-- เลือก --</option>
+          @for (o of options.value() ?? []; track o.courseId) {
+            <option [ngValue]="o.courseId">
+              {{ label(o)
+              }}{{ o.alreadyAdded && o.courseId !== editing()?.targetCourseId ? ' (เพิ่มแล้ว)' : '' }}
+            </option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="sctd-credits">หน่วยกิตที่เทียบได้</label>
+        <input
+          id="sctd-credits"
+          class="input"
+          type="number"
+          min="1"
+          [max]="editTarget()?.credit ?? null"
+          [ngModel]="editCredits()"
+          (ngModelChange)="editCredits.set(+$event)"
+          [class.input-invalid]="!!editError()"
+          [attr.aria-invalid]="editError() ? 'true' : null"
+          [attr.aria-describedby]="editError() ? 'sctd-credits-error' : null"
+        />
+        @if (editError()) {
+          <p id="sctd-credits-error" class="field-error" role="alert">{{ editError() }}</p>
+        }
+      </div>
+      <div>
+        <label class="field-label" for="sctd-status">สถานะ</label>
+        <select
+          id="sctd-status"
+          class="input"
+          [ngModel]="editStatus()"
+          (ngModelChange)="editStatus.set($event)"
+        >
+          <option value="ACTIVE">ใช้งาน</option>
+          <option value="INACTIVE">ไม่ใช้งาน</option>
+        </select>
+      </div>
+    </div>
+  } @else {
+    <div class="mb-3 flex flex-wrap items-end gap-2">
+      <span class="text-sm"
+        >เลือกแล้ว <strong>{{ selectedCount() }}</strong> รายการ</span
+      >
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        [disabled]="!rows().length"
+        (click)="selectAll()"
+      >
+        เลือกทั้งหมด
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        [disabled]="!selectedCount()"
+        (click)="clearSelection()"
+      >
+        ล้างที่เลือก
+      </button>
+      <div class="ml-auto">
+        <label class="field-label" for="sctd-bulk-status">สถานะ</label>
+        <select
+          id="sctd-bulk-status"
+          class="input py-1"
+          [ngModel]="bulkStatus()"
+          (ngModelChange)="bulkStatus.set($event)"
+        >
+          <option value="ACTIVE">ใช้งาน</option>
+          <option value="INACTIVE">ไม่ใช้งาน</option>
+        </select>
+      </div>
+    </div>
+    <ul class="max-h-96 space-y-2 overflow-y-auto">
+      @for (o of rows(); track o.courseId) {
+        <li
+          class="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center"
+          [class.border-brand-600]="o.isSelected"
+          [class.bg-brand-50]="o.isSelected"
+          [class.border-slate-200]="!o.isSelected"
+        >
+          <input
+            type="checkbox"
+            class="h-4 w-4"
+            [id]="'sctd-' + o.courseId"
+            [checked]="o.isSelected"
+            (change)="toggle(o, $any($event.target).checked)"
+          />
+          <label class="min-w-0 flex-1" [for]="'sctd-' + o.courseId">
+            <strong class="block">{{ label(o) }}</strong>
+            @if (o.courseNameEn) {
+              <span class="block text-xs text-slate-500">{{ o.courseNameEn }}</span>
+            }
+            <small class="text-slate-600">หน่วยกิตรายวิชา: {{ o.credit }}</small>
+          </label>
+          <div class="sm:w-36">
+            <label class="sr-only" [for]="'sctd-cr-' + o.courseId"
+              >หน่วยกิตที่เทียบได้ ({{ label(o) }})</label
+            >
+            <input
+              [id]="'sctd-cr-' + o.courseId"
+              class="input py-1"
+              type="number"
+              min="1"
+              [max]="o.credit"
+              [value]="o.credits"
+              [disabled]="!o.isSelected"
+              [class.input-invalid]="!!o.creditError"
+              [attr.aria-invalid]="o.creditError ? 'true' : null"
+              [attr.aria-describedby]="o.creditError ? 'sctd-cr-' + o.courseId + '-error' : null"
+              (input)="setCredits(o.courseId, $any($event.target).value)"
+            />
+            @if (o.creditError) {
+              <p [id]="'sctd-cr-' + o.courseId + '-error'" class="field-error" role="alert">
+                {{ o.creditError }}
+              </p>
+            }
+          </div>
+        </li>
+      } @empty {
+        @if (!options.isLoading()) {
+          <li class="py-6 text-center text-slate-500">ไม่พบรายวิชาตามเงื่อนไขที่ค้นหา</li>
+        }
+      }
+    </ul>
+  }
+
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">ยกเลิก</button>
+    <button type="button" class="btn btn-primary" [disabled]="!canSave()" (click)="save()">
+      {{ saving() ? 'กำลังบันทึก...' : editing() ? 'บันทึกการแก้ไข' : 'บันทึกการเทียบโอน' }}
+    </button>
+  </ng-container>
+</app-modal>

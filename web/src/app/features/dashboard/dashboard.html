@@ -1,0 +1,48 @@
+<header class="mb-8">
+  <p class="text-sm font-semibold text-brand-700">ภาพรวมระบบ</p>
+  <h1 class="page-title">หน้าหลัก</h1>
+  <p class="page-subtitle">
+    ยินดีต้อนรับ <strong class="text-slate-900">{{ auth.displayName() }}</strong> · สิทธิ์ {{ roleText() }}
+  </p>
+</header>
+
+<section class="mb-10" aria-labelledby="summary-heading">
+  <h2 id="summary-heading" class="mb-3 text-lg font-semibold">ภาพรวมข้อมูล</h2>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @if (summary.isLoading()) {
+      <p class="sr-only" role="status">กำลังโหลดข้อมูลภาพรวม</p>
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="card h-28 animate-pulse bg-slate-100" aria-hidden="true"></div>
+      }
+    } @else {
+      @for (card of summary.value() ?? []; track card.label) {
+        <article class="card border-brand-200 bg-brand-50/50 p-5">
+          <h3 class="text-sm font-medium text-slate-600">{{ card.label }}</h3>
+          <p class="mt-2 text-3xl font-bold text-brand-900">{{ card.value ?? '-' }}</p>
+        </article>
+      }
+    }
+  </div>
+  @if (hasPartialError()) {
+    <p class="mt-3 text-sm text-amber-800" role="status">ข้อมูลสรุปบางรายการยังโหลดไม่สำเร็จ</p>
+  }
+</section>
+
+<section aria-labelledby="actions-heading">
+  <h2 id="actions-heading" class="text-lg font-semibold">เมนูใช้งานหลัก</h2>
+  <p class="mb-3 text-sm text-slate-600">เลือกงานที่ต้องการดำเนินการ</p>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    @for (action of quickActions; track action.link) {
+      <a
+        [routerLink]="action.link"
+        class="card group flex min-h-32 flex-col p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
+      >
+        <strong class="text-slate-900">{{ action.title }}</strong>
+        <span class="mt-1 flex-1 text-sm text-slate-600">{{ action.description }}</span>
+        <span class="mt-3 text-sm font-semibold text-brand-700 group-hover:underline"
+          >เปิดเมนู →</span
+        >
+      </a>
+    }
+  </div>
+</section>

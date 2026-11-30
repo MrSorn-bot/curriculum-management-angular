@@ -1,0 +1,134 @@
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h1 class="page-title">จัดการหลักสูตร</h1>
+    <p class="page-subtitle">ข้อมูลหลักสูตรภายในคณะ</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <app-pdf-actions reportPath="curriculums" [params]="filters()" />
+    @if (auth.isStaff()) {
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" [size]="16" /> เพิ่มหลักสูตร
+      </button>
+    }
+  </div>
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 md:grid-cols-2">
+  <div>
+    <label class="field-label" for="curriculum-search">ค้นหาหลักสูตร</label>
+    <input
+      id="curriculum-search"
+      class="input"
+      type="search"
+      placeholder="รหัสหลักสูตร / ชื่อหลักสูตร"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+  </div>
+  <div>
+    <label class="field-label" for="curriculum-level">ระดับหลักสูตร</label>
+    <select id="curriculum-level" class="input" [(ngModel)]="degreeLevel">
+      <option value="">ทุกระดับหลักสูตร</option>
+      @for (level of degreeLevels; track level.value) {
+        <option [value]="level.value">{{ level.label }}</option>
+      }
+    </select>
+  </div>
+</div>
+
+@if (loadError()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ loadError() }}
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="รายการหลักสูตร">
+    <thead>
+      <tr>
+        <th scope="col">รหัสหลักสูตร</th>
+        <th scope="col">ชื่อหลักสูตร</th>
+        <th scope="col">ปีหลักสูตร</th>
+        <th scope="col">ปีที่เริ่มใช้</th>
+        <th scope="col">วันที่สภาเห็นชอบ</th>
+        <th scope="col">ระดับ</th>
+        <th scope="col">วุฒิการศึกษา</th>
+        <th scope="col" class="text-center">สถานะ</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (curriculums.isLoading()) {
+        <tr>
+          <td colspan="9" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (item of rows(); track item.curriculumId) {
+          <tr>
+            <td class="whitespace-nowrap">{{ item.curriculumCode }}</td>
+            <td class="min-w-56 font-medium text-slate-900">
+              {{ item.curriculumNameTh }}
+              @if (item.curriculumNameEn) {
+                <span class="block text-xs font-normal text-slate-500">{{
+                  item.curriculumNameEn
+                }}</span>
+              }
+            </td>
+            <td>{{ item.curriculumYear }}</td>
+            <td>{{ item.startAcademicYear }}</td>
+            <td class="whitespace-nowrap">{{ formatDate(item.councilApprovalDate) }}</td>
+            <td class="whitespace-nowrap">{{ degreeLevelLabel(item.degreeLevel) }}</td>
+            <td>
+              {{ item.degreeNameTh || '-' }}
+              <span class="block text-xs text-slate-500">{{ item.degreeAbbrTh }}</span>
+            </td>
+            <td class="text-center">
+              <span
+                class="badge"
+                [class.badge-green]="item.status === 'ACTIVE'"
+                [class.badge-gray]="item.status !== 'ACTIVE'"
+              >
+                {{ item.status === 'ACTIVE' ? 'กำลังใช้งาน' : 'ปิดหลักสูตร' }}
+              </span>
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <a
+                  class="btn btn-primary btn-sm"
+                  [routerLink]="['/curriculums', item.curriculumId, 'majors']"
+                  >จัดการสาขา</a
+                >
+                @if (auth.isStaff()) {
+                  <button
+                    [attr.aria-label]="'แก้ไข ' + item.curriculumNameTh"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openEdit(item)"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    [attr.aria-label]="'ลบ ' + item.curriculumNameTh"
+                    type="button"
+                    class="btn btn-danger-soft btn-sm"
+                    (click)="remove(item)"
+                  >
+                    ลบ
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="9" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-curriculum-form-dialog [(open)]="formOpen" [curriculum]="editing()" (saved)="onSaved()" />

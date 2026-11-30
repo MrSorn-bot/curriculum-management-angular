@@ -1,0 +1,157 @@
+<header class="mb-6">
+  <h1 class="page-title">ข้อมูลส่วนตัว</h1>
+  <p class="page-subtitle">จัดการข้อมูลบัญชี รูปโปรไฟล์ และรหัสผ่าน</p>
+</header>
+
+@if (auth.user(); as u) {
+  <div class="grid gap-5 lg:grid-cols-[20rem_1fr]">
+    <aside class="card flex flex-col items-center p-6 text-center">
+      <app-avatar [imagePath]="u.profileImageUrl" [name]="auth.displayName()" [size]="112" />
+      <h2 class="mt-3 text-lg font-bold">{{ auth.displayName() }}</h2>
+      <p class="text-sm text-slate-600">{{ u.userName }}</p>
+      <div class="mt-3 flex flex-wrap justify-center gap-2">
+        <label class="btn btn-secondary btn-sm" [class.opacity-50]="savingImage()">
+          {{ savingImage() ? 'กำลังบันทึก...' : u.profileImageUrl ? 'เปลี่ยนรูป' : 'อัปโหลดรูป' }}
+          <input
+            type="file"
+            class="sr-only"
+            accept="image/jpeg,image/png,image/webp"
+            [disabled]="savingImage()"
+            (change)="onImageSelected($event)"
+          />
+        </label>
+        @if (u.profileImageUrl) {
+          <button
+            type="button"
+            class="btn btn-danger-soft btn-sm"
+            [disabled]="savingImage()"
+            (click)="removeImage()"
+          >
+            ลบรูป
+          </button>
+        }
+      </div>
+      <p class="mt-1 text-xs text-slate-500">JPG, PNG หรือ WEBP ไม่เกิน 5 MB</p>
+      <dl class="mt-5 w-full space-y-2 text-left text-sm">
+        <div class="flex justify-between gap-2">
+          <dt class="text-slate-600">สิทธิ์</dt>
+          <dd class="font-medium">{{ roleText() }}</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-slate-600">สร้างบัญชีเมื่อ</dt>
+          <dd class="font-medium">{{ createdAt() }}</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-slate-600">สถานะ</dt>
+          <dd class="font-medium">{{ u.isActive ? 'ใช้งาน' : 'ระงับ' }}</dd>
+        </div>
+      </dl>
+    </aside>
+
+    <div class="space-y-5">
+      <section class="card p-5" aria-labelledby="pf-info">
+        <h2 id="pf-info" class="mb-4 font-semibold">ข้อมูลบัญชี</h2>
+        <form
+          class="grid gap-4 sm:grid-cols-2"
+          [formGroup]="profileForm"
+          (ngSubmit)="saveProfile()"
+          novalidate
+        >
+          <div class="sm:col-span-2">
+            <label class="field-label" for="pf-name">ชื่อ-นามสกุล</label>
+            <input id="pf-name" class="input" autocomplete="name" formControlName="fullName" />
+          </div>
+          <div>
+            <label class="field-label" for="pf-email">อีเมล *</label>
+            <input
+              id="pf-email"
+              class="input"
+              type="email"
+              autocomplete="email"
+              formControlName="email"
+            />
+            <app-field-error [control]="profileForm.controls.email" [submitted]="profileSubmitted()"
+              >กรุณากรอกอีเมลให้ถูกต้อง</app-field-error
+            >
+          </div>
+          <div>
+            <label class="field-label" for="pf-phone">โทรศัพท์</label>
+            <input
+              id="pf-phone"
+              class="input"
+              type="tel"
+              autocomplete="tel"
+              formControlName="phoneNumber"
+            />
+          </div>
+          <div class="flex justify-end sm:col-span-2">
+            <button type="submit" class="btn btn-primary" [attr.aria-disabled]="savingProfile()">
+              {{ savingProfile() ? 'กำลังบันทึก...' : 'บันทึกข้อมูล' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card p-5" aria-labelledby="pf-password">
+        <h2 id="pf-password" class="font-semibold">เปลี่ยนรหัสผ่าน</h2>
+        <p class="mb-4 text-sm text-slate-600">หลังเปลี่ยนรหัสผ่าน ระบบจะให้เข้าสู่ระบบใหม่</p>
+        <form
+          class="grid gap-4 sm:grid-cols-3"
+          [formGroup]="passwordForm"
+          (ngSubmit)="changePassword()"
+          novalidate
+        >
+          <div>
+            <label class="field-label" for="pf-current">รหัสผ่านปัจจุบัน *</label>
+            <input
+              id="pf-current"
+              class="input"
+              type="password"
+              autocomplete="current-password"
+              formControlName="currentPassword"
+            />
+            <app-field-error
+              [control]="passwordForm.controls.currentPassword"
+              [submitted]="passwordSubmitted()"
+              >กรุณากรอกรหัสผ่านปัจจุบัน</app-field-error
+            >
+          </div>
+          <div>
+            <label class="field-label" for="pf-new">รหัสผ่านใหม่ *</label>
+            <input
+              id="pf-new"
+              class="input"
+              type="password"
+              autocomplete="new-password"
+              formControlName="password"
+            />
+            <app-field-error
+              [control]="passwordForm.controls.password"
+              [submitted]="passwordSubmitted()"
+              >อย่างน้อย 6 ตัวอักษร</app-field-error
+            >
+          </div>
+          <div>
+            <label class="field-label" for="pf-confirm">ยืนยันรหัสผ่านใหม่ *</label>
+            <input
+              id="pf-confirm"
+              class="input"
+              type="password"
+              autocomplete="new-password"
+              formControlName="confirmPassword"
+              [invalidWhen]="passwordMismatch()"
+            />
+            @if (passwordMismatch()) {
+              <p id="pf-confirm-error" class="field-error" role="alert">ยืนยันรหัสผ่านใหม่ไม่ตรงกัน</p>
+            }
+          </div>
+          <div class="flex justify-end sm:col-span-3">
+            <button type="submit" class="btn btn-primary" [attr.aria-disabled]="savingPassword()">
+              {{ savingPassword() ? 'กำลังบันทึก...' : 'เปลี่ยนรหัสผ่าน' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+}

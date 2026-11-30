@@ -1,0 +1,254 @@
+@if (breadcrumb().length) {
+  <app-breadcrumb [items]="breadcrumb()" />
+}
+
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h1 class="page-title">
+      {{
+        ctxGroupId()
+          ? 'รายวิชาในกลุ่ม: ' + (contextGroup.value()?.groupTypeNameTh ?? '')
+          : 'รายวิชาในโครงสร้าง'
+      }}
+    </h1>
+    <p class="page-subtitle">
+      @if (contextGroup.value(); as g) {
+        {{ g.curriculumNameTh }} / {{ g.majorNameTh }}
+      } @else {
+        ผูกรายวิชากับกลุ่มวิชาในโครงสร้างหลักสูตร
+      }
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    @if (contextGroup.value(); as g) {
+      <a
+        class="btn btn-secondary"
+        [routerLink]="['/majors', g.majorId, 'component-types', g.componentTypeId, 'groups']"
+        >กลับไปหน้ากลุ่ม</a
+      >
+    }
+    @if (isFreeElective()) {
+      <span class="badge badge-amber self-center">หมวดวิชาเลือกเสรีไม่ต้องกำหนดรายวิชาล่วงหน้า</span>
+    } @else if (auth.isStaff()) {
+      @if (createGroupId()) {
+        <a
+          class="btn btn-primary"
+          routerLink="/component-courses/create"
+          [queryParams]="{ componentGroupId: createGroupId() }"
+        >
+          <app-icon name="plus" [size]="16" /> เลือกรายวิชาเข้ากลุ่ม
+        </a>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-primary"
+          aria-disabled="true"
+          aria-describedby="ccl-add-hint"
+        >
+          <app-icon name="plus" [size]="16" /> เลือกรายวิชาเข้ากลุ่ม
+        </button>
+        <p id="ccl-add-hint" class="text-sm text-slate-600">เลือกกลุ่มวิชาก่อน</p>
+      }
+    }
+  </div>
+</div>
+
+@if (contextGroup.value(); as g) {
+  <div class="mb-4 grid gap-3 sm:grid-cols-4">
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">กลุ่มวิชา</span
+      ><strong class="block">{{ g.groupTypeNameTh }}</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">สาขา</span
+      ><strong class="block">{{ g.majorNameTh }}</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">หน่วยกิตขั้นต่ำ</span
+      ><strong class="block">{{ g.minCredits }} หน่วยกิต</strong>
+    </div>
+    <div class="card p-4">
+      <span class="text-sm text-slate-600">หน่วยกิตรวมในกลุ่ม</span>
+      <strong
+        class="block"
+        [class.text-green-700]="totalCredits() >= g.minCredits"
+        [class.text-amber-700]="totalCredits() < g.minCredits"
+      >
+        {{ totalCredits() }} หน่วยกิต
+        <span class="text-sm font-medium">{{
+          totalCredits() >= g.minCredits ? '(ครบตามขั้นต่ำ)' : '(ยังไม่ครบขั้นต่ำ)'
+        }}</span>
+      </strong>
+    </div>
+  </div>
+}
+
+<div class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="sm:col-span-2">
+    <label class="field-label" for="cc-search">ค้นหา</label>
+    <input
+      id="cc-search"
+      class="input"
+      type="search"
+      placeholder="รหัส / ชื่อรายวิชา"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+  </div>
+  @if (!ctxGroupId()) {
+    <div class="sm:col-span-2">
+      <label class="field-label" for="cc-group">กลุ่มวิชา</label>
+      <select
+        id="cc-group"
+        class="input"
+        [ngModel]="filterGroupId() ?? ''"
+        (ngModelChange)="filterGroupId.set(toNumber($event))"
+      >
+        <option value="">ทุกกลุ่มวิชา</option>
+        @for (g of masters.value()?.groups ?? []; track g.componentGroupId) {
+          <option [value]="g.componentGroupId">
+            {{ g.majorNameTh }} / {{ g.groupTypeNameTh }}
+          </option>
+        }
+      </select>
+    </div>
+  }
+  <div>
+    <label class="field-label" for="cc-master">วิชาเอก / สาขาเจ้าของ</label>
+    <select
+      id="cc-master"
+      class="input"
+      [ngModel]="filterMasterId() ?? ''"
+      (ngModelChange)="filterMasterId.set(toNumber($event))"
+    >
+      <option value="">ทั้งหมด</option>
+      @for (m of masters.value()?.majorMasters ?? []; track m.majorMasterId) {
+        <option [value]="m.majorMasterId">{{ m.nameTh }}</option>
+      }
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="cc-credit">หน่วยกิต</label>
+    <input
+      id="cc-credit"
+      class="input"
+      type="number"
+      min="0"
+      [ngModel]="filterCredit()"
+      (ngModelChange)="filterCredit.set(toNumber($event))"
+    />
+  </div>
+  <div>
+    <label class="field-label" for="cc-status">สถานะ</label>
+    <select id="cc-status" class="input" [(ngModel)]="filterStatus">
+      <option value="">ทุกสถานะ</option>
+      <option value="ACTIVE">ใช้งาน</option>
+      <option value="INACTIVE">ไม่ใช้งาน</option>
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="cc-year">ปีรายวิชา</label>
+    <select
+      id="cc-year"
+      class="input"
+      [ngModel]="filterYear() ?? ''"
+      (ngModelChange)="filterYear.set(toNumber($event))"
+    >
+      <option value="">ทุกปี</option>
+      @for (y of masters.value()?.years ?? []; track y) {
+        <option [value]="y">{{ y }}</option>
+      }
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="cc-sort">เรียงตาม</label>
+    <select id="cc-sort" class="input" [(ngModel)]="sortBy">
+      <option value="courseCode">รหัสวิชา</option>
+      <option value="courseNameTh">ชื่อรายวิชา</option>
+      <option value="credit">หน่วยกิต</option>
+      <option value="courseType">ประเภท</option>
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="cc-dir">ทิศทาง</label>
+    <select id="cc-dir" class="input" [(ngModel)]="sortDirection">
+      <option value="asc">น้อยไปมาก</option>
+      <option value="desc">มากไปน้อย</option>
+    </select>
+  </div>
+  <div class="flex items-end">
+    <button type="button" class="btn btn-secondary w-full" (click)="clearFilters()">
+      ล้างตัวกรอง
+    </button>
+  </div>
+</div>
+
+@if (items.error()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    โหลดรายวิชาในโครงสร้างไม่สำเร็จ
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="รายวิชาในโครงสร้างหลักสูตร">
+    <thead>
+      <tr>
+        @if (!ctxGroupId()) {
+          <th scope="col">กลุ่มวิชา</th>
+        }
+        <th scope="col">รหัสวิชา</th>
+        <th scope="col">ชื่อรายวิชา</th>
+        <th scope="col" class="text-center">หน่วยกิต</th>
+        <th scope="col" class="text-center">ปี</th>
+        <th scope="col">ประเภท</th>
+        <th scope="col">วิชาเอก / สาขา</th>
+        <th scope="col" class="text-center">สถานะ</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (items.isLoading()) {
+        <tr>
+          <td colspan="9" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลด...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (item of rows(); track item.componentGroupId + '-' + item.courseId) {
+          <tr>
+            @if (!ctxGroupId()) {
+              <td>{{ groupLabel(item.componentGroupId) }}</td>
+            }
+            <td class="whitespace-nowrap">{{ codeOf(item) }}</td>
+            <td class="font-medium text-slate-900">
+              {{ item.courseNameTh }}
+              @if (item.courseNameEn) {
+                <span class="block text-xs font-normal text-slate-500">{{
+                  item.courseNameEn
+                }}</span>
+              }
+            </td>
+            <td class="text-center">{{ item.credit }}</td>
+            <td class="text-center">{{ item.courseYear ?? '-' }}</td>
+            <td>
+              <span class="badge badge-blue">{{ typeLabel(item.courseType) }}</span>
+            </td>
+            <td>{{ item.majorMasterNameTh || '-' }}</td>
+            <td class="text-center"><app-status-badge [status]="item.courseStatus" /></td>
+            <td class="text-right">
+              @if (auth.isStaff()) {
+                <button type="button" class="btn btn-danger-soft btn-sm" (click)="remove(item)">
+                  นำออก
+                </button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="9" class="py-10 text-center text-slate-500">ไม่พบข้อมูลตามเงื่อนไขที่ค้นหา</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
