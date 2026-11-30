@@ -19,7 +19,7 @@ import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { CoursePairDialog } from './course-pair-dialog';
-import { CurriculumTransferDialog } from './curriculum-transfer-dialog';
+import { CurriculumTransferDialog, TransferCreatedEvent } from './curriculum-transfer-dialog';
 
 @Component({
   selector: 'app-curriculum-transfer-list',
@@ -64,6 +64,7 @@ export class CurriculumTransferList {
   protected readonly editing = signal<CurriculumTransfer | null>(null);
   protected readonly pairing = signal<CurriculumTransfer | null>(null);
   protected readonly pairOpen = signal(false);
+  protected readonly pairAuto = signal(false);
 
   protected readonly viewerOpen = signal(false);
   protected readonly viewerTitle = signal('');
@@ -84,8 +85,15 @@ export class CurriculumTransferList {
     this.formOpen.set(true);
   }
 
-  protected openPairs(item: CurriculumTransfer): void {
+  protected onCreated(event: TransferCreatedEvent): void {
+    // Open on the next task: the create dialog must finish closing and hand focus back to its
+    // opener first, so the pair dialog returns focus there instead of to <body> (WCAG 2.4.3).
+    setTimeout(() => this.openPairs(event.transfer, event.autoPair));
+  }
+
+  protected openPairs(item: CurriculumTransfer, autoPair = false): void {
     this.pairing.set(item);
+    this.pairAuto.set(autoPair);
     this.pairOpen.set(true);
   }
 

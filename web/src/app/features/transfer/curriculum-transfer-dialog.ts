@@ -28,6 +28,11 @@ import { FORM_A11Y } from '../../shared/ui/form-a11y';
 
 const MAX_BATCH_BYTES = 100 * 1024 * 1024;
 
+export interface TransferCreatedEvent {
+  transfer: CurriculumTransfer;
+  autoPair: boolean;
+}
+
 function differentCurriculums(group: AbstractControl): ValidationErrors | null {
   const oldId = Number(group.get('oldCurriculumId')?.value);
   const newId = Number(group.get('newCurriculumId')?.value);
@@ -42,7 +47,7 @@ function differentCurriculums(group: AbstractControl): ValidationErrors | null {
     <app-modal
       [(open)]="open"
       [heading]="editing() ? 'แก้ไข / เพิ่มเอกสารการเทียบ' : 'เพิ่มเอกสารการเทียบหลักสูตร'"
-      description="หนึ่งคู่หลักสูตรสามารถแนบ PDF ได้หลายไฟล์"
+      description="แนบไฟล์ PDF (ไม่บังคับ) และจับคู่รายวิชาของหลักสูตรเก่า–ใหม่"
     >
       <form id="ct-form" class="space-y-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
         <div>
@@ -85,7 +90,7 @@ function differentCurriculums(group: AbstractControl): ValidationErrors | null {
         </div>
         <div>
           <label class="field-label" for="ct-files"
-            >เอกสารการเทียบหลักสูตร {{ editing() ? '(เพิ่มไฟล์ใหม่)' : '*' }}</label
+            >เอกสารการเทียบหลักสูตร {{ editing() ? '(เพิ่มไฟล์ใหม่)' : '(ไม่บังคับ)' }}</label
           >
           <input
             id="ct-files"
@@ -107,6 +112,24 @@ function differentCurriculums(group: AbstractControl): ValidationErrors | null {
             <p id="ct-files-error" class="field-error" role="alert">{{ fileError() }}</p>
           }
         </div>
+        @if (!editing()) {
+          <div>
+            <label class="flex items-center gap-2 text-sm" for="ct-auto-pair">
+              <input
+                id="ct-auto-pair"
+                type="checkbox"
+                class="h-4 w-4"
+                formControlName="autoPair"
+                aria-describedby="ct-auto-pair-hint"
+              />
+              จับคู่รายวิชาที่เหมือนกันอัตโนมัติ
+            </label>
+            <p id="ct-auto-pair-hint" class="mt-1 text-xs text-slate-500">
+              หลังบันทึกจะเปิดหน้าจับคู่รายวิชาต่อทันที ถ้าติ๊กไว้ระบบจะจับคู่วิชาเดียวกัน / รหัสตรงกัน / ชื่อตรงกันให้
+              แล้วตรวจสอบหรือจับคู่เพิ่มเองได้
+            </p>
+          </div>
+        }
         <div>
           <label class="field-label" for="ct-status">สถานะ</label>
           <select id="ct-status" class="input" formControlName="status">
@@ -141,6 +164,8 @@ export class CurriculumTransferDialog {
   readonly editing = input<CurriculumTransfer | null>(null);
   readonly curriculums = input<Curriculum[]>([]);
   readonly saved = output<void>();
+  /** Emitted after a new comparison is saved, so the parent can open course pairing next. */
+  readonly created = output<TransferCreatedEvent>();
 
   private readonly api = inject(CurriculumTransferApi);
   private readonly toast = inject(ToastService);
@@ -150,6 +175,7 @@ export class CurriculumTransferDialog {
       oldCurriculumId: [0, Validators.min(1)],
       newCurriculumId: [0, Validators.min(1)],
       status: ['ACTIVE'],
+      autoPair: [true],
     },
     { validators: differentCurriculums },
   );
@@ -173,6 +199,7 @@ export class CurriculumTransferDialog {
           oldCurriculumId: item?.oldCurriculumId ?? 0,
           newCurriculumId: item?.newCurriculumId ?? 0,
           status: item?.status ?? 'ACTIVE',
+          autoPair: true,
         });
       });
     });
@@ -194,11 +221,8 @@ export class CurriculumTransferDialog {
   protected async save(): Promise<void> {
     this.submitted.set(true);
     if (this.form.invalid || this.fileError() || this.saving()) return;
+    const isCreate = !this.editing();
     const existingId = this.editing()?.curriculumTransferId ?? this.createdId;
-    if (!existingId && !this.files().length) {
-      this.fileError.set('กรุณาแนบเอกสารการเทียบหลักสูตรอย่างน้อย 1 ไฟล์');
-      return;
-    }
     const v = this.form.getRawValue();
     const payload = {
       oldCurriculumId: Number(v.oldCurriculumId),
@@ -207,14 +231,17 @@ export class CurriculumTransferDialog {
     };
     this.saving.set(true);
     try {
-      const id = existingId
-        ? (await this.api.update(existingId, payload)).curriculumTransferId
-        : (await this.api.create(payload)).curriculumTransferId;
-      this.createdId = this.editing() ? null : id;
-      if (this.files().length) await this.api.uploadFiles(id, this.files());
-      this.toast.success('บันทึกเอกสารการเทียบแล้ว');
+      let transfer = existingId
+        ? await this.api.update(existingId, payload)
+        : await this.api.create(payload);
+      this.createdId = isCreate ? transfer.curriculumTransferId : null;
+      if (this.files().length) {
+        transfer = await this.api.uploadFiles(transfer.curriculumTransferId, this.files());
+      }
+      this.toast.success('บันทึกการเทียบหลักสูตรแล้ว');
       this.saved.emit();
       this.open.set(false);
+      if (isCreate) this.created.emit({ transfer, autoPair: v.autoPair });
     } catch (error) {
       this.toast.error(getApiErrorMessage(error, 'บันทึกข้อมูลไม่สำเร็จ'));
       this.saved.emit();

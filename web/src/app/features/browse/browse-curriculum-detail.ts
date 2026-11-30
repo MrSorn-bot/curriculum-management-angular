@@ -21,6 +21,7 @@ import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
 import { PieChart, PieChartItem, accentColor } from '../../shared/ui/pie-chart';
+import { CoursePairDialog } from '../transfer/course-pair-dialog';
 
 interface GroupView extends ComponentGroup {
   courses: ComponentCourse[];
@@ -37,7 +38,7 @@ interface ComponentView {
 @Component({
   selector: 'app-browse-curriculum-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Breadcrumb, DocumentViewer, Icon, PieChart],
+  imports: [RouterLink, Breadcrumb, DocumentViewer, Icon, PieChart, CoursePairDialog],
   templateUrl: './browse-curriculum-detail.html',
 })
 export class BrowseCurriculumDetail {
@@ -201,6 +202,14 @@ export class BrowseCurriculumDetail {
     this.viewerDocs.set(docs);
     this.viewerPath.set(initial);
     this.viewerOpen.set(true);
+  }
+
+  protected readonly pairOpen = signal(false);
+  protected readonly pairing = signal<CurriculumTransfer | null>(null);
+
+  protected openPairs(t: CurriculumTransfer): void {
+    this.pairing.set(t);
+    this.pairOpen.set(true);
   }
 
   protected openTransferDocs(t: CurriculumTransfer, files: string[], path: string): void {
