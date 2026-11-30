@@ -225,6 +225,18 @@
             } @empty {
               <span class="text-sm text-slate-500">ไม่มีไฟล์แนบ</span>
             }
+            @if (t.transfer.coursePairCount) {
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="openPairs(t.transfer)"
+              >
+                <app-icon name="swap" [size]="14" /> ดูคู่รายวิชา ({{ t.transfer.coursePairCount }})
+                <span class="sr-only"
+                  >{{ t.transfer.oldCurriculumCode }} เทียบ {{ t.transfer.newCurriculumCode }}</span
+                >
+              </button>
+            }
           </div>
         </div>
       }
@@ -238,3 +250,4 @@
   [documents]="viewerDocs()"
   [initialFilePath]="viewerPath()"
 />
+<app-course-pair-dialog [(open)]="pairOpen" [transfer]="pairing()" />

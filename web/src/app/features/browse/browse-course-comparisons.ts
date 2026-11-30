@@ -19,11 +19,12 @@ import {
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
+import { CoursePairDialog } from '../transfer/course-pair-dialog';
 
 @Component({
   selector: 'app-browse-course-comparisons',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Breadcrumb, DocumentViewer, Icon],
+  imports: [FormsModule, Breadcrumb, DocumentViewer, Icon, CoursePairDialog],
   template: `
     <app-breadcrumb
       [items]="[{ label: 'หน้าหลัก', link: '/browse' }, { label: 'เอกสารเทียบหลักสูตร' }]"
@@ -31,7 +32,7 @@ import { Icon } from '../../shared/ui/icon';
     <header class="mb-6">
       <p class="text-sm font-semibold text-brand-700">ข้อมูลการเทียบ</p>
       <h1 class="page-title">เอกสารเทียบหลักสูตร</h1>
-      <p class="page-subtitle">ค้นหาและเปิดดูเอกสารผลการเทียบที่คณะจัดเก็บไว้ในระบบ</p>
+      <p class="page-subtitle">ค้นหาและเปิดดูเอกสารผลการเทียบและคู่รายวิชาที่คณะจัดเก็บไว้ในระบบ</p>
     </header>
 
     <div class="card mb-4 p-4" role="search" aria-label="ค้นหาเอกสารเทียบหลักสูตร">
@@ -116,6 +117,23 @@ import { Icon } from '../../shared/ui/icon';
             } @empty {
               <p class="text-sm text-slate-500">ยังไม่มีไฟล์เอกสาร</p>
             }
+            <div class="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
+              <h2 class="text-sm font-semibold">คู่รายวิชาที่เทียบ ({{ row.item.coursePairCount }} คู่)</h2>
+              @if (row.item.coursePairCount) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  [attr.aria-label]="
+                    'ดูคู่รายวิชา ' + row.item.oldCurriculumCode + ' เทียบ ' + row.item.newCurriculumCode
+                  "
+                  (click)="openPairs(row.item)"
+                >
+                  <app-icon name="swap" [size]="14" /> ดูคู่รายวิชา
+                </button>
+              } @else {
+                <span class="text-sm text-slate-500">ยังไม่มีการจับคู่</span>
+              }
+            </div>
           </article>
         } @empty {
           <p class="card col-span-full p-10 text-center text-slate-500">ไม่พบเอกสารการเทียบหลักสูตร</p>
@@ -129,6 +147,7 @@ import { Icon } from '../../shared/ui/icon';
       [documents]="viewerDocs()"
       [initialFilePath]="viewerPath()"
     />
+    <app-course-pair-dialog [(open)]="pairOpen" [transfer]="pairing()" />
   `,
 })
 export class BrowseCourseComparisons {
@@ -169,6 +188,14 @@ export class BrowseCourseComparisons {
   protected readonly viewerTitle = signal('');
   protected readonly viewerDocs = signal<DocumentItem[]>([]);
   protected readonly viewerPath = signal<string | null>(null);
+
+  protected readonly pairOpen = signal(false);
+  protected readonly pairing = signal<CurriculumTransfer | null>(null);
+
+  protected openPairs(item: CurriculumTransfer): void {
+    this.pairing.set(item);
+    this.pairOpen.set(true);
+  }
 
   protected open(item: CurriculumTransfer, files: string[], path: string | null): void {
     this.viewerTitle.set(`เอกสารเทียบหลักสูตร: ${item.oldCurriculumCode} → ${item.newCurriculumCode}`);
