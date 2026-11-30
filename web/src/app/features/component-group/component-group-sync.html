@@ -1,0 +1,177 @@
+<app-breadcrumb
+  [items]="[{ label: 'ระบบจัดการหลักสูตร', link: '/curriculums' }, { label: 'ซิงก์หมวดวิชาให้สาขา' }]"
+/>
+
+<header class="mb-6">
+  <h1 class="page-title">ซิงก์หมวดวิชาให้สาขา</h1>
+  <p class="page-subtitle">เลือกหมวดวิชาหนึ่งรายการ แล้วเลือกหลักสูตรทั้งหมดหรือเลือกเฉพาะบางสาขา</p>
+</header>
+
+<div class="card mb-4 max-w-xl p-4">
+  <label class="field-label" for="sync-type">หมวดวิชา</label>
+  <select
+    id="sync-type"
+    class="input"
+    [disabled]="componentTypes.isLoading()"
+    [ngModel]="componentTypeId() ?? ''"
+    (ngModelChange)="selectType($event)"
+  >
+    <option value="">-- เลือกหมวดวิชา --</option>
+    @for (t of componentTypes.value() ?? []; track t.componentTypeId) {
+      <option [value]="t.componentTypeId">{{ t.componentTypeNameTh }}</option>
+    }
+  </select>
+</div>
+
+@if (preview.isLoading()) {
+  <p class="text-slate-500">กำลังเตรียมข้อมูล...</p>
+}
+@if (previewError() || syncError()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ syncError() || previewError() }}
+  </p>
+}
+
+@if (preview.value(); as p) {
+  <div class="grid gap-4 lg:grid-cols-[20rem_1fr]">
+    <article class="card p-4">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="font-semibold">กลุ่มวิชาที่จะถูกซิงก์</h2>
+        <span class="badge badge-blue">{{ p.groupTypes.length }} กลุ่ม</span>
+      </div>
+      <p class="mb-3 text-sm text-slate-600">หมวดวิชา: {{ p.componentTypeNameTh }}</p>
+      <ul class="space-y-2">
+        @for (g of p.groupTypes; track g.groupTypeId) {
+          <li class="rounded-lg border border-slate-200 px-3 py-2">
+            <strong class="block text-sm">{{ g.groupTypeNameTh }}</strong>
+            <small class="text-slate-500"
+              >ลำดับ {{ g.sortOrder }} · หน่วยกิตเริ่มต้น {{ defaultCredits }}</small
+            >
+          </li>
+        }
+      </ul>
+    </article>
+
+    <article class="card p-4">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-semibold">เลือกหลักสูตรและสาขาปลายทาง</h2>
+          <p class="text-sm text-slate-600">ติ๊กชื่อหลักสูตรเพื่อเลือกทุกสาขาที่อยู่ภายใต้หลักสูตรนั้น</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge-blue">เลือก {{ selectedMajorIds().size }} สาขา</span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="allSelected()"
+            (click)="selectAll()"
+          >
+            เลือกทั้งหมด
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [disabled]="!selectedMajorIds().size"
+            (click)="clearAll()"
+          >
+            ล้างที่เลือก
+          </button>
+        </div>
+      </div>
+
+      @for (c of curriculums(); track c.curriculumId) {
+        <section class="mb-3 rounded-xl border border-slate-200 p-3">
+          <label class="flex items-center gap-2">
+            <input
+              type="checkbox"
+              class="h-4 w-4"
+              [checked]="c.checked"
+              [indeterminate]="c.indeterminate"
+              [disabled]="!c.majors.length"
+              (change)="toggleCurriculum(c, $any($event.target).checked)"
+            />
+            <strong>{{ c.curriculumCode }} — {{ c.curriculumNameTh }}</strong>
+            <small class="text-slate-500">{{ c.majors.length }} สาขา</small>
+          </label>
+          @if (c.majors.length) {
+            <div class="mt-2 grid gap-1 pl-6 sm:grid-cols-2">
+              @for (m of c.majors; track m.majorId) {
+                <label class="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4"
+                    [checked]="isSelected(m.majorId)"
+                    (change)="toggleMajor(m.majorId, $any($event.target).checked)"
+                  />
+                  {{ m.majorNameTh }}
+                </label>
+              }
+            </div>
+          } @else {
+            <p class="mt-1 pl-6 text-sm text-slate-500">หลักสูตรนี้ยังไม่มีสาขา จึงไม่สามารถเลือกได้</p>
+          }
+        </section>
+      } @empty {
+        <p class="py-6 text-center text-slate-500">ไม่พบหลักสูตรที่มีสถานะใช้งาน</p>
+      }
+    </article>
+  </div>
+
+  <div class="card mt-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <label class="flex items-start gap-2">
+      <input type="checkbox" class="mt-1 h-4 w-4" [(ngModel)]="overwrite" />
+      <span>
+        <strong class="block">เขียนทับรายการเดิม</strong>
+        <small class="text-slate-600">หากไม่เลือก ระบบจะข้ามกลุ่มวิชาที่สาขานั้นมีอยู่แล้ว</small>
+      </span>
+    </label>
+    <div class="flex items-center gap-3">
+      <span class="text-sm text-slate-600"
+        >สูงสุด <strong>{{ maxItems() }}</strong> รายการ</span
+      >
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="syncing() || !selectedMajorIds().size"
+        (click)="sync()"
+      >
+        {{ syncing() ? 'กำลังซิงก์...' : 'ซิงก์หมวดวิชาให้สาขา' }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (result(); as r) {
+  <section class="card mt-4 p-4" aria-live="polite">
+    <h2 class="mb-3 font-semibold">ผลการซิงก์</h2>
+    <div class="grid gap-3 sm:grid-cols-4">
+      <div class="rounded-lg bg-green-50 p-3">
+        <strong class="block text-2xl text-green-800">{{ r.createdCount }}</strong>สร้างใหม่
+      </div>
+      <div class="rounded-lg bg-slate-100 p-3">
+        <strong class="block text-2xl">{{ r.skippedCount }}</strong>ข้ามรายการเดิม
+      </div>
+      <div class="rounded-lg bg-blue-50 p-3">
+        <strong class="block text-2xl text-blue-800">{{ r.updatedCount }}</strong>อัปเดต
+      </div>
+      <div class="rounded-lg bg-red-50 p-3">
+        <strong class="block text-2xl text-red-800">{{ r.errors.length }}</strong>ข้อผิดพลาด
+      </div>
+    </div>
+    @if (r.messages.length) {
+      <h3 class="mt-4 font-medium">รายละเอียดการข้ามและปรับลำดับ</h3>
+      <ul class="mt-1 list-disc pl-6 text-sm text-slate-700">
+        @for (m of r.messages; track $index) {
+          <li>{{ m }}</li>
+        }
+      </ul>
+    }
+    @if (r.errors.length) {
+      <ul class="mt-3 list-disc pl-6 text-sm text-red-800">
+        @for (m of r.errors; track $index) {
+          <li>{{ m }}</li>
+        }
+      </ul>
+    }
+  </section>
+}

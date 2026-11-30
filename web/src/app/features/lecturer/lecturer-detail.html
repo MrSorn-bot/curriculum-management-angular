@@ -1,0 +1,262 @@
+<button type="button" class="btn btn-ghost mb-4" (click)="back()">← กลับ</button>
+
+@if (lecturer.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (lecturer.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลอาจารย์ได้
+  </p>
+} @else if (lecturer.value(); as l) {
+  <header class="card mb-5 flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
+    <app-avatar [imagePath]="l.imagePath" [name]="l.lecturerNameTh" [size]="96" />
+    <div class="min-w-0 flex-1">
+      <p class="text-sm font-semibold text-brand-700">อาจารย์</p>
+      <h1 class="page-title">{{ fullName() }}</h1>
+      <p class="text-slate-600">{{ l.lecturerNameEn || '' }}</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <label class="btn btn-secondary btn-sm" [class.opacity-50]="imageSaving()">
+          {{ imageSaving() ? 'กำลังบันทึก...' : l.imagePath ? 'เปลี่ยนรูป' : 'เพิ่มรูป (ไม่บังคับ)' }}
+          <input
+            type="file"
+            class="sr-only"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            [disabled]="imageSaving()"
+            (change)="onImageSelected($event)"
+          />
+        </label>
+        @if (l.imagePath) {
+          <button
+            type="button"
+            class="btn btn-danger-soft btn-sm"
+            [disabled]="imageSaving()"
+            (click)="removeImage()"
+          >
+            ลบรูป
+          </button>
+        }
+        <button type="button" class="btn btn-secondary btn-sm" (click)="openGeneral()">
+          แก้ไขข้อมูลทั่วไป
+        </button>
+      </div>
+    </div>
+    <app-status-badge [status]="l.status" />
+  </header>
+
+  <div class="grid gap-5 lg:grid-cols-2">
+    <section class="card p-5" aria-labelledby="ld-general">
+      <h2 id="ld-general" class="mb-3 font-semibold">ข้อมูลทั่วไป</h2>
+      <dl class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <dt class="text-sm text-slate-600">ตำแหน่ง</dt>
+          <dd>{{ l.position || '-' }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-slate-600">ตำแหน่งทางวิชาการ</dt>
+          <dd>{{ l.academicRank || '-' }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-slate-600">อีเมล</dt>
+          <dd class="break-all">{{ l.email || '-' }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-slate-600">โทรศัพท์</dt>
+          <dd>{{ l.phone || '-' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="card p-5" aria-labelledby="ld-roles">
+      <h2 id="ld-roles" class="mb-3 font-semibold">วิชาเอกและบทบาท</h2>
+      @for (r of l.majorRoles; track r.lecturerMajorRoleId) {
+        <article class="mb-2 rounded-lg border border-slate-200 p-3">
+          <a
+            class="link font-semibold"
+            [routerLink]="['/curriculums', r.curriculumId, 'majors', r.majorId, 'lecturers']"
+            >{{ r.majorNameTh }}</a
+          >
+          <p class="text-sm text-slate-600">{{ r.curriculumNameTh }}</p>
+          <p class="text-sm">{{ r.roleType }} · ตั้งแต่ {{ formatDate(r.startDate) }}</p>
+        </article>
+      } @empty {
+        <p class="text-slate-500">ยังไม่มีวิชาเอกที่เกี่ยวข้อง</p>
+      }
+    </section>
+  </div>
+
+  <section class="card mt-5 p-5" aria-labelledby="ld-quals">
+    <div class="mb-3 flex items-center justify-between">
+      <h2 id="ld-quals" class="font-semibold">คุณวุฒิการศึกษา</h2>
+      <button type="button" class="btn btn-primary btn-sm" (click)="openQualification(null)">
+        + เพิ่มคุณวุฒิ
+      </button>
+    </div>
+    @for (q of l.qualifications; track q.qualificationId) {
+      <article
+        class="mb-2 flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div>
+          <h3 class="font-medium">{{ q.degreeLevel }} — {{ q.degreeNameTh }}</h3>
+          <p class="text-sm text-slate-600">
+            {{ q.majorFieldTh || '-' }} · {{ q.universityNameTh || '-' }} · {{ q.graduationYear }}
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <button
+            [attr.aria-label]="'แก้ไข ' + q.degreeNameTh"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            (click)="openQualification(q)"
+          >
+            แก้ไข
+          </button>
+          <button
+            [attr.aria-label]="'ลบ ' + q.degreeNameTh"
+            type="button"
+            class="btn btn-danger-soft btn-sm"
+            (click)="removeQualification(q)"
+          >
+            ลบ
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p class="text-slate-500">ยังไม่มีข้อมูลคุณวุฒิ</p>
+    }
+  </section>
+}
+
+<app-modal [(open)]="generalOpen" heading="แก้ไขข้อมูลอาจารย์">
+  <form
+    id="ld-general-form"
+    class="grid gap-3 sm:grid-cols-2"
+    [formGroup]="generalForm"
+    (ngSubmit)="saveGeneral()"
+    novalidate
+  >
+    <div>
+      <label class="field-label" for="ldg-prefix">คำนำหน้า</label
+      ><input id="ldg-prefix" class="input" formControlName="prefixTh" />
+    </div>
+    <div>
+      <label class="field-label" for="ldg-name">ชื่อภาษาไทย *</label>
+      <input id="ldg-name" class="input" formControlName="lecturerNameTh" />
+      <app-field-error [control]="generalForm.controls.lecturerNameTh" [submitted]="submitted()"
+        >กรุณากรอกชื่อภาษาไทย</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="ldg-name-en">ชื่อภาษาอังกฤษ</label
+      ><input id="ldg-name-en" class="input" formControlName="lecturerNameEn" />
+    </div>
+    <div>
+      <label class="field-label" for="ldg-pos">ตำแหน่ง</label
+      ><input id="ldg-pos" class="input" formControlName="position" />
+    </div>
+    <div>
+      <label class="field-label" for="ldg-rank">ตำแหน่งทางวิชาการ</label>
+      <select id="ldg-rank" class="input" formControlName="academicRank">
+        <option value="">-</option>
+        @for (r of ranks; track r) {
+          <option [value]="r">{{ r }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="ldg-email">อีเมล</label>
+      <input id="ldg-email" class="input" type="email" formControlName="email" />
+      <app-field-error [control]="generalForm.controls.email" [submitted]="submitted()"
+        >อีเมลไม่ถูกต้อง</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="ldg-phone">โทรศัพท์</label
+      ><input id="ldg-phone" class="input" type="tel" formControlName="phone" />
+    </div>
+    <div>
+      <label class="field-label" for="ldg-status">สถานะ</label>
+      <select id="ldg-status" class="input" formControlName="status">
+        <option value="ACTIVE">ใช้งาน</option>
+        <option value="INACTIVE">ไม่ใช้งาน</option>
+      </select>
+    </div>
+  </form>
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="generalOpen.set(false)">ยกเลิก</button>
+    <button
+      type="submit"
+      form="ld-general-form"
+      class="btn btn-primary"
+      [attr.aria-disabled]="saving()"
+    >
+      บันทึก
+    </button>
+  </ng-container>
+</app-modal>
+
+<app-modal [(open)]="qualificationOpen" [heading]="editingQualification() ? 'แก้ไขคุณวุฒิ' : 'เพิ่มคุณวุฒิ'">
+  <form
+    id="ld-qual-form"
+    class="grid gap-3 sm:grid-cols-2"
+    [formGroup]="qualificationForm"
+    (ngSubmit)="saveQualification()"
+    novalidate
+  >
+    <div>
+      <label class="field-label" for="ldq-level">ระดับวุฒิ *</label>
+      <input id="ldq-level" class="input" list="ldq-levels" formControlName="degreeLevel" />
+      <datalist id="ldq-levels">
+        <option value="ปริญญาตรี"></option>
+        <option value="ปริญญาโท"></option>
+        <option value="ปริญญาเอก"></option>
+      </datalist>
+      <app-field-error [control]="qualificationForm.controls.degreeLevel" [submitted]="submitted()"
+        >กรุณาระบุระดับวุฒิ</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="ldq-name">ชื่อปริญญาภาษาไทย *</label>
+      <input id="ldq-name" class="input" formControlName="degreeNameTh" />
+      <app-field-error [control]="qualificationForm.controls.degreeNameTh" [submitted]="submitted()"
+        >กรุณากรอกชื่อปริญญา</app-field-error
+      >
+    </div>
+    <div>
+      <label class="field-label" for="ldq-name-en">ชื่อปริญญาภาษาอังกฤษ</label
+      ><input id="ldq-name-en" class="input" formControlName="degreeNameEn" />
+    </div>
+    <div>
+      <label class="field-label" for="ldq-field">สาขาวิชา</label
+      ><input id="ldq-field" class="input" formControlName="majorFieldTh" />
+    </div>
+    <div>
+      <label class="field-label" for="ldq-uni">สถาบัน</label
+      ><input id="ldq-uni" class="input" formControlName="universityNameTh" />
+    </div>
+    <div>
+      <label class="field-label" for="ldq-year">ปีที่สำเร็จ (พ.ศ.) *</label>
+      <input id="ldq-year" class="input" type="number" formControlName="graduationYear" />
+      <app-field-error
+        [control]="qualificationForm.controls.graduationYear"
+        [submitted]="submitted()"
+        >ปีไม่ถูกต้อง</app-field-error
+      >
+    </div>
+    <div class="sm:col-span-2">
+      <label class="field-label" for="ldq-remark">หมายเหตุ</label
+      ><input id="ldq-remark" class="input" formControlName="remark" />
+    </div>
+  </form>
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="qualificationOpen.set(false)">
+      ยกเลิก
+    </button>
+    <button
+      type="submit"
+      form="ld-qual-form"
+      class="btn btn-primary"
+      [attr.aria-disabled]="saving()"
+    >
+      บันทึก
+    </button>
+  </ng-container>
+</app-modal>

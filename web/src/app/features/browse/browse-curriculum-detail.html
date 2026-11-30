@@ -1,0 +1,240 @@
+<app-breadcrumb
+  [items]="[
+    { label: 'หน้าหลัก', link: '/browse' },
+    { label: 'หลักสูตร', link: '/browse/curriculums' },
+    { label: curriculum()?.curriculumNameTh ?? 'รายละเอียด' },
+  ]"
+/>
+
+@if (base.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (base.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดรายละเอียดหลักสูตรได้
+  </p>
+} @else if (curriculum(); as c) {
+  <header class="card mb-5 p-6">
+    <span class="text-sm font-semibold text-brand-700">{{ c.curriculumCode }}</span>
+    <h1 class="page-title">{{ c.curriculumNameTh }}</h1>
+    <p class="text-slate-600">{{ c.curriculumNameEn }}</p>
+    <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <dt class="text-slate-600">ปีหลักสูตร / เริ่มใช้</dt>
+        <dd class="font-medium">พ.ศ. {{ c.curriculumYear }} / {{ c.startAcademicYear }}</dd>
+      </div>
+      <div>
+        <dt class="text-slate-600">ระดับ</dt>
+        <dd class="font-medium">{{ levelLabel(c.degreeLevel) }}</dd>
+      </div>
+      <div>
+        <dt class="text-slate-600">ชื่อปริญญา</dt>
+        <dd class="font-medium">{{ c.degreeNameTh || '-' }} ({{ c.degreeAbbrTh || '-' }})</dd>
+      </div>
+      <div>
+        <dt class="text-slate-600">สภามหาวิทยาลัยเห็นชอบ</dt>
+        <dd class="font-medium">{{ formatDate(c.councilApprovalDate) }}</dd>
+      </div>
+    </dl>
+    @if (c.description) {
+      <p class="mt-4 whitespace-pre-line text-sm text-slate-700">{{ c.description }}</p>
+    }
+  </header>
+
+  @if (!majors().length) {
+    <p class="card p-10 text-center text-slate-500">หลักสูตรนี้ยังไม่มีวิชาเอก / สาขา</p>
+  } @else {
+    <nav class="mb-5 flex flex-wrap gap-2" aria-label="เลือกวิชาเอก / สาขา">
+      @for (m of majors(); track m.majorId) {
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="selectedMajor()?.majorId === m.majorId"
+          [class.btn-secondary]="selectedMajor()?.majorId !== m.majorId"
+          [attr.aria-pressed]="selectedMajor()?.majorId === m.majorId"
+          (click)="selectMajor(m.majorId)"
+        >
+          {{ m.majorNameTh }}
+        </button>
+      }
+    </nav>
+
+    @if (selectedMajor(); as m) {
+      <div class="mb-5 grid gap-5 lg:grid-cols-[1fr_24rem]">
+        <section class="card p-5" aria-labelledby="bcd-major">
+          <h2 id="bcd-major" class="text-lg font-semibold">{{ m.majorNameTh }}</h2>
+          <p class="text-sm text-slate-600">{{ m.majorNameEn }}</p>
+          <p class="mt-2 text-sm">
+            หน่วยกิตรวมไม่น้อยกว่า <strong>{{ m.minTotalCredits }}</strong> หน่วยกิต
+          </p>
+          @if (m.description) {
+            <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{ m.description }}</p>
+          }
+          @if (majorDocs().length) {
+            <div class="mt-4 flex flex-wrap gap-2">
+              @for (d of majorDocs(); track d.filePath) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="openDocs('เอกสารสาขาวิชา: ' + m.majorNameTh, majorDocs(), d.filePath)"
+                >
+                  <app-icon name="file" [size]="14" /> {{ d.categoryLabel }}:
+                  {{ fileName(d.filePath) }}
+                </button>
+              }
+            </div>
+          }
+        </section>
+        <section class="card p-5" aria-labelledby="bcd-chart">
+          <h2 id="bcd-chart" class="mb-3 font-semibold">สัดส่วนหน่วยกิตตามหมวดวิชา</h2>
+          @if (chartItems().length) {
+            <app-pie-chart [items]="chartItems()" />
+          } @else {
+            <p class="text-sm text-slate-500">ยังไม่มีข้อมูลหน่วยกิต</p>
+          }
+        </section>
+      </div>
+
+      <section aria-labelledby="bcd-structure">
+        <h2 id="bcd-structure" class="mb-3 text-lg font-semibold">โครงสร้างหลักสูตร</h2>
+        @if (structure.isLoading()) {
+          <p class="card p-8 text-center text-slate-500" role="status">กำลังโหลดโครงสร้าง...</p>
+        } @else if (structure.error()) {
+          <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+            ไม่สามารถโหลดโครงสร้างหลักสูตรของสาขานี้ได้
+          </p>
+        } @else {
+          @for (comp of components(); track comp.name; let ci = $index) {
+            <article
+              class="card mb-3 overflow-hidden border-l-4"
+              [style.border-left-color]="comp.color"
+            >
+              <h3>
+                <button
+                  type="button"
+                  class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
+                  [attr.aria-expanded]="isOpen('c:' + comp.name) || (ci === 0 && !expanded().size)"
+                  [attr.aria-controls]="'comp-panel-' + ci"
+                  (click)="toggle('c:' + comp.name)"
+                >
+                  <span class="font-semibold">{{ comp.name }}</span>
+                  <span class="flex items-center gap-2 text-sm text-slate-600">
+                    ไม่น้อยกว่า {{ comp.minCredits }} หน่วยกิต
+                    <app-icon name="chevron-down" [size]="16" />
+                  </span>
+                </button>
+              </h3>
+              @if (isOpen('c:' + comp.name) || (ci === 0 && !expanded().size)) {
+                <div
+                  [id]="'comp-panel-' + ci"
+                  class="space-y-2 border-t border-slate-100 px-5 py-4"
+                >
+                  @for (g of comp.groups; track g.componentGroupId) {
+                    <div class="rounded-lg border border-slate-200">
+                      <button
+                        type="button"
+                        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                        [attr.aria-expanded]="isOpen('g:' + g.componentGroupId)"
+                        [attr.aria-controls]="'group-panel-' + g.componentGroupId"
+                        (click)="toggle('g:' + g.componentGroupId)"
+                      >
+                        <span class="font-medium">{{ g.groupTypeNameTh }}</span>
+                        <span class="text-sm text-slate-600"
+                          >{{ g.minCredits }} นก. · {{ g.courses.length }} วิชา</span
+                        >
+                      </button>
+                      @if (isOpen('g:' + g.componentGroupId)) {
+                        <div
+                          [id]="'group-panel-' + g.componentGroupId"
+                          class="border-t border-slate-100 p-3"
+                        >
+                          @if (g.isFreeElective) {
+                            <p class="text-sm text-slate-600">เลือกเรียนรายวิชาใดก็ได้ในมหาวิทยาลัย</p>
+                          } @else if (!g.courses.length) {
+                            <p class="text-sm text-slate-500">ยังไม่มีรายวิชาในกลุ่มนี้</p>
+                          } @else {
+                            <div class="table-wrap">
+                              <table class="table" aria-label="รายวิชาในกลุ่ม">
+                                <thead>
+                                  <tr>
+                                    <th scope="col">รหัสวิชา</th>
+                                    <th scope="col">ชื่อรายวิชา</th>
+                                    <th scope="col" class="text-center">หน่วยกิต</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  @for (c of g.courses; track c.courseId) {
+                                    <tr>
+                                      <td class="whitespace-nowrap">{{ codeOf(c) }}</td>
+                                      <td>
+                                        <a
+                                          class="link"
+                                          [routerLink]="['/browse/courses', c.courseId]"
+                                          >{{ c.courseNameTh }}</a
+                                        >
+                                        <span class="block text-xs text-slate-500">{{
+                                          c.courseNameEn
+                                        }}</span>
+                                      </td>
+                                      <td class="text-center whitespace-nowrap">
+                                        {{ c.credit }}({{ c.lectureHours }}-{{ c.practiceHours }}-{{
+                                          c.selfStudyHours
+                                        }})
+                                      </td>
+                                    </tr>
+                                  }
+                                </tbody>
+                              </table>
+                            </div>
+                            <p class="mt-2 text-right text-xs text-slate-600">
+                              รวม {{ g.courseCredits }} หน่วยกิตในกลุ่ม
+                            </p>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </article>
+          } @empty {
+            <p class="card p-8 text-center text-slate-500">ยังไม่มีโครงสร้างหลักสูตรสำหรับสาขานี้</p>
+          }
+        }
+      </section>
+    }
+  }
+
+  @if (transferDocs().length) {
+    <section class="card mt-5 p-5" aria-labelledby="bcd-transfers">
+      <h2 id="bcd-transfers" class="mb-3 font-semibold">เอกสารเทียบหลักสูตรที่เกี่ยวข้อง</h2>
+      @for (t of transferDocs(); track t.transfer.curriculumTransferId) {
+        <div class="mb-3">
+          <p class="text-sm font-medium">
+            {{ t.transfer.oldCurriculumCode }} ({{ t.transfer.oldCurriculumYear }}) →
+            {{ t.transfer.newCurriculumCode }} ({{ t.transfer.newCurriculumYear }})
+          </p>
+          <div class="mt-1 flex flex-wrap gap-2">
+            @for (f of t.files; track f) {
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="openTransferDocs(t.transfer, t.files, f)"
+              >
+                <app-icon name="eye" [size]="14" /> {{ fileName(f) }}
+              </button>
+            } @empty {
+              <span class="text-sm text-slate-500">ไม่มีไฟล์แนบ</span>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+}
+
+<app-document-viewer
+  [(open)]="viewerOpen"
+  [heading]="viewerTitle()"
+  [documents]="viewerDocs()"
+  [initialFilePath]="viewerPath()"
+/>

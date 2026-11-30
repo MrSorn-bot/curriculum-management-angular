@@ -1,0 +1,150 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">ข้อมูลตั้งต้น</p>
+    <h1 class="page-title">หมวดวิชา</h1>
+    <p class="page-subtitle">หมวดวิชาในโครงสร้างหลักสูตร และกลุ่มวิชาภายในแต่ละหมวด</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a class="btn btn-secondary" routerLink="/component-groups/sync"
+      ><app-icon name="refresh" [size]="16" /> ซิงก์หมวดวิชาให้สาขา</a
+    >
+    <button type="button" class="btn btn-primary" (click)="openDialog(null)">
+      <app-icon name="plus" [size]="16" /> เพิ่มหมวดวิชา
+    </button>
+  </div>
+</div>
+
+<div class="card mb-4 p-4">
+  <label class="field-label" for="ct-search">ค้นหาหมวดวิชา</label>
+  <input id="ct-search" class="input" type="search" [(ngModel)]="search" />
+  <span class="sr-only" role="status">พบ {{ (items.value() ?? []).length }} รายการ</span>
+</div>
+
+@if (items.error()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    โหลดข้อมูลหมวดวิชาไม่สำเร็จ
+  </p>
+}
+
+<div class="table-wrap">
+  <table class="table" aria-label="หมวดวิชา">
+    <thead>
+      <tr>
+        <th scope="col" class="w-20 text-center">ลำดับ</th>
+        <th scope="col">ชื่อหมวดวิชา</th>
+        <th scope="col" class="text-center">อนุญาตคัดลอก</th>
+        <th scope="col" class="text-center">วิชาเลือกเสรี</th>
+        <th scope="col" class="text-right">จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (items.isLoading()) {
+        <tr>
+          <td colspan="5" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (t of items.value() ?? []; track t.componentTypeId) {
+          <tr>
+            <td class="text-center">{{ t.sortOrder }}</td>
+            <td class="font-medium text-slate-900">{{ t.componentTypeNameTh }}</td>
+            <td class="text-center">
+              <span
+                class="badge"
+                [class.badge-green]="t.isCopyAllowed"
+                [class.badge-gray]="!t.isCopyAllowed"
+                >{{ t.isCopyAllowed ? 'ได้' : 'ไม่ได้' }}</span
+              >
+            </td>
+            <td class="text-center">
+              @if (t.isFreeElective) {
+                <span class="badge badge-amber">เลือกเสรี</span>
+              } @else {
+                <span class="text-slate-500">-</span>
+              }
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                <a
+                  class="btn btn-primary btn-sm"
+                  [routerLink]="['/component-types', t.componentTypeId, 'group-types']"
+                  >จัดการกลุ่มวิชา</a
+                >
+                <button
+                  [attr.aria-label]="'แก้ไข ' + t.componentTypeNameTh"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="openDialog(t)"
+                >
+                  แก้ไข
+                </button>
+                <button
+                  [attr.aria-label]="'ลบ ' + t.componentTypeNameTh"
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  (click)="remove(t)"
+                >
+                  ลบ
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal [(open)]="dialogOpen" [heading]="editing() ? 'แก้ไขหมวดวิชา' : 'เพิ่มหมวดวิชา'" size="sm">
+  <form id="ct-form" class="space-y-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div>
+      <label class="field-label" for="ct-name">ชื่อหมวดวิชา *</label>
+      <input id="ct-name" class="input" formControlName="componentTypeNameTh" />
+      <app-field-error [control]="form.controls.componentTypeNameTh" [submitted]="submitted()"
+        >กรุณากรอกชื่อหมวดวิชา</app-field-error
+      >
+    </div>
+    @if (editing()) {
+      <div>
+        <label class="field-label" for="ct-order">ลำดับ</label>
+        <select id="ct-order" class="input" formControlName="sortOrder">
+          @for (o of orderOptions(); track o) {
+            <option [ngValue]="o">{{ o }}</option>
+          }
+        </select>
+      </div>
+    }
+    <label class="flex items-start gap-2">
+      <input type="checkbox" class="mt-1 h-4 w-4" formControlName="isCopyAllowed" />
+      <span
+        ><strong class="block text-sm">อนุญาตให้คัดลอก</strong
+        ><small class="text-slate-600">กลุ่มในหมวดนี้คัดลอกระหว่างวิชาเอกได้</small></span
+      >
+    </label>
+    <label class="flex items-start gap-2">
+      <input type="checkbox" class="mt-1 h-4 w-4" formControlName="isFreeElective" />
+      <span
+        ><strong class="block text-sm">หมวดวิชาเลือกเสรี</strong
+        ><small class="text-slate-600">ไม่ต้องกำหนดรายวิชาล่วงหน้า</small></span
+      >
+    </label>
+  </form>
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="saving()"
+      (click)="dialogOpen.set(false)"
+    >
+      ยกเลิก
+    </button>
+    <button type="submit" form="ct-form" class="btn btn-primary" [attr.aria-disabled]="saving()">
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+    </button>
+  </ng-container>
+</app-modal>

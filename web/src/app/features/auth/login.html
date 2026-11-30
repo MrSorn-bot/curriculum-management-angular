@@ -1,0 +1,56 @@
+<app-auth-card heading="เข้าสู่ระบบ" subheading="ระบบบริหารหลักสูตรและรายวิชา">
+  <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div>
+      <label class="field-label" for="login-user">อีเมลหรือชื่อผู้ใช้</label>
+      <input
+        id="login-user"
+        class="input"
+        type="text"
+        autocomplete="username"
+        formControlName="userNameOrEmail"
+        [class.input-invalid]="showError('userNameOrEmail')"
+      />
+      @if (showError('userNameOrEmail')) {
+        <p id="login-user-error" class="field-error">กรุณากรอกอีเมลหรือชื่อผู้ใช้</p>
+      }
+    </div>
+    <div>
+      <label class="field-label" for="login-password">รหัสผ่าน</label>
+      <input
+        id="login-password"
+        class="input"
+        type="password"
+        autocomplete="current-password"
+        formControlName="password"
+        [class.input-invalid]="showError('password')"
+      />
+      @if (showError('password')) {
+        <p id="login-password-error" class="field-error">กรุณากรอกรหัสผ่าน</p>
+      }
+    </div>
+    <label class="flex items-center gap-2 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        class="h-4 w-4 rounded border-slate-500"
+        formControlName="rememberMe"
+      />
+      จดจำฉัน
+    </label>
+
+    @if (errorMessage()) {
+      <p
+        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+        role="alert"
+      >
+        {{ errorMessage() }}
+      </p>
+    }
+
+    <button type="submit" class="btn btn-primary w-full" [attr.aria-disabled]="auth.loading()">
+      {{ auth.loading() ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ' }}
+    </button>
+  </form>
+  <p class="mt-6 text-center text-sm text-slate-600">
+    ยังไม่มีบัญชี? <a routerLink="/register" class="link">สมัครสมาชิก</a>
+  </p>
+</app-auth-card>

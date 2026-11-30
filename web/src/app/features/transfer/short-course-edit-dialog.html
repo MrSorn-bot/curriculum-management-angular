@@ -1,0 +1,129 @@
+<app-modal
+  [(open)]="open"
+  [heading]="courseId() ? 'แก้ไขหลักสูตรระยะสั้น' : 'เพิ่มหลักสูตรระยะสั้น'"
+  size="lg"
+>
+  @if (loading()) {
+    <p class="py-10 text-center text-slate-500" role="status">กำลังโหลด...</p>
+  } @else {
+    <form
+      id="sc-form"
+      class="grid gap-4 md:grid-cols-2"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      novalidate
+    >
+      <div>
+        <label class="field-label" for="sc-master">วิชาเอก / สาขาผู้รับผิดชอบ *</label>
+        <select
+          id="sc-master"
+          class="input"
+          formControlName="majorMasterId"
+          (change)="changeMaster()"
+        >
+          <option [ngValue]="0">-- เลือก --</option>
+          @for (m of masters(); track m.majorMasterId) {
+            <option [ngValue]="m.majorMasterId">{{ m.nameTh }}</option>
+          }
+        </select>
+        <app-field-error [control]="form.controls.majorMasterId" [submitted]="submitted()"
+          >กรุณาเลือกวิชาเอก / สาขา</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="sc-category">ประเภทรายวิชา *</label>
+        <select id="sc-category" class="input" formControlName="courseCategoryId">
+          <option [ngValue]="0">-- เลือก --</option>
+          @for (c of categories(); track c.courseCategoryId) {
+            <option [ngValue]="c.courseCategoryId">{{ c.nameTh }}</option>
+          }
+        </select>
+        <app-field-error [control]="form.controls.courseCategoryId" [submitted]="submitted()"
+          >กรุณาเลือกประเภทรายวิชา</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="sc-code">รหัสหลักสูตรระยะสั้น *</label>
+        <input id="sc-code" class="input" formControlName="courseCode" />
+        <app-field-error [control]="form.controls.courseCode" [submitted]="submitted()"
+          >กรุณากรอกรหัส (ห้ามใช้ 0, 1 หรือ 2 เป็นเลขชั่วคราว)</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="sc-year">ปีหลักสูตร (พ.ศ.) *</label>
+        <input id="sc-year" class="input" type="number" formControlName="courseYear" />
+        <app-field-error [control]="form.controls.courseYear" [submitted]="submitted()"
+          >ปีต้องอยู่ระหว่าง 2400-2700</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="sc-name-th">ชื่อภาษาไทย *</label>
+        <input id="sc-name-th" class="input" formControlName="courseNameTh" />
+        <app-field-error [control]="form.controls.courseNameTh" [submitted]="submitted()"
+          >กรุณากรอกชื่อภาษาไทย</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="sc-name-en">ชื่อภาษาอังกฤษ</label>
+        <input id="sc-name-en" class="input" formControlName="courseNameEn" />
+      </div>
+      <fieldset
+        class="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-3 md:col-span-2"
+      >
+        <legend class="px-1 text-sm font-semibold">จำนวนชั่วโมง</legend>
+        <div>
+          <label class="field-label" for="sc-lec">ทฤษฎี</label
+          ><input id="sc-lec" class="input" type="number" min="0" formControlName="lectureHours" />
+        </div>
+        <div>
+          <label class="field-label" for="sc-prac">ปฏิบัติ</label
+          ><input
+            id="sc-prac"
+            class="input"
+            type="number"
+            min="0"
+            formControlName="practiceHours"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="sc-self">ศึกษาด้วยตนเอง</label
+          ><input
+            id="sc-self"
+            class="input"
+            type="number"
+            min="0"
+            formControlName="selfStudyHours"
+          />
+        </div>
+      </fieldset>
+      <div class="md:col-span-2">
+        <label class="field-label" for="sc-desc-th">คำอธิบาย (ไทย)</label>
+        <textarea id="sc-desc-th" class="input" rows="3" formControlName="descriptionTh"></textarea>
+      </div>
+      <div class="md:col-span-2">
+        <label class="field-label" for="sc-desc-en">คำอธิบาย (อังกฤษ)</label>
+        <textarea id="sc-desc-en" class="input" rows="3" formControlName="descriptionEn"></textarea>
+      </div>
+      <div>
+        <label class="field-label" for="sc-status">สถานะ</label>
+        <select id="sc-status" class="input" formControlName="status">
+          <option value="ACTIVE">ใช้งาน</option>
+          <option value="INACTIVE">ไม่ใช้งาน</option>
+        </select>
+      </div>
+    </form>
+  }
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="open.set(false)">
+      ยกเลิก
+    </button>
+    <button
+      type="submit"
+      form="sc-form"
+      class="btn btn-primary"
+      [attr.aria-disabled]="saving() || loading()"
+    >
+      {{ saving() ? 'กำลังบันทึก...' : 'บันทึก' }}
+    </button>
+  </ng-container>
+</app-modal>

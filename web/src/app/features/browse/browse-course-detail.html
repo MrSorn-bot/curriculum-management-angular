@@ -1,0 +1,142 @@
+<app-breadcrumb [items]="breadcrumb()" />
+
+@if (backCurriculum(); as curriculumId) {
+  <a
+    class="btn btn-ghost mb-4"
+    [routerLink]="['/browse/curriculums', curriculumId]"
+    [queryParams]="backQuery()"
+    >← กลับไปหลักสูตร</a
+  >
+} @else {
+  <a class="btn btn-ghost mb-4" [routerLink]="listLink()">← กลับไป{{ listLabel() }}</a>
+}
+
+@if (data.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (errorMessage()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ errorMessage() }}
+  </p>
+} @else if (course(); as c) {
+  <header class="card mb-5 flex flex-col gap-3 p-6 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <span class="text-sm font-semibold text-brand-700">{{ code() }}</span>
+      <h1 class="page-title">{{ c.courseNameTh }}</h1>
+      <p class="text-slate-600">{{ c.courseNameEn || '-' }}</p>
+    </div>
+    <app-status-badge [status]="c.status" />
+  </header>
+
+  <div class="mb-5 grid gap-5 lg:grid-cols-2">
+    <section class="card p-5" aria-labelledby="bcdt-info">
+      <h2 id="bcdt-info" class="mb-3 font-semibold">
+        {{ shortCourse() ? 'ข้อมูลหลักสูตรระยะสั้น' : 'ข้อมูลรายวิชา' }}
+      </h2>
+      <dl class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <dt class="text-sm text-slate-600">ปีรายวิชา</dt>
+          <dd class="font-medium">{{ c.courseYear || '-' }}</dd>
+        </div>
+        @if (c.courseType !== 1) {
+          <div>
+            <dt class="text-sm text-slate-600">หน่วยกิต</dt>
+            <dd class="font-medium">{{ c.credit }} หน่วยกิต</dd>
+          </div>
+        }
+        <div class="sm:col-span-2">
+          <dt class="text-sm text-slate-600">วิชาเอก / สาขา · ประเภท</dt>
+          <dd class="font-medium">{{ c.majorMasterNameTh }} · {{ c.courseCategoryNameTh }}</dd>
+        </div>
+        @if (shortCourse() || singleHours(c.courseType)) {
+          <div>
+            <dt class="text-sm text-slate-600">
+              {{ singleHours(c.courseType) ? 'จำนวนชั่วโมงฝึกงาน' : 'จำนวนชั่วโมงรวม' }}
+            </dt>
+            <dd class="font-medium">{{ totalHours() }} ชั่วโมง</dd>
+          </div>
+        }
+      </dl>
+    </section>
+    @if (!singleHours(c.courseType)) {
+      <section class="card p-5" aria-labelledby="bcdt-hours">
+        <h2 id="bcdt-hours" class="mb-3 font-semibold">
+          {{ c.courseType === 1 ? 'จำนวนชั่วโมง' : 'ชั่วโมงการเรียนรู้' }}
+        </h2>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="rounded-lg bg-brand-50 p-3">
+            <strong class="block text-2xl text-brand-800">{{ c.lectureHours }}</strong><span
+              class="text-sm"
+              >ทฤษฎี</span
+            >
+          </div>
+          <div class="rounded-lg bg-brand-50 p-3">
+            <strong class="block text-2xl text-brand-800">{{ c.practiceHours }}</strong><span
+              class="text-sm"
+              >ปฏิบัติ</span
+            >
+          </div>
+          <div class="rounded-lg bg-brand-50 p-3">
+            <strong class="block text-2xl text-brand-800">{{ c.selfStudyHours }}</strong><span
+              class="text-sm"
+              >ศึกษาด้วยตนเอง</span
+            >
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+
+  <section class="card mb-5 p-5" aria-labelledby="bcdt-desc">
+    <h2 id="bcdt-desc" class="mb-3 font-semibold">คำอธิบาย</h2>
+    <h3 class="text-sm font-semibold text-slate-700">ภาษาไทย</h3>
+    <p class="mb-4 whitespace-pre-line">{{ c.descriptionTh || '-' }}</p>
+    <h3 class="text-sm font-semibold text-slate-700">ภาษาอังกฤษ</h3>
+    <p class="whitespace-pre-line">{{ c.descriptionEn || '-' }}</p>
+  </section>
+
+  @if (shortCourse()) {
+    <section aria-labelledby="bcdt-transfer">
+      <h2 id="bcdt-transfer" class="font-semibold">การเทียบหน่วยกิต</h2>
+      <p class="mb-3 text-sm text-slate-600">รายวิชาที่หลักสูตรระยะสั้นนี้สามารถเทียบได้</p>
+      <div class="table-wrap">
+        <table class="table" aria-label="รายละเอียดรายวิชา">
+          <thead>
+            <tr>
+              <th scope="col">รหัสรายวิชา</th>
+              <th scope="col">ชื่อรายวิชา</th>
+              <th scope="col" class="text-center">หน่วยกิตรายวิชา</th>
+              <th scope="col" class="text-center">เทียบได้</th>
+              <th scope="col" class="text-center">สถานะ</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of data.value()?.transfers ?? []; track t.shortCourseTransferId) {
+              <tr>
+                <td class="whitespace-nowrap">{{ t.targetCourseCode || '-' }}</td>
+                <td>
+                  <a class="link" [routerLink]="['/browse/courses', t.targetCourseId]">{{
+                    t.targetCourseNameTh
+                  }}</a>
+                  <span class="block text-xs text-slate-500">{{
+                    t.targetCourseNameEn || '-'
+                  }}</span>
+                </td>
+                <td class="text-center">{{ t.targetCourseCredit }}</td>
+                <td class="text-center">
+                  <span class="badge badge-blue">{{ t.transferCredits }} หน่วยกิต</span>
+                </td>
+                <td class="text-center"><app-status-badge [status]="t.status" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="py-8 text-center text-slate-500">
+                  ยังไม่มีข้อมูลการเทียบหน่วยกิตสำหรับหลักสูตรระยะสั้นนี้
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}

@@ -1,0 +1,120 @@
+<button type="button" class="skip-link" (click)="skipToContent()">ข้ามไปเนื้อหาหลัก</button>
+
+<div class="flex min-h-screen flex-col" (keydown.escape)="closeMenu()">
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="flex min-h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <a routerLink="/browse" class="flex min-w-0 shrink-0 items-center gap-3">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-800 text-white">
+          <app-icon name="book" [size]="20" />
+        </span>
+        <span class="min-w-0">
+          <strong class="block truncate">ระบบข้อมูลหลักสูตร</strong>
+          <span class="hidden text-sm text-slate-500 sm:block">คณะวิทยาศาสตร์และเทคโนโลยี</span>
+        </span>
+      </a>
+
+      <nav class="ml-4 hidden flex-1 items-center justify-center gap-1 xl:flex" aria-label="เมนูหลัก">
+        @for (item of navItems; track item.link) {
+          <a
+            [routerLink]="item.link"
+            routerLinkActive="bg-brand-50 text-brand-800"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+            ariaCurrentWhenActive="page"
+            class="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100"
+            >{{ item.label }}</a
+          >
+        }
+      </nav>
+
+      <div class="ml-auto flex items-center gap-2">
+        @if (auth.isStaff()) {
+          <a routerLink="/dashboard" class="btn btn-secondary hidden xl:inline-flex">
+            <app-icon name="dashboard" [size]="16" /> หน้าจัดการ
+          </a>
+        }
+        <a
+          routerLink="/profile"
+          class="hidden max-w-48 items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-100 xl:flex"
+        >
+          <app-avatar
+            [imagePath]="auth.user()?.profileImageUrl"
+            [name]="auth.displayName()"
+            alt=""
+            [size]="28"
+          />
+          <span class="truncate text-sm font-medium">{{ auth.displayName() }}</span>
+        </a>
+        <button type="button" class="btn btn-ghost hidden xl:inline-flex" (click)="logout()">
+          <app-icon name="logout" [size]="16" /> ออกจากระบบ
+        </button>
+        <button
+          #menuButton
+          type="button"
+          class="btn btn-secondary xl:hidden"
+          aria-controls="browse-mobile-menu"
+          [attr.aria-expanded]="menuOpen()"
+          [attr.aria-label]="menuOpen() ? 'ปิดเมนู' : 'เปิดเมนู'"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          <app-icon [name]="menuOpen() ? 'x' : 'menu'" />
+        </button>
+      </div>
+    </div>
+
+    @if (menuOpen()) {
+      <nav
+        id="browse-mobile-menu"
+        class="grid gap-1 border-t border-slate-100 px-4 py-3 xl:hidden"
+        aria-label="เมนูหลัก"
+      >
+        @for (item of navItems; track item.link) {
+          <a
+            [routerLink]="item.link"
+            routerLinkActive="bg-brand-50 text-brand-800"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+            ariaCurrentWhenActive="page"
+            class="rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100"
+            >{{ item.label }}</a
+          >
+        }
+        @if (auth.isStaff()) {
+          <a
+            routerLink="/dashboard"
+            class="rounded-lg px-3 py-2.5 font-medium text-brand-800 hover:bg-brand-50"
+            >หน้าจัดการ</a
+          >
+        }
+        <a
+          routerLink="/profile"
+          class="rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100"
+          >ข้อมูลส่วนตัว</a
+        >
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-100"
+          (click)="logout()"
+        >
+          ออกจากระบบ
+        </button>
+      </nav>
+    }
+  </header>
+
+  <main
+    #mainContent
+    id="main-content"
+    tabindex="-1"
+    class="w-full min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-8 lg:px-8"
+  >
+    <router-outlet />
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white">
+    <div
+      class="flex flex-col gap-1 px-4 py-4 text-sm text-slate-600 sm:px-6 lg:flex-row lg:justify-between lg:px-8"
+    >
+      <span>ระบบข้อมูลหลักสูตรและรายวิชา</span>
+      <span>คณะวิทยาศาสตร์และเทคโนโลยี มหาวิทยาลัยราชภัฏกาญจนบุรี</span>
+    </div>
+  </footer>
+</div>

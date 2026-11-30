@@ -1,0 +1,170 @@
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">การจัดการรายวิชา</p>
+    <h1 class="page-title">การขอรหัสวิชา / การนำรายวิชาไปใช้</h1>
+    <p class="page-subtitle">
+      @if (contextCourse(); as c) {
+        แสดงเฉพาะรายวิชา {{ c.courseCode }} {{ c.courseNameTh }}
+      } @else {
+        การใช้งานจากโครงสร้างหลักสูตรแสดงอัตโนมัติ ส่วนหน่วยงานอื่นบันทึกเพิ่มได้
+      }
+    </p>
+  </div>
+  @if (auth.isStaff()) {
+    <button type="button" class="btn btn-primary" (click)="openCreate()">
+      <app-icon name="plus" [size]="16" /> บันทึกการนำไปใช้
+    </button>
+  }
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 md:grid-cols-[1fr_1fr_auto]">
+  <div>
+    <label class="field-label" for="ccr-course">รายวิชา</label>
+    <input
+      id="ccr-course"
+      class="input"
+      type="search"
+      list="ccr-course-options"
+      placeholder="พิมพ์รหัสหรือชื่อรายวิชา"
+      [(ngModel)]="courseFilter"
+    />
+    <datalist id="ccr-course-options">
+      @for (label of courseOptions(); track label) {
+        <option [value]="label"></option>
+      }
+    </datalist>
+  </div>
+  <div>
+    <label class="field-label" for="ccr-unit">หลักสูตร / สาขา / หน่วยงาน</label>
+    <input
+      id="ccr-unit"
+      class="input"
+      type="search"
+      list="ccr-unit-options"
+      [(ngModel)]="unitFilter"
+    />
+    <datalist id="ccr-unit-options">
+      @for (unit of unitOptions(); track unit) {
+        <option [value]="unit"></option>
+      }
+    </datalist>
+  </div>
+  <div class="flex items-end">
+    <button type="button" class="btn btn-secondary w-full" (click)="clearFilters()">
+      ล้างตัวกรอง
+    </button>
+  </div>
+</div>
+
+@if (data.error()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    โหลดข้อมูลการนำรายวิชาไปใช้ไม่สำเร็จ
+  </p>
+}
+
+<p class="mb-2 text-sm text-slate-600" role="status">พบ {{ visibleRows().length }} รายวิชา</p>
+<div class="table-wrap">
+  <table class="table" aria-label="รายการขอรหัสวิชา">
+    <thead>
+      <tr>
+        <th scope="col">รายวิชา</th>
+        <th scope="col">ใช้ในหลักสูตร (อัตโนมัติ)</th>
+        <th scope="col">หน่วยงานอื่นที่นำไปใช้</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (data.isLoading()) {
+        <tr>
+          <td colspan="3" class="py-10 text-center text-slate-500">
+            <span role="status">กำลังโหลดข้อมูล...</span>
+          </td>
+        </tr>
+      } @else {
+        @for (row of visibleRows(); track row.courseId) {
+          <tr class="align-top">
+            <td class="min-w-56">
+              <strong class="block text-slate-900">{{
+                row.courseCode || '#' + row.courseId
+              }}</strong>
+              <span>{{ row.courseNameTh || '-' }}</span>
+              @if (row.courseYear) {
+                <span class="block text-xs text-slate-500">ปี {{ row.courseYear }}</span>
+              }
+            </td>
+            <td class="min-w-64">
+              @for (g of row.curriculumGroups; track g.curriculumId) {
+                <div class="mb-2">
+                  <span class="block text-sm font-medium"
+                    >{{ g.curriculumCode }} · {{ g.curriculumNameTh }} ({{
+                      g.curriculumYear
+                    }})</span
+                  >
+                  <span class="text-xs text-slate-600">{{ g.majorNames.join(', ') }}</span>
+                </div>
+              } @empty {
+                <span class="text-slate-500">-</span>
+              }
+              @if (row.majorCount) {
+                <span class="badge badge-blue">{{ row.majorCount }} สาขา</span>
+              }
+            </td>
+            <td class="min-w-72">
+              @for (r of row.requests; track r.courseCodeRequestId) {
+                <div class="mb-2 rounded-lg border border-slate-200 p-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <strong class="block text-sm">{{ r.requesterUnit }}</strong>
+                      <span class="text-xs text-slate-600"
+                        >{{ formatDate(r.requestDate)
+                        }}{{ r.sourceDetail ? ' · ' + r.sourceDetail : '' }}</span
+                      >
+                      @if (r.remark) {
+                        <span class="block text-xs text-slate-500">{{ r.remark }}</span>
+                      }
+                    </div>
+                    @if (auth.isStaff()) {
+                      <span class="flex shrink-0 gap-1">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          [attr.aria-label]="'แก้ไข ' + r.requesterUnit"
+                          (click)="openEdit(r)"
+                        >
+                          <app-icon name="pencil" [size]="14" />
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm text-red-700"
+                          [attr.aria-label]="'ลบ ' + r.requesterUnit"
+                          (click)="remove(r)"
+                        >
+                          <app-icon name="trash" [size]="14" />
+                        </button>
+                      </span>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <span class="text-slate-500">-</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="3" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-course-code-request-dialog
+  [(open)]="dialogOpen"
+  [editing]="editing()"
+  [courses]="courses()"
+  [fixedCourseId]="contextCourseId()"
+  [unitOptions]="requesterUnitOptions()"
+  [usages]="data.value()?.usages ?? []"
+  (saved)="data.reload()"
+/>

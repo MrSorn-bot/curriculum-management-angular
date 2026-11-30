@@ -1,0 +1,268 @@
+@if (breadcrumb().length) {
+  <app-breadcrumb [items]="breadcrumb()" />
+}
+
+<div class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">โครงสร้างหลักสูตร</p>
+    <h1 class="page-title">{{ heading() }}</h1>
+    <p class="page-subtitle">
+      @if (contextMajor.value(); as m) {
+        {{ m.majorNameTh }}
+        @if (contextType(); as t) {
+          · แสดงเฉพาะกลุ่มในหมวด “{{ t.componentTypeNameTh }}”
+        } @else {
+          · จัดการกลุ่มวิชาในโครงสร้างของสาขานี้
+        }
+      } @else {
+        ค้นหาและจัดการกลุ่มวิชาในโครงสร้างหลักสูตร
+      }
+    </p>
+    @if (contextType()?.isFreeElective) {
+      <p class="mt-2 badge badge-amber">หมวดวิชาเลือกเสรีไม่ต้องกำหนดรายวิชาล่วงหน้า</p>
+    }
+  </div>
+  <div class="flex flex-wrap gap-2">
+    @if (documents().length) {
+      <button type="button" class="btn btn-secondary" (click)="viewerOpen.set(true)">
+        <app-icon name="file" [size]="16" /> เอกสารแนบสาขา ({{ documents().length }})
+      </button>
+    }
+    @if (backLink(); as link) {
+      <a class="btn btn-secondary" [routerLink]="link">{{
+        ctxTypeId() ? 'กลับไปหน้าหมวดวิชา' : 'กลับไปหน้าวิชาเอก / สาขา'
+      }}</a>
+    }
+    @if (auth.isStaff() && ctxMajorId() && ctxTypeId()) {
+      <a
+        class="btn btn-secondary"
+        [routerLink]="['/majors', ctxMajorId(), 'component-types', ctxTypeId(), 'groups', 'copy']"
+      >
+        <app-icon name="copy" [size]="16" /> คัดลอกจากวิชาเอกอื่น
+      </a>
+    }
+    @if (auth.isStaff()) {
+      <a
+        class="btn btn-primary"
+        routerLink="/component-groups/create"
+        [queryParams]="createQuery()"
+      >
+        <app-icon name="plus" [size]="16" /> เพิ่มกลุ่มวิชา
+      </a>
+    }
+  </div>
+</div>
+
+<div class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="sm:col-span-2">
+    <label class="field-label" for="cg-search">ค้นหา</label>
+    <input
+      id="cg-search"
+      class="input"
+      type="search"
+      [placeholder]="ctxTypeId() ? 'ชื่อกลุ่มวิชา' : 'หมวด / กลุ่มวิชา'"
+      [(ngModel)]="search"
+    />
+    <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+  </div>
+  @if (!ctxMajorId()) {
+    <div>
+      <label class="field-label" for="cg-curriculum">หลักสูตร</label>
+      <select
+        id="cg-curriculum"
+        class="input"
+        [ngModel]="filterCurriculumId() ?? ''"
+        (ngModelChange)="setCurriculum($event)"
+      >
+        <option value="">ทุกหลักสูตร</option>
+        @for (c of masters.value()?.curriculums ?? []; track c.curriculumId) {
+          <option [value]="c.curriculumId">{{ c.curriculumNameTh }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="cg-major">วิชาเอก / สาขา</label>
+      <select
+        id="cg-major"
+        class="input"
+        [ngModel]="filterMajorId() ?? ''"
+        (ngModelChange)="filterMajorId.set(toNumber($event))"
+      >
+        <option value="">ทุกสาขา</option>
+        @for (m of filterMajors.value() ?? []; track m.majorId) {
+          <option [value]="m.majorId">{{ m.majorNameTh }}</option>
+        }
+      </select>
+    </div>
+  }
+  @if (!ctxTypeId()) {
+    <div>
+      <label class="field-label" for="cg-type">หมวดวิชา</label>
+      <select
+        id="cg-type"
+        class="input"
+        [ngModel]="filterTypeId() ?? ''"
+        (ngModelChange)="setComponentType($event)"
+      >
+        <option value="">ทุกหมวดวิชา</option>
+        @for (t of masters.value()?.componentTypes ?? []; track t.componentTypeId) {
+          <option [value]="t.componentTypeId">{{ t.componentTypeNameTh }}</option>
+        }
+      </select>
+    </div>
+  }
+  <div>
+    <label class="field-label" for="cg-group-type">กลุ่มวิชา</label>
+    <select
+      id="cg-group-type"
+      class="input"
+      [ngModel]="filterGroupTypeId() ?? ''"
+      (ngModelChange)="filterGroupTypeId.set(toNumber($event))"
+    >
+      <option value="">ทุกกลุ่มวิชา</option>
+      @for (g of groupTypeOptions(); track g.groupTypeId) {
+        <option [value]="g.groupTypeId">{{ g.groupTypeNameTh }}</option>
+      }
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="cg-sort">เรียงตาม</label>
+    <select id="cg-sort" class="input" [(ngModel)]="sortBy">
+      <option value="sortOrder">ลำดับ</option>
+      <option value="groupTypeNameTh">ชื่อกลุ่ม</option>
+      @if (!ctxTypeId()) {
+        <option value="componentTypeNameTh">ชื่อหมวด</option>
+      }
+      <option value="minCredits">หน่วยกิต</option>
+    </select>
+  </div>
+  <div>
+    <label class="field-label" for="cg-dir">ทิศทาง</label>
+    <select id="cg-dir" class="input" [(ngModel)]="sortDirection">
+      <option value="asc">น้อย → มาก</option>
+      <option value="desc">มาก → น้อย</option>
+    </select>
+  </div>
+  <div class="flex items-end">
+    <button type="button" class="btn btn-secondary w-full" (click)="clearFilters()">
+      ล้างตัวกรอง
+    </button>
+  </div>
+</div>
+
+@if (groups.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (groups.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    โหลดข้อมูลกลุ่มวิชาไม่สำเร็จ
+  </p>
+} @else if (!rows().length) {
+  <div class="card p-10 text-center">
+    <p class="font-semibold">ไม่พบกลุ่มวิชา</p>
+    <p class="text-sm text-slate-600">
+      {{ ctxTypeId() ? 'หมวดนี้ยังไม่มีกลุ่มวิชา หรือไม่พบข้อมูลตามคำค้นหา' : 'ไม่พบข้อมูลตามเงื่อนไขที่ค้นหา' }}
+    </p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table class="table" aria-label="กลุ่มวิชา">
+      <thead>
+        <tr>
+          @if (!ctxMajorId()) {
+            <th scope="col">หลักสูตร</th>
+            <th scope="col">วิชาเอก / สาขา</th>
+          }
+          @if (!ctxTypeId()) {
+            <th scope="col">หมวดวิชา</th>
+          }
+          <th scope="col">กลุ่มวิชา</th>
+          <th scope="col" class="text-center">หน่วยกิตขั้นต่ำ</th>
+          <th scope="col" class="text-center">ลำดับ</th>
+          <th scope="col" class="text-right">จัดการ</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of rows(); track item.componentGroupId) {
+          <tr>
+            @if (!ctxMajorId()) {
+              <td>{{ item.curriculumNameTh }}</td>
+              <td>{{ item.majorNameTh }}</td>
+            }
+            @if (!ctxTypeId()) {
+              <td>{{ item.componentTypeNameTh }}</td>
+            }
+            <td class="font-medium text-slate-900">{{ item.groupTypeNameTh }}</td>
+            <td class="text-center">{{ item.minCredits }}</td>
+            <td class="text-center">
+              @if (canReorder()) {
+                <label class="sr-only" [for]="'cg-order-' + item.componentGroupId"
+                  >ลำดับของ {{ item.groupTypeNameTh }}</label
+                >
+                <div class="flex items-center justify-center gap-1">
+                  <select
+                    #orderSelect
+                    [id]="'cg-order-' + item.componentGroupId"
+                    class="input w-20 py-1"
+                  >
+                    @for (order of orderOptions(); track order) {
+                      <option [value]="order" [selected]="order === item.sortOrder">
+                        {{ order }}
+                      </option>
+                    }
+                  </select>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    [attr.aria-label]="'ย้าย ' + item.groupTypeNameTh + ' ไปลำดับที่เลือก'"
+                    [attr.aria-disabled]="reorderingId() !== null"
+                    (click)="reorder(item, orderSelect.value)"
+                  >
+                    ย้าย
+                  </button>
+                </div>
+              } @else {
+                {{ item.sortOrder }}
+              }
+            </td>
+            <td>
+              <div class="flex justify-end gap-2">
+                @if (item.isFreeElective) {
+                  <span class="text-sm text-slate-500">ไม่ต้องกำหนดรายวิชา</span>
+                } @else {
+                  <a
+                    class="btn btn-primary btn-sm"
+                    [routerLink]="['/component-groups', item.componentGroupId, 'courses']"
+                    >จัดการรายวิชา</a
+                  >
+                }
+                @if (auth.isStaff()) {
+                  <a
+                    [attr.aria-label]="'แก้ไข ' + item.groupTypeNameTh"
+                    class="btn btn-secondary btn-sm"
+                    [routerLink]="['/component-groups', item.componentGroupId, 'edit']"
+                    [queryParams]="{ componentTypeId: ctxTypeId() ?? item.componentTypeId }"
+                    >แก้ไข</a
+                  >
+                  <button
+                    [attr.aria-label]="'ลบ ' + item.groupTypeNameTh"
+                    type="button"
+                    class="btn btn-danger-soft btn-sm"
+                    (click)="remove(item)"
+                  >
+                    ลบ
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<app-document-viewer
+  [(open)]="viewerOpen"
+  [heading]="'เอกสารแนบของสาขา: ' + (contextMajor.value()?.majorNameTh ?? '')"
+  [documents]="documents()"
+/>

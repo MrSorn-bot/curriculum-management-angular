@@ -1,0 +1,160 @@
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">การจัดการหลักสูตร</p>
+    <h1 class="page-title">
+      {{ editId() ? 'แก้ไขวิชาเอก / สาขาในหลักสูตร' : 'เพิ่มวิชาเอก / สาขาในหลักสูตร' }}
+    </h1>
+    <p class="page-subtitle">เลือกสาขาจากข้อมูลตั้งต้น แล้วกำหนดรายละเอียดที่ใช้เฉพาะในหลักสูตรนี้</p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="back()">กลับ</button>
+</div>
+
+@if (loading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else {
+  <form class="space-y-5" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <section class="card p-5">
+      <p class="text-sm text-slate-600">หลักสูตร</p>
+      <p class="font-semibold">{{ curriculumName() || '-' }}</p>
+    </section>
+
+    <section class="card grid gap-4 p-5 md:grid-cols-2" aria-labelledby="mf-major">
+      <div class="md:col-span-2">
+        <h2 id="mf-major" class="font-semibold">วิชาเอก / สาขา</h2>
+        <p class="text-sm text-slate-600">กำหนดรหัสสาขาสำหรับหลักสูตรนี้ และเลือกชื่อจากข้อมูลตั้งต้น</p>
+      </div>
+      <div>
+        <label class="field-label" for="mf-master">วิชาเอก / สาขากลาง *</label>
+        <select id="mf-master" class="input" formControlName="majorMasterId">
+          <option [ngValue]="0">-- เลือกวิชาเอก / สาขา --</option>
+          @for (m of masters(); track m.majorMasterId) {
+            <option [ngValue]="m.majorMasterId">{{ m.nameTh }}</option>
+          }
+        </select>
+        <app-field-error [control]="form.controls.majorMasterId" [submitted]="submitted()"
+          >กรุณาเลือกวิชาเอก / สาขา</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="mf-code">รหัสสาขาในหลักสูตร *</label>
+        <input
+          id="mf-code"
+          class="input"
+          formControlName="majorCode"
+          maxlength="30"
+          placeholder="เช่น CS"
+        />
+        <app-field-error [control]="form.controls.majorCode" [submitted]="submitted()"
+          >กรุณากรอกรหัสสาขา (ไม่เกิน 30 ตัวอักษร)</app-field-error
+        >
+      </div>
+      @if (selectedMaster(); as m) {
+        <div class="grid gap-3 rounded-lg bg-slate-50 p-3 text-sm md:col-span-2 md:grid-cols-2">
+          <div>
+            <span class="text-slate-600">ชื่อภาษาไทย</span
+            ><strong class="block">{{ m.nameTh }}</strong>
+          </div>
+          <div>
+            <span class="text-slate-600">ชื่อภาษาอังกฤษ</span
+            ><strong class="block">{{ m.nameEn || '-' }}</strong>
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="card grid gap-4 p-5 md:grid-cols-2" aria-labelledby="mf-detail">
+      <div class="md:col-span-2">
+        <h2 id="mf-detail" class="font-semibold">รายละเอียดในหลักสูตร</h2>
+      </div>
+      <div>
+        <label class="field-label" for="mf-credits">หน่วยกิตรวมขั้นต่ำ</label>
+        <input
+          id="mf-credits"
+          class="input"
+          type="number"
+          min="0"
+          formControlName="minTotalCredits"
+        />
+        <app-field-error [control]="form.controls.minTotalCredits" [submitted]="submitted()"
+          >ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป</app-field-error
+        >
+      </div>
+      <div>
+        <label class="field-label" for="mf-status">สถานะ</label>
+        <select id="mf-status" class="input" formControlName="status">
+          <option value="ACTIVE">กำลังใช้งาน</option>
+          <option value="INACTIVE">ปิดสาขา</option>
+        </select>
+      </div>
+      <div class="md:col-span-2">
+        <label class="field-label" for="mf-desc">หมายเหตุ</label>
+        <textarea id="mf-desc" class="input" rows="3" formControlName="description"></textarea>
+      </div>
+
+      <div class="rounded-xl border border-dashed border-slate-300 p-4 md:col-span-2">
+        <h3 class="font-semibold">ไฟล์แนวทางอาชีพ</h3>
+        <p class="mb-3 text-sm text-slate-600">แนบ PDF ได้มากกว่า 1 ไฟล์</p>
+        @for (path of existingFiles(); track path) {
+          <div
+            class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+          >
+            <span class="min-w-0 truncate text-sm">{{ fileName(path) }}</span>
+            <span class="flex shrink-0 gap-2">
+              <button
+                [attr.aria-label]="'เปิดดู ' + fileName(path)"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="preview(path)"
+              >
+                เปิดดู
+              </button>
+              @if (editId()) {
+                <button
+                  [attr.aria-label]="'ลบ ' + fileName(path)"
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  (click)="removeFile(path)"
+                >
+                  ลบ
+                </button>
+              }
+            </span>
+          </div>
+        }
+        <label class="field-label" for="mf-files">เลือกไฟล์ PDF</label>
+        <input
+          id="mf-files"
+          type="file"
+          accept=".pdf,application/pdf"
+          multiple
+          class="text-sm"
+          (change)="selectFiles($event)"
+        />
+        @if (newFiles().length) {
+          <p class="mt-2 text-sm text-slate-600">
+            เลือกใหม่ {{ newFiles().length }} ไฟล์ (อัปโหลดเมื่อบันทึก)
+          </p>
+        }
+        <p class="mt-3 text-xs text-slate-500">
+          ไฟล์ มคอ.2 แนบที่ระดับหลักสูตร (จัดการหลักสูตร → แก้ไข) เพราะเป็นเล่มเดียวกันทุกสาขา
+        </p>
+      </div>
+    </section>
+
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="back()">
+        ยกเลิก
+      </button>
+      <button type="submit" class="btn btn-primary" [attr.aria-disabled]="saving()">
+        {{ saving() ? 'กำลังบันทึก...' : editId() ? 'บันทึกการแก้ไข' : 'เพิ่มสาขาในหลักสูตร' }}
+      </button>
+    </div>
+  </form>
+}
+
+<app-document-viewer
+  [(open)]="viewerOpen"
+  heading="เอกสารแนวทางอาชีพ"
+  [documents]="viewerDocs()"
+  [initialFilePath]="viewerPath()"
+/>

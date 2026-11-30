@@ -1,0 +1,85 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  resource,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { CourseApi } from '../../core/services/course.service';
+import { ShortCourseTransferApi } from '../../core/services/transfer.service';
+import { fetchAllPages } from '../../core/utils/files';
+import { courseReference, totalCourseHours, usesSingleHours } from '../../core/utils/labels';
+import { toNumberOrNull } from '../../core/utils/signals';
+import { Breadcrumb } from '../../shared/ui/breadcrumb';
+import { StatusBadge } from '../../shared/ui/status-badge';
+
+/** Course detail for the browse site; with `shortCourse` it also lists credit transfers. */
+@Component({
+  selector: 'app-browse-course-detail',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, Breadcrumb, StatusBadge],
+  templateUrl: './browse-course-detail.html',
+})
+export class BrowseCourseDetail {
+  readonly id = input.required<string>();
+  readonly shortCourse = input(false);
+  /** Set when arriving from a curriculum page so "back" returns there. */
+  readonly fromCurriculumId = input<string>();
+  readonly fromMajorId = input<string>();
+
+  private readonly courseApi = inject(CourseApi);
+  private readonly transferApi = inject(ShortCourseTransferApi);
+
+  protected readonly singleHours = usesSingleHours;
+
+  protected readonly data = resource({
+    params: () => ({ id: toNumberOrNull(this.id()) ?? 0, shortCourse: this.shortCourse() }),
+    loader: async ({ params }) => {
+      if (!params.id) throw new Error('รหัสข้อมูลไม่ถูกต้อง');
+      const course = await this.courseApi.getById(params.id);
+      if ((course.courseType === 1) !== params.shortCourse) throw new Error('ไม่พบข้อมูลในหมวดนี้');
+      const transfers = params.shortCourse
+        ? await fetchAllPages((pageIndex) =>
+            this.transferApi.getAll({ sourceCourseId: params.id, pageIndex, pageSize: 100 }),
+          )
+        : [];
+      return { course, transfers };
+    },
+  });
+
+  protected readonly course = computed(() => this.data.value()?.course ?? null);
+  protected readonly errorMessage = computed(() => {
+    const error = this.data.error();
+    if (!error) return '';
+    return error instanceof Error && error.message ? error.message : 'ไม่สามารถโหลดรายละเอียดได้';
+  });
+  protected readonly code = computed(() => {
+    const c = this.course();
+    return c ? courseReference(c.courseId, c.courseCode, c.courseType) : '';
+  });
+  protected readonly totalHours = computed(() => {
+    const c = this.course();
+    return c ? totalCourseHours(c) : 0;
+  });
+
+  protected readonly listLink = computed(() =>
+    this.shortCourse() ? '/browse/short-courses' : '/browse/courses',
+  );
+  protected readonly listLabel = computed(() => (this.shortCourse() ? 'หลักสูตรระยะสั้น' : 'รายวิชา'));
+  protected readonly backCurriculum = computed(() =>
+    this.shortCourse() ? null : toNumberOrNull(this.fromCurriculumId()),
+  );
+  protected readonly backQuery = computed(() => {
+    const majorId = toNumberOrNull(this.fromMajorId());
+    return majorId ? { majorId } : {};
+  });
+
+  protected readonly breadcrumb = computed(() => [
+    { label: 'หน้าหลัก', link: '/browse' },
+    { label: this.listLabel(), link: this.listLink() },
+    { label: this.course()?.courseNameTh ?? 'รายละเอียด' },
+  ]);
+}
