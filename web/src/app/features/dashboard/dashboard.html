@@ -28,6 +28,160 @@
   }
 </section>
 
+<div class="mb-10 grid gap-6 xl:grid-cols-2">
+  <section class="card p-5" aria-labelledby="course-share-heading">
+    <h2 id="course-share-heading" class="text-lg font-semibold">สัดส่วนรายวิชา</h2>
+    @if (courseStats.isLoading()) {
+      <div class="mt-4 h-64 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดสัดส่วนรายวิชา</span>
+      </div>
+    } @else if (courseStats.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดสัดส่วนรายวิชาไม่สำเร็จ</p>
+    } @else if (courseStats.value(); as stats) {
+      <h3 class="mt-4 mb-3 text-sm font-medium text-slate-600">ตามประเภทรายวิชา</h3>
+      @if (stats.byType.length) {
+        <app-pie-chart [items]="stats.byType" unit="วิชา" unitTitle="รายวิชา" />
+      } @else {
+        <p class="text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+      <h3 class="mt-6 mb-3 text-sm font-medium text-slate-600">ตามหมวดวิชา</h3>
+      @if (stats.byCategory.length) {
+        <app-bar-list [items]="stats.byCategory" label="รายวิชาตามหมวดวิชา" unit="วิชา" />
+        @if (stats.truncated) {
+          <p class="mt-3 text-xs text-slate-600">นับจากรายวิชา {{ stats.sampled }} รายการแรก</p>
+        }
+      } @else {
+        <p class="text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+    }
+  </section>
+
+  <section class="card p-5" aria-labelledby="curriculum-major-heading">
+    <h2 id="curriculum-major-heading" class="text-lg font-semibold">หลักสูตรตามสาขา</h2>
+    @if (curriculumStats.isLoading()) {
+      <div class="mt-4 h-64 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดข้อมูลหลักสูตรตามสาขา</span>
+      </div>
+    } @else if (curriculumStats.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดข้อมูลหลักสูตรตามสาขาไม่สำเร็จ</p>
+    } @else if (curriculumStats.value(); as stats) {
+      <dl class="mt-4 grid grid-cols-3 gap-3">
+        @for (degree of stats.byDegree; track degree.label) {
+          <div class="rounded-lg border border-slate-200 p-3 text-center">
+            <dt class="text-xs text-slate-600">{{ degree.label }}</dt>
+            <dd class="mt-1 text-xl font-bold text-slate-900">{{ degree.value }}</dd>
+          </div>
+        }
+      </dl>
+      <h3 class="mt-6 mb-3 text-sm font-medium text-slate-600">จำนวนหลักสูตรที่เปิดแต่ละสาขา</h3>
+      @if (stats.byMajor.length) {
+        <app-bar-list [items]="stats.byMajor" label="จำนวนหลักสูตรต่อสาขา" unit="หลักสูตร" />
+        @if (stats.truncated) {
+          <p class="mt-3 text-xs text-slate-600">นับจากวิชาเอก 1000 รายการแรก</p>
+        }
+      } @else {
+        <p class="text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+    }
+  </section>
+
+  <section class="card p-5" aria-labelledby="code-request-heading">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="code-request-heading" class="text-lg font-semibold">คำขอรหัสวิชา</h2>
+      <a
+        routerLink="/course-code-requests"
+        class="text-sm font-semibold text-brand-700 hover:underline"
+        >ดูทั้งหมด →</a
+      >
+    </div>
+    @if (codeRequests.isLoading()) {
+      <div class="mt-4 h-40 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดคำขอรหัสวิชา</span>
+      </div>
+    } @else if (codeRequests.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดคำขอรหัสวิชาไม่สำเร็จ</p>
+    } @else if (codeRequests.value(); as requests) {
+      <p class="mt-2 text-sm text-slate-600">
+        ทั้งหมด <strong class="text-2xl text-slate-900">{{ requests.total }}</strong> คำขอ
+      </p>
+      @if (requests.latest.length) {
+        <h3 class="mt-4 mb-2 text-sm font-medium text-slate-600">ล่าสุด</h3>
+        <ul class="divide-y divide-slate-100 text-sm">
+          @for (request of requests.latest; track request.courseCodeRequestId) {
+            <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+              <span class="font-semibold text-slate-900">{{ request.reference }}</span>
+              <span class="min-w-0 flex-1 text-slate-700">{{ request.courseNameTh }}</span>
+              <span class="w-full text-xs text-slate-600 sm:w-auto">
+                {{ request.requesterUnit || '-' }} · {{ request.date }}
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="mt-3 text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+    }
+  </section>
+
+  <section class="card p-5" aria-labelledby="transfer-heading">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="transfer-heading" class="text-lg font-semibold">การเทียบโอน</h2>
+      <a
+        routerLink="/curriculum-transfers"
+        class="text-sm font-semibold text-brand-700 hover:underline"
+        >ดูทั้งหมด →</a
+      >
+    </div>
+    @if (transferStats.isLoading()) {
+      <div class="mt-4 h-40 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดข้อมูลการเทียบโอน</span>
+      </div>
+    } @else if (transferStats.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดข้อมูลการเทียบโอนไม่สำเร็จ</p>
+    } @else if (transferStats.value(); as stats) {
+      <dl class="mt-4 grid grid-cols-2 gap-3">
+        <div class="rounded-lg border border-slate-200 p-3">
+          <dt class="text-xs text-slate-600">เอกสารเทียบหลักสูตร</dt>
+          <dd class="mt-1 text-xl font-bold text-slate-900">{{ stats.documentCount }}</dd>
+        </div>
+        <div class="rounded-lg border border-slate-200 p-3">
+          <dt class="text-xs text-slate-600">คู่รายวิชาที่เทียบแล้ว</dt>
+          <dd class="mt-1 text-xl font-bold text-slate-900">
+            {{ stats.coursePairCount }}
+            @if (stats.truncated) {
+              +
+            }
+          </dd>
+        </div>
+        <div class="rounded-lg border border-slate-200 p-3">
+          <dt class="text-xs text-slate-600">หลักสูตรระยะสั้นที่เทียบโอน</dt>
+          <dd class="mt-1 text-xl font-bold text-slate-900">{{ stats.shortSourceCount }}</dd>
+        </div>
+        <div class="rounded-lg border border-slate-200 p-3">
+          <dt class="text-xs text-slate-600">รายการเทียบหน่วยกิตระยะสั้น</dt>
+          <dd class="mt-1 text-xl font-bold text-slate-900">{{ stats.shortTransferCount }}</dd>
+        </div>
+      </dl>
+      @if (stats.latest.length) {
+        <h3 class="mt-4 mb-2 text-sm font-medium text-slate-600">เอกสารเทียบล่าสุด</h3>
+        <ul class="divide-y divide-slate-100 text-sm">
+          @for (doc of stats.latest; track doc.curriculumTransferId) {
+            <li class="py-2 text-slate-700">
+              <span class="font-semibold text-slate-900">{{ doc.oldCurriculumCode }}</span>
+              ({{ doc.oldCurriculumYear }}) →
+              <span class="font-semibold text-slate-900">{{ doc.newCurriculumCode }}</span>
+              ({{ doc.newCurriculumYear }})
+              <span class="text-xs text-slate-600">· {{ doc.coursePairCount }} คู่รายวิชา</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="mt-3 text-sm text-slate-600">ยังไม่มีเอกสารเทียบหลักสูตร</p>
+      }
+    }
+  </section>
+</div>
+
 <section aria-labelledby="actions-heading">
   <h2 id="actions-heading" class="text-lg font-semibold">เมนูใช้งานหลัก</h2>
   <p class="mb-3 text-sm text-slate-600">เลือกงานที่ต้องการดำเนินการ</p>
