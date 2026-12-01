@@ -31,7 +31,7 @@ function percentLabel(value: number): string {
   return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
 }
 
-/** Credit share per curriculum component; the legend carries the same data as text. */
+/** Share of a whole (credits by default); the legend carries the same data as text. */
 @Component({
   selector: 'app-pie-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,7 +61,7 @@ function percentLabel(value: number): string {
             <li class="flex items-center gap-2">
               <span class="h-3 w-3 shrink-0 rounded-sm" [style.background]="slice.color"></span>
               <span class="min-w-0 flex-1 text-slate-700">{{ slice.name }}</span>
-              <span class="font-semibold text-slate-900">{{ slice.credits }} นก.</span>
+              <span class="font-semibold text-slate-900">{{ slice.credits }} {{ unit() }}</span>
               <span class="w-14 text-right text-slate-600">{{ slice.label }}</span>
             </li>
           }
@@ -72,6 +72,9 @@ function percentLabel(value: number): string {
 })
 export class PieChart {
   readonly items = input.required<PieChartItem[]>();
+  /** Short unit for the legend; `unitTitle` is the long form used in tooltips and the label. */
+  readonly unit = input('นก.');
+  readonly unitTitle = input('หน่วยกิต');
 
   protected readonly slices = computed(() => {
     let start = -90;
@@ -90,7 +93,7 @@ export class PieChart {
         label,
         full: items.length === 1,
         color: accentColor(index),
-        title: `${item.name} — ${item.credits} หน่วยกิต — ${label}`,
+        title: `${item.name} — ${item.credits} ${this.unitTitle()} — ${label}`,
       };
     });
   });
