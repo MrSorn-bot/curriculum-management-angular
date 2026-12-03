@@ -4,6 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Icon, IconName } from '../../shared/ui/icon';
 
+import { BrowseOverview } from './browse-overview';
+
 interface Section {
   title: string;
   description: string;
@@ -47,7 +49,7 @@ const SECTIONS: Section[] = [
 @Component({
   selector: 'app-browse-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, BrowseOverview],
   template: `
     <section
       class="mb-8 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-600 px-6 py-10 text-white sm:px-10"
@@ -98,10 +100,13 @@ const SECTIONS: Section[] = [
           </a>
         }
       </div>
-      <p class="mt-6 text-sm text-slate-600">
-        ข้อมูลที่แสดงในระบบเป็นข้อมูลที่บันทึกไว้ภายในคณะวิทยาศาสตร์และเทคโนโลยี
-      </p>
     </section>
+
+    <app-browse-overview />
+
+    <p class="mt-6 text-sm text-slate-600">
+      ข้อมูลที่แสดงในระบบเป็นข้อมูลที่บันทึกไว้ภายในคณะวิทยาศาสตร์และเทคโนโลยี
+    </p>
   `,
 })
 export class BrowseHome {
