@@ -6,23 +6,9 @@ import { provideRouter } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth.store';
 import { clearStoredAuth } from '../../core/auth/auth-storage';
 import { ConfirmService } from '../../core/ui/confirm.service';
+import { memoryStorage } from '../../../testing/memory-storage';
 
 import { ShortCourseTransferDetail } from './short-course-transfer-detail';
-
-/** In-memory Web Storage: the test environment has no localStorage/sessionStorage. */
-function memoryStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, String(value)),
-  };
-}
 
 describe('ShortCourseTransferDetail load errors', () => {
   let http: HttpTestingController;

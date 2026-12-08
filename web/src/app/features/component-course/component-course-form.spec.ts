@@ -5,23 +5,9 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { ToastService } from '../../core/ui/toast.service';
+import { memoryStorage } from '../../../testing/memory-storage';
 
 import { ComponentCourseForm } from './component-course-form';
-
-/** In-memory Web Storage: the test environment has no localStorage/sessionStorage. */
-function memoryStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, String(value)),
-  };
-}
 
 describe('ComponentCourseForm load errors', () => {
   let http: HttpTestingController;
