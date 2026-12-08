@@ -51,7 +51,11 @@ export class MajorComponentTypes {
     },
   });
 
-  protected readonly major = computed(() => this.data.value()?.major ?? null);
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly loaded = computed(() =>
+    this.data.hasValue() ? this.data.value() : undefined,
+  );
+  protected readonly major = computed(() => this.loaded()?.major ?? null);
   protected readonly errorMessage = computed(() =>
     this.data.error() ? getApiErrorMessage(this.data.error(), 'ไม่สามารถโหลดหมวดวิชาได้') : '',
   );
@@ -71,7 +75,7 @@ export class MajorComponentTypes {
   });
 
   protected readonly summaries = computed(() => {
-    const value = this.data.value();
+    const value = this.loaded();
     if (!value) return [];
     const keyword = this.search().trim().toLocaleLowerCase('th');
     return [...value.types]
@@ -88,7 +92,7 @@ export class MajorComponentTypes {
       .filter((t) => !keyword || t.componentTypeNameTh.toLocaleLowerCase('th').includes(keyword));
   });
 
-  protected readonly totalGroups = computed(() => this.data.value()?.groups.length ?? 0);
+  protected readonly totalGroups = computed(() => this.loaded()?.groups.length ?? 0);
   protected readonly pdfPath = computed(() => `majors/${this.id()}/structure`);
 
   protected readonly breadcrumb = computed<BreadcrumbItem[]>(() => {

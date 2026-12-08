@@ -66,14 +66,18 @@ export class ComponentCourseForm {
     },
   });
 
-  protected readonly group = computed(() => this.data.value()?.group ?? null);
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly loaded = computed(() =>
+    this.data.hasValue() ? this.data.value() : undefined,
+  );
+  protected readonly group = computed(() => this.loaded()?.group ?? null);
   private readonly existingIds = computed(
-    () => new Set(this.data.value()?.existing.map((e) => e.courseId) ?? []),
+    () => new Set(this.loaded()?.existing.map((e) => e.courseId) ?? []),
   );
   protected readonly years = computed(() =>
     [
       ...new Set(
-        (this.data.value()?.courses ?? [])
+        (this.loaded()?.courses ?? [])
           .map((c) => c.courseYear)
           .filter((y): y is number => y !== null),
       ),
@@ -84,7 +88,7 @@ export class ComponentCourseForm {
     const keyword = this.searchTerm().trim().toLocaleLowerCase('th-TH');
     const existing = this.existingIds();
     const selected = this.selectedIds();
-    return (this.data.value()?.courses ?? [])
+    return (this.loaded()?.courses ?? [])
       .filter((c) => {
         const text =
           `${c.courseCode ?? ''} ${c.courseNameTh} ${c.courseNameEn ?? ''}`.toLocaleLowerCase(
@@ -104,7 +108,7 @@ export class ComponentCourseForm {
   });
 
   private readonly courseById = computed(
-    () => new Map((this.data.value()?.courses ?? []).map((c) => [c.courseId, c])),
+    () => new Map((this.loaded()?.courses ?? []).map((c) => [c.courseId, c])),
   );
   protected readonly selectedCredits = computed(() =>
     [...this.selectedIds()].reduce(
@@ -113,7 +117,7 @@ export class ComponentCourseForm {
     ),
   );
   protected readonly currentCredits = computed(() =>
-    (this.data.value()?.existing ?? []).reduce((sum, e) => sum + Number(e.credit ?? 0), 0),
+    (this.loaded()?.existing ?? []).reduce((sum, e) => sum + Number(e.credit ?? 0), 0),
   );
   protected readonly totalCredits = computed(() => this.currentCredits() + this.selectedCredits());
   protected readonly missingCredits = computed(() =>
