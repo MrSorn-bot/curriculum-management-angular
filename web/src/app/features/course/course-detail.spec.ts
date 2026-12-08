@@ -198,16 +198,16 @@ describe('CourseDetail', () => {
     expect(text(el.querySelector('header'))).toContain('41223037');
     expect(text(el.querySelector('header'))).toContain('Database Design and Development');
 
-    const info = text(section('ccrd-info'));
+    const info = text(section('cd-info'));
     expect(info).toContain('ปีรายวิชา / ชนิด 2569 · ปกติ');
     expect(info).toContain('หน่วยกิต 3 หน่วยกิต');
     expect(info).toContain('วิทยาการคอมพิวเตอร์ · รายวิชาวิทยาการคอมพิวเตอร์');
-    expect(text(section('ccrd-hours'))).toBe('ชั่วโมงการเรียนรู้ 2 ทฤษฎี 2 ปฏิบัติ 5 ศึกษาด้วยตนเอง');
-    const desc = text(section('ccrd-desc'));
+    expect(text(section('cd-hours'))).toBe('ชั่วโมงการเรียนรู้ 2 ทฤษฎี 2 ปฏิบัติ 5 ศึกษาด้วยตนเอง');
+    const desc = text(section('cd-desc'));
     expect(desc).toContain('ภาษาไทย แบบจำลองข้อมูลเชิงสัมพันธ์');
     expect(desc).toContain('ภาษาอังกฤษ -');
 
-    const curriculums = section('ccrd-curriculums');
+    const curriculums = section('cd-curriculums');
     expect(curriculums?.querySelectorAll('li')).toHaveLength(1);
     expect(text(curriculums)).toContain('BSC-2569 · หลักสูตรวิทยาศาสตรบัณฑิต ปีหลักสูตร 2569');
     expect(text(curriculums)).toContain(
@@ -215,7 +215,7 @@ describe('CourseDetail', () => {
     );
     expect(curriculums?.querySelector('a')?.getAttribute('href')).toBe('/curriculums/3/majors');
 
-    const units = text(section('ccrd-requests'));
+    const units = text(section('cd-requests'));
     expect(units).toContain('คณะวิทยาการจัดการ');
     expect(units).toContain('บันทึกข้อความ ที่ 123/2569');
     expect(units).toContain('หมายเหตุ: ใช้ในกลุ่มวิชาเลือก');
@@ -231,8 +231,8 @@ describe('CourseDetail', () => {
     requests = [];
     const { section } = await render();
 
-    expect(text(section('ccrd-curriculums'))).toContain('ยังไม่มีหลักสูตรที่ใช้รายวิชานี้');
-    expect(text(section('ccrd-requests'))).toContain('ยังไม่มีหน่วยงานอื่นที่นำไปใช้');
+    expect(text(section('cd-curriculums'))).toContain('ยังไม่มีหลักสูตรที่ใช้รายวิชานี้');
+    expect(text(section('cd-requests'))).toContain('ยังไม่มีหน่วยงานอื่นที่นำไปใช้');
   });
 
   it('shows an error and no sections when the course does not exist', async () => {
@@ -241,7 +241,7 @@ describe('CourseDetail', () => {
 
     expect(text(el.querySelector('[role="alert"]'))).toBe('ไม่สามารถโหลดข้อมูลรายวิชาได้');
     expect(el.querySelector('h1')).toBeNull();
-    expect(section('ccrd-requests')).toBeNull();
+    expect(section('cd-requests')).toBeNull();
     // A fixed link, so it still works when the page is opened directly.
     const back = el.querySelector('a.btn');
     expect(text(back)).toBe('← กลับไปหน้าการขอรหัสวิชา');
@@ -253,8 +253,8 @@ describe('CourseDetail', () => {
     const { el, section } = await render();
 
     expect(text(el.querySelector('h1'))).toBe('การออกแบบและพัฒนาฐานข้อมูล');
-    expect(text(section('ccrd-curriculums'))).toContain('โหลดข้อมูลหลักสูตรไม่สำเร็จ');
-    expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
+    expect(text(section('cd-curriculums'))).toContain('โหลดข้อมูลหลักสูตรไม่สำเร็จ');
+    expect(text(section('cd-requests'))).toContain('คณะวิทยาการจัดการ');
   });
 
   it('still shows the page to staff when the major suggestions fail to load', async () => {
@@ -265,7 +265,7 @@ describe('CourseDetail', () => {
     expect(seen.some((r) => r.startsWith('GET /api/Majors?'))).toBe(true);
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(text(el.querySelector('h1'))).toBe('การออกแบบและพัฒนาฐานข้อมูล');
-    expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
+    expect(text(section('cd-requests'))).toContain('คณะวิทยาการจัดการ');
   });
 
   it('goes back to the course list with its major and category when opened from there', async () => {
@@ -302,9 +302,9 @@ describe('CourseDetail', () => {
     course = { ...COURSE, courseType: 2, lectureHours: 0, practiceHours: 270, selfStudyHours: 0 };
     const { section } = await render();
 
-    expect(text(section('ccrd-info'))).toContain('จำนวนชั่วโมงฝึกงาน 270 ชั่วโมง');
-    expect(section('ccrd-hours')).toBeNull();
-    expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
+    expect(text(section('cd-info'))).toContain('จำนวนชั่วโมงฝึกงาน 270 ชั่วโมง');
+    expect(section('cd-hours')).toBeNull();
+    expect(text(section('cd-requests'))).toContain('คณะวิทยาการจัดการ');
   });
 
   it('shows no credits and no usage cards for a short course, and loads no usage data', async () => {
@@ -313,7 +313,7 @@ describe('CourseDetail', () => {
     const { el, section } = await render();
 
     expect(text(el.querySelector('h1'))).toBe('การออกแบบและพัฒนาฐานข้อมูล');
-    expect(text(section('ccrd-info'))).not.toContain('หน่วยกิต');
+    expect(text(section('cd-info'))).not.toContain('หน่วยกิต');
     expect(el.querySelector('app-course-usage-panels')).toBeNull();
     expect(el.querySelector('app-course-code-request-dialog')).toBeNull();
     expect(seen).toEqual(['GET /api/Courses/34']);
@@ -407,8 +407,8 @@ describe('CourseDetail', () => {
     const pendingReload = http.match((r) => r.url === '/api/CourseCodeRequests');
 
     expect(pendingReload).toHaveLength(1);
-    expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
-    expect(text(section('ccrd-requests'))).not.toContain('กำลังโหลดข้อมูล');
+    expect(text(section('cd-requests'))).toContain('คณะวิทยาการจัดการ');
+    expect(text(section('cd-requests'))).not.toContain('กำลังโหลดข้อมูล');
 
     for (const req of pendingReload) req.flush(page(requests));
     await settle();
