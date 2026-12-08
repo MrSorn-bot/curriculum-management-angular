@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Local secrets (connection string, JWT key, seed admin) - never commit
 **/appsettings.Secrets.json
+
+# Files users upload at runtime (PDFs, profile images) - local data, not source
+CurriculumandCourse-System/wwwroot/uploads/
