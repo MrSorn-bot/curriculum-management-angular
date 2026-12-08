@@ -77,9 +77,38 @@ const transfer = {
   status: 'ACTIVE',
 };
 
+const usage = (curriculumId: number, majorNameTh: string) => ({
+  courseId: 5,
+  courseCode: 'CS101',
+  courseNameTh: 'การเขียนโปรแกรมเบื้องต้น',
+  courseYear: 2565,
+  majorId: curriculumId * 10,
+  majorNameTh,
+  curriculumId,
+  curriculumCode: 'BSC-2565',
+  curriculumNameTh: 'หลักสูตรวิทยาศาสตรบัณฑิต',
+  curriculumYear: 2565,
+});
+
+const codeRequest = {
+  courseCodeRequestId: 9,
+  courseId: 5,
+  courseCode: 'CS101',
+  courseNameTh: 'การเขียนโปรแกรมเบื้องต้น',
+  courseYear: 2565,
+  requesterUnit: 'คณะวิทยาการจัดการ',
+  requestDate: '2026-10-20T00:00:00',
+  sourceDetail: 'บันทึกข้อความ ที่ 123/2569',
+  status: 'ACTIVE',
+  remark: null,
+};
+
 describe('BrowseCourseDetail loaded', () => {
   let http: HttpTestingController;
   let seen: string[];
+  let usages: object[];
+  let requests: object[];
+  let usagesFail: boolean;
 
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
@@ -89,6 +118,9 @@ describe('BrowseCourseDetail loaded', () => {
     });
     http = TestBed.inject(HttpTestingController);
     seen = [];
+    usages = [];
+    requests = [];
+    usagesFail = false;
   });
 
   afterEach(() => {
@@ -122,15 +154,21 @@ describe('BrowseCourseDetail loaded', () => {
       if (!pending.length) break;
       for (const req of pending) {
         seen.push(req.request.urlWithParams);
-        if (req.request.url === '/api/Courses/5') req.flush(body);
-        else
-          req.flush({
-            pageIndex: 1,
-            pageSize: 100,
-            totalCount: transfers.length,
-            totalPages: 1,
-            data: transfers,
-          });
+        const page = (data: object[]) => ({
+          pageIndex: 1,
+          pageSize: 100,
+          totalCount: data.length,
+          totalPages: 1,
+          data,
+        });
+        const { url } = req.request;
+        if (url === '/api/Courses/5') req.flush(body);
+        else if (url === '/api/CourseCodeRequests/curriculum-usages') {
+          if (usagesFail) req.flush(null, { status: 500, statusText: 'Server Error' });
+          else req.flush(usages);
+        } else if (url === '/api/CourseCodeRequests') req.flush(page(requests));
+        else if (url === '/api/ShortCourseTransfers') req.flush(page(transfers));
+        else throw new Error(`Unexpected ${req.request.urlWithParams}`);
       }
     }
     await fixture.whenStable();
@@ -156,7 +194,64 @@ describe('BrowseCourseDetail loaded', () => {
     expect(desc).toContain('ภาษาอังกฤษ -');
     expect(text(el.querySelector('app-breadcrumb'))).toContain('การเขียนโปรแกรมเบื้องต้น');
     expect(el.querySelector('table')).toBeNull();
-    expect(seen).toEqual(['/api/Courses/5']);
+    expect(seen).toContain('/api/Courses/5');
+    expect(seen.some((url) => url.includes('ShortCourseTransfers'))).toBe(false);
+  });
+
+  it('shows the curricula and other units that use a regular course, read only', async () => {
+    usages = [
+      usage(3, 'วิชาเอกวิทยาการคอมพิวเตอร์'),
+      usage(3, 'วิชาเอกการจัดการข้อมูลและปัญญาประดิษฐ์ประยุกต์'),
+    ];
+    requests = [codeRequest];
+    const el = await render({ id: '5' }, course());
+
+    const curriculums = el.querySelector('section[aria-labelledby="ccrd-curriculums"]');
+    expect(curriculums?.querySelectorAll('li')).toHaveLength(1);
+    expect(text(curriculums)).toContain('BSC-2565 · หลักสูตรวิทยาศาสตรบัณฑิต ปีหลักสูตร 2565');
+    expect(text(curriculums)).toContain(
+      'วิชาเอกวิทยาการคอมพิวเตอร์ วิชาเอกการจัดการข้อมูลและปัญญาประดิษฐ์ประยุกต์',
+    );
+    // The browse site links to its own curriculum page, not the staff one.
+    expect(curriculums?.querySelector('a')?.getAttribute('href')).toBe('/browse/curriculums/3');
+
+    const units = text(el.querySelector('section[aria-labelledby="ccrd-requests"]'));
+    expect(units).toContain('คณะวิทยาการจัดการ');
+    expect(units).toContain('บันทึกข้อความ ที่ 123/2569');
+    expect(units).not.toContain('หมายเหตุ');
+
+    expect([...el.querySelectorAll('button')].map(text)).not.toContain('บันทึกการนำไปใช้');
+    expect(el.querySelector('button[aria-label^="แก้ไข "]')).toBeNull();
+    expect(el.querySelector('button[aria-label^="ลบ "]')).toBeNull();
+    expect(seen).toContain('/api/CourseCodeRequests/curriculum-usages?courseId=5');
+    expect(
+      seen.some((url) => url.startsWith('/api/CourseCodeRequests?') && url.includes('courseId=5')),
+    ).toBe(true);
+  });
+
+  it('says so when no curriculum or unit uses the course yet', async () => {
+    const el = await render({ id: '5' }, course());
+
+    expect(text(el.querySelector('section[aria-labelledby="ccrd-curriculums"]'))).toContain(
+      'ยังไม่มีหลักสูตรที่ใช้รายวิชานี้',
+    );
+    expect(text(el.querySelector('section[aria-labelledby="ccrd-requests"]'))).toContain(
+      'ยังไม่มีหน่วยงานอื่นที่นำไปใช้',
+    );
+  });
+
+  it('keeps the course on screen when only the curriculum usages fail', async () => {
+    usagesFail = true;
+    requests = [codeRequest];
+    const el = await render({ id: '5' }, course());
+
+    expect(text(el.querySelector('h1'))).toBe('การเขียนโปรแกรมเบื้องต้น');
+    expect(text(el.querySelector('section[aria-labelledby="ccrd-curriculums"]'))).toContain(
+      'โหลดข้อมูลหลักสูตรไม่สำเร็จ',
+    );
+    expect(text(el.querySelector('section[aria-labelledby="ccrd-requests"]'))).toContain(
+      'คณะวิทยาการจัดการ',
+    );
   });
 
   it('shows one hour count for an internship', async () => {
@@ -187,6 +282,9 @@ describe('BrowseCourseDetail loaded', () => {
     expect(
       seen.some((url) => url.includes('ShortCourseTransfers') && url.includes('sourceCourseId=5')),
     ).toBe(true);
+    // Course code requests only apply to regular courses.
+    expect(el.querySelector('app-course-usage-panels')).toBeNull();
+    expect(seen.some((url) => url.includes('CourseCodeRequests'))).toBe(false);
   });
 
   it('says when a short course has no credit transfers yet', async () => {

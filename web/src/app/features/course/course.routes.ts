@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import type { CourseDetailOrigin } from './course-detail';
+
 export const COURSE_ROUTES: Routes = [
   {
     path: 'courses',
@@ -10,6 +12,12 @@ export const COURSE_ROUTES: Routes = [
     path: 'courses/create',
     title: 'เพิ่มรายวิชา',
     loadComponent: () => import('./course-form').then((m) => m.CourseForm),
+  },
+  {
+    path: 'courses/:courseId',
+    title: 'รายละเอียดรายวิชา',
+    data: { origin: 'courses' satisfies CourseDetailOrigin },
+    loadComponent: () => import('./course-detail').then((m) => m.CourseDetail),
   },
   {
     path: 'courses/:courseId/edit',
@@ -24,8 +32,8 @@ export const COURSE_ROUTES: Routes = [
   {
     path: 'course-code-requests/:courseId',
     title: 'รายละเอียดการนำรายวิชาไปใช้',
-    loadComponent: () =>
-      import('./course-code-request-detail').then((m) => m.CourseCodeRequestDetail),
+    data: { origin: 'course-code-requests' satisfies CourseDetailOrigin },
+    loadComponent: () => import('./course-detail').then((m) => m.CourseDetail),
   },
   {
     path: 'similarity-check',
