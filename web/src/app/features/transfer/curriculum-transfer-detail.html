@@ -112,7 +112,7 @@
         }
       </div>
     } @empty {
-      <p class="text-sm text-slate-500">ยังไม่มีไฟล์เอกสาร</p>
+      <p class="text-sm text-slate-500">{{ browse() ? 'ไม่มีไฟล์แนบ' : 'ยังไม่มีไฟล์เอกสาร' }}</p>
     }
   </section>
 
