@@ -100,8 +100,10 @@ describe('CourseList course links', () => {
       (a) => a.textContent?.trim() === 'การออกแบบและพัฒนาฐานข้อมูล',
     );
     expect(name?.getAttribute('href')).toBe(detailHref);
-    expect(
-      el.querySelector('a[aria-label="ดู การออกแบบและพัฒนาฐานข้อมูล"]')?.getAttribute('href'),
-    ).toBe(detailHref);
+    // "ดู" repeats the name link for mouse users, so keyboard and screen readers skip it.
+    const view = [...el.querySelectorAll('tbody a')].find((a) => a.textContent?.trim() === 'ดู');
+    expect(view?.getAttribute('href')).toBe(detailHref);
+    expect(view?.getAttribute('tabindex')).toBe('-1');
+    expect(view?.getAttribute('aria-hidden')).toBe('true');
   });
 });
