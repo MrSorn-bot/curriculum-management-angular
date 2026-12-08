@@ -83,10 +83,14 @@
         @for (row of visibleRows(); track row.courseId) {
           <tr class="align-top">
             <td class="min-w-56">
-              <strong class="block text-slate-900">{{
-                row.courseCode || '#' + row.courseId
-              }}</strong>
-              <span>{{ row.courseNameTh || '-' }}</span>
+              <a class="group block rounded" [routerLink]="['/course-code-requests', row.courseId]">
+                <strong class="block text-brand-700 group-hover:underline">{{
+                  row.courseCode || '#' + row.courseId
+                }}</strong>
+                <span class="text-slate-900 group-hover:underline">{{
+                  row.courseNameTh || '-'
+                }}</span>
+              </a>
               @if (row.courseYear) {
                 <span class="block text-xs text-slate-500">ปี {{ row.courseYear }}</span>
               }
