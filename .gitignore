@@ -1,0 +1,2 @@
+# Playwright MCP output (config is in the root .mcp.json, so it writes here)
+.playwright-mcp/
