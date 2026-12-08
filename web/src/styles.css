@@ -31,9 +31,13 @@
 @theme {
   --font-sans: 'Sarabun', ui-sans-serif, system-ui, sans-serif;
 
+  /* Default blue; [data-section] below swaps it for the colour of each area of the app. */
   --color-brand-50: var(--color-blue-50);
   --color-brand-100: var(--color-blue-100);
   --color-brand-200: var(--color-blue-200);
+  --color-brand-300: var(--color-blue-300);
+  --color-brand-400: var(--color-blue-400);
+  --color-brand-500: var(--color-blue-500);
   --color-brand-600: var(--color-blue-600);
   --color-brand-700: var(--color-blue-700);
   --color-brand-800: var(--color-blue-800);
@@ -46,6 +50,108 @@
   --color-accent-3: var(--color-amber-600);
   --color-accent-4: var(--color-purple-600);
   --color-accent-5: var(--color-green-600);
+}
+
+/*
+ * Section colours (see core/utils/sections.ts). Layouts set data-section from the URL, so every
+ * component that uses brand-* follows the area it is in. Solid fills use 700 so white text passes
+ * WCAG AA in every hue, amber included.
+ */
+[data-section='overview'] {
+  --color-brand-50: var(--color-indigo-50);
+  --color-brand-100: var(--color-indigo-100);
+  --color-brand-200: var(--color-indigo-200);
+  --color-brand-300: var(--color-indigo-300);
+  --color-brand-400: var(--color-indigo-400);
+  --color-brand-500: var(--color-indigo-500);
+  --color-brand-600: var(--color-indigo-600);
+  --color-brand-700: var(--color-indigo-700);
+  --color-brand-800: var(--color-indigo-800);
+  --color-brand-900: var(--color-indigo-900);
+}
+[data-section='curriculum'] {
+  --color-brand-50: var(--color-blue-50);
+  --color-brand-100: var(--color-blue-100);
+  --color-brand-200: var(--color-blue-200);
+  --color-brand-300: var(--color-blue-300);
+  --color-brand-400: var(--color-blue-400);
+  --color-brand-500: var(--color-blue-500);
+  --color-brand-600: var(--color-blue-600);
+  --color-brand-700: var(--color-blue-700);
+  --color-brand-800: var(--color-blue-800);
+  --color-brand-900: var(--color-blue-900);
+}
+[data-section='course'] {
+  --color-brand-50: var(--color-teal-50);
+  --color-brand-100: var(--color-teal-100);
+  --color-brand-200: var(--color-teal-200);
+  --color-brand-300: var(--color-teal-300);
+  --color-brand-400: var(--color-teal-400);
+  --color-brand-500: var(--color-teal-500);
+  --color-brand-600: var(--color-teal-600);
+  --color-brand-700: var(--color-teal-700);
+  --color-brand-800: var(--color-teal-800);
+  --color-brand-900: var(--color-teal-900);
+}
+[data-section='short-course'] {
+  --color-brand-50: var(--color-green-50);
+  --color-brand-100: var(--color-green-100);
+  --color-brand-200: var(--color-green-200);
+  --color-brand-300: var(--color-green-300);
+  --color-brand-400: var(--color-green-400);
+  --color-brand-500: var(--color-green-500);
+  --color-brand-600: var(--color-green-600);
+  --color-brand-700: var(--color-green-700);
+  --color-brand-800: var(--color-green-800);
+  --color-brand-900: var(--color-green-900);
+}
+[data-section='transfer'] {
+  --color-brand-50: var(--color-amber-50);
+  --color-brand-100: var(--color-amber-100);
+  --color-brand-200: var(--color-amber-200);
+  --color-brand-300: var(--color-amber-300);
+  --color-brand-400: var(--color-amber-400);
+  --color-brand-500: var(--color-amber-500);
+  --color-brand-600: var(--color-amber-600);
+  --color-brand-700: var(--color-amber-700);
+  --color-brand-800: var(--color-amber-800);
+  --color-brand-900: var(--color-amber-900);
+}
+[data-section='lecturer'] {
+  --color-brand-50: var(--color-purple-50);
+  --color-brand-100: var(--color-purple-100);
+  --color-brand-200: var(--color-purple-200);
+  --color-brand-300: var(--color-purple-300);
+  --color-brand-400: var(--color-purple-400);
+  --color-brand-500: var(--color-purple-500);
+  --color-brand-600: var(--color-purple-600);
+  --color-brand-700: var(--color-purple-700);
+  --color-brand-800: var(--color-purple-800);
+  --color-brand-900: var(--color-purple-900);
+}
+[data-section='master'] {
+  --color-brand-50: var(--color-rose-50);
+  --color-brand-100: var(--color-rose-100);
+  --color-brand-200: var(--color-rose-200);
+  --color-brand-300: var(--color-rose-300);
+  --color-brand-400: var(--color-rose-400);
+  --color-brand-500: var(--color-rose-500);
+  --color-brand-600: var(--color-rose-600);
+  --color-brand-700: var(--color-rose-700);
+  --color-brand-800: var(--color-rose-800);
+  --color-brand-900: var(--color-rose-900);
+}
+[data-section='admin'] {
+  --color-brand-50: var(--color-slate-50);
+  --color-brand-100: var(--color-slate-100);
+  --color-brand-200: var(--color-slate-200);
+  --color-brand-300: var(--color-slate-300);
+  --color-brand-400: var(--color-slate-400);
+  --color-brand-500: var(--color-slate-500);
+  --color-brand-600: var(--color-slate-600);
+  --color-brand-700: var(--color-slate-700);
+  --color-brand-800: var(--color-slate-800);
+  --color-brand-900: var(--color-slate-900);
 }
 
 @layer base {
@@ -101,10 +207,10 @@
     @apply min-h-8 px-2.5 py-1 text-sm;
   }
   .btn-primary {
-    @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700;
+    @apply border-brand-700 bg-brand-700 text-white hover:border-brand-800 hover:bg-brand-800;
   }
   .btn-secondary {
-    @apply border-brand-200 bg-brand-50 text-brand-800 hover:border-blue-300 hover:bg-brand-100;
+    @apply border-brand-200 bg-brand-50 text-brand-800 hover:border-brand-300 hover:bg-brand-100;
   }
   .btn-ghost {
     @apply border-transparent bg-transparent text-brand-700 hover:bg-brand-50;
@@ -129,12 +235,13 @@
     @apply mt-1 text-sm text-red-700;
   }
 
+  /* The top stripe shows the section colour; cards with their own accent border override it. */
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-xl border border-t-3 border-slate-200 border-t-brand-500 bg-white shadow-sm;
   }
 
   .page-title {
-    @apply text-2xl font-bold text-slate-900;
+    @apply border-l-4 border-brand-600 pl-3 text-2xl font-bold text-slate-900;
   }
   .page-subtitle {
     @apply mt-1 text-slate-600;
