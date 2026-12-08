@@ -1,4 +1,14 @@
+import { Resource } from '@angular/core';
+
 import { CourseCurriculumUsage } from '../../core/models';
+
+export type LoadState = 'loading' | 'error' | 'ready';
+
+/** A reload of data already on screen counts as ready, so the list stays put instead of flashing. */
+export function loadStateOf(resource: Resource<unknown>): LoadState {
+  if (resource.error()) return 'error';
+  return resource.isLoading() && !resource.hasValue() ? 'loading' : 'ready';
+}
 
 export interface CurriculumUsageGroup {
   curriculumId: number;

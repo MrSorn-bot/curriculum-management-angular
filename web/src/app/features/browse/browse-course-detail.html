@@ -138,5 +138,13 @@
         </table>
       </div>
     </section>
+  } @else {
+    <app-course-usage-panels
+      site="browse"
+      [curriculumGroups]="curriculumGroups()"
+      [usagesState]="usagesState()"
+      [requests]="requestList()"
+      [requestsState]="requestsState()"
+    />
   }
 }

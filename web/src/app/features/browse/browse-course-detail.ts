@@ -8,19 +8,21 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { CourseApi } from '../../core/services/course.service';
+import { CourseApi, CourseCodeRequestApi } from '../../core/services/course.service';
 import { ShortCourseTransferApi } from '../../core/services/transfer.service';
 import { fetchAllPages } from '../../core/utils/files';
 import { courseReference, totalCourseHours, usesSingleHours } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { groupUsagesByCurriculum, loadStateOf } from '../course/course-usage';
+import { CourseUsagePanels } from '../course/course-usage-panels';
 
 /** Course detail for the browse site; with `shortCourse` it also lists credit transfers. */
 @Component({
   selector: 'app-browse-course-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Breadcrumb, StatusBadge],
+  imports: [RouterLink, Breadcrumb, StatusBadge, CourseUsagePanels],
   templateUrl: './browse-course-detail.html',
 })
 export class BrowseCourseDetail {
@@ -35,8 +37,33 @@ export class BrowseCourseDetail {
 
   private readonly courseApi = inject(CourseApi);
   private readonly transferApi = inject(ShortCourseTransferApi);
+  private readonly requestApi = inject(CourseCodeRequestApi);
 
   protected readonly singleHours = usesSingleHours;
+
+  /** Course code requests apply to regular courses and internships, so short courses skip these. */
+  private readonly usageCourseId = computed(() =>
+    this.shortCourse() ? undefined : (toNumberOrNull(this.id()) ?? undefined),
+  );
+  private readonly usages = resource({
+    params: () => this.usageCourseId(),
+    loader: ({ params }) => this.requestApi.getCurriculumUsages(params),
+  });
+  private readonly requests = resource({
+    params: () => this.usageCourseId(),
+    loader: ({ params }) =>
+      fetchAllPages((pageIndex) =>
+        this.requestApi.getAll({ courseId: params, pageIndex, pageSize: 100 }),
+      ),
+  });
+  protected readonly curriculumGroups = computed(() =>
+    groupUsagesByCurriculum(this.usages.hasValue() ? this.usages.value() : []),
+  );
+  protected readonly usagesState = computed(() => loadStateOf(this.usages));
+  protected readonly requestList = computed(() =>
+    this.requests.hasValue() ? this.requests.value() : [],
+  );
+  protected readonly requestsState = computed(() => loadStateOf(this.requests));
 
   protected readonly data = resource({
     params: () => ({ id: toNumberOrNull(this.id()) ?? 0, shortCourse: this.shortCourse() }),

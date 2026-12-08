@@ -20,23 +20,31 @@ import { fetchAllPages } from '../../core/utils/files';
 import {
   courseReference,
   courseTypeLabel,
-  creditNotation,
-  formatThaiDate,
+  totalCourseHours,
+  usesSingleHours,
 } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
-import { Icon } from '../../shared/ui/icon';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { CourseCodeRequestDialog } from './course-code-request-dialog';
-import { groupUsagesByCurriculum } from './course-usage';
+import { groupUsagesByCurriculum, loadStateOf } from './course-usage';
+import { CourseUsagePanels } from './course-usage-panels';
 
+/** Where the page was opened from, set by the route's data; decides the back link. */
+export type CourseDetailOrigin = 'courses' | 'course-code-requests';
+
+/** Full-page course detail for staff, opened from the course list or the course code requests. */
 @Component({
-  selector: 'app-course-code-request-detail',
+  selector: 'app-course-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icon, StatusBadge, CourseCodeRequestDialog],
-  templateUrl: './course-code-request-detail.html',
+  imports: [RouterLink, StatusBadge, CourseCodeRequestDialog, CourseUsagePanels],
+  templateUrl: './course-detail.html',
 })
-export class CourseCodeRequestDetail {
+export class CourseDetail {
   readonly courseId = input.required<string>();
+  readonly origin = input<CourseDetailOrigin | undefined>(undefined);
+  /** Query params of the course list, passed through so "back" and "edit" keep its selection. */
+  readonly majorMasterId = input<string>();
+  readonly courseCategoryId = input<string>();
 
   private readonly courseApi = inject(CourseApi);
   private readonly requestApi = inject(CourseCodeRequestApi);
@@ -45,9 +53,8 @@ export class CourseCodeRequestDetail {
   private readonly toast = inject(ToastService);
   protected readonly auth = inject(AuthStore);
 
-  protected readonly formatDate = formatThaiDate;
   protected readonly typeLabel = courseTypeLabel;
-  protected readonly credits = creditNotation;
+  protected readonly singleHours = usesSingleHours;
   protected readonly id = computed(() => toNumberOrNull(this.courseId()) ?? 0);
 
   protected readonly dialogOpen = signal(false);
@@ -58,13 +65,27 @@ export class CourseCodeRequestDetail {
     loader: ({ params }) => this.courseApi.getById(params),
   });
 
+  /** value() throws while a resource is in error, so every read below checks hasValue() first. */
+  private readonly loadedCourse = computed(() =>
+    this.course.hasValue() ? this.course.value() : undefined,
+  );
+
+  /**
+   * Course code requests apply to regular courses and internships, not short courses, so the
+   * usage data waits for the course type and is not loaded at all for a short course.
+   */
+  private readonly usageCourseId = computed(() => {
+    const c = this.loadedCourse();
+    return c && c.courseType !== 1 ? c.courseId : undefined;
+  });
+
   protected readonly usages = resource({
-    params: () => this.id(),
+    params: () => this.usageCourseId(),
     loader: ({ params }) => this.requestApi.getCurriculumUsages(params),
   });
 
   protected readonly requests = resource({
-    params: () => this.id(),
+    params: () => this.usageCourseId(),
     loader: ({ params }) =>
       fetchAllPages((pageIndex) =>
         this.requestApi.getAll({ courseId: params, pageIndex, pageSize: 100 }),
@@ -73,25 +94,30 @@ export class CourseCodeRequestDetail {
 
   /**
    * Only feeds the requester-unit suggestions of the staff dialog, so it is not loaded for
-   * other users, and a failure just leaves fewer options.
+   * other users or for a course without the dialog, and a failure just leaves fewer options.
    */
   private readonly majors = resource({
-    params: () => (this.auth.isStaff() ? true : undefined),
+    params: () => (this.auth.isStaff() && this.usageCourseId() ? true : undefined),
     loader: () => fetchAllPages((pageIndex) => this.majorApi.getAll({ pageIndex, pageSize: 200 })),
   });
 
-  /** value() throws while a resource is in error, so every read below checks hasValue() first. */
-  private readonly loadedCourse = computed(() =>
-    this.course.hasValue() ? this.course.value() : undefined,
-  );
   protected readonly code = computed(() => {
     const c = this.loadedCourse();
     return c ? courseReference(c.courseId, c.courseCode, c.courseType) : '';
   });
+  protected readonly totalHours = computed(() => {
+    const c = this.loadedCourse();
+    return c ? totalCourseHours(c) : 0;
+  });
   protected readonly usageList = computed(() =>
     this.usages.hasValue() ? this.usages.value() : [],
   );
+  protected readonly requestList = computed(() =>
+    this.requests.hasValue() ? this.requests.value() : [],
+  );
   protected readonly curriculumGroups = computed(() => groupUsagesByCurriculum(this.usageList()));
+  protected readonly usagesState = computed(() => loadStateOf(this.usages));
+  protected readonly requestsState = computed(() => loadStateOf(this.requests));
   protected readonly dialogCourses = computed(() => {
     const c = this.loadedCourse();
     return c ? [c] : [];
@@ -99,12 +125,20 @@ export class CourseCodeRequestDetail {
   protected readonly unitOptions = computed(() => {
     const values = [
       ...(this.majors.hasValue() ? this.majors.value() : []).map((m) => m.majorNameTh?.trim()),
-      ...(this.requests.hasValue() ? this.requests.value() : []).map((r) =>
-        r.requesterUnit?.trim(),
-      ),
+      ...this.requestList().map((r) => r.requesterUnit?.trim()),
     ].filter((v): v is string => !!v);
     return [...new Set(values)].sort((a, b) => a.localeCompare(b, 'th'));
   });
+
+  protected readonly listQuery = computed(() => ({
+    majorMasterId: toNumberOrNull(this.majorMasterId()) ?? undefined,
+    courseCategoryId: toNumberOrNull(this.courseCategoryId()) ?? undefined,
+  }));
+  protected readonly back = computed(() =>
+    this.origin() === 'courses'
+      ? { link: '/courses', label: 'กลับไปหน้ารายวิชา', query: this.listQuery() }
+      : { link: '/course-code-requests', label: 'กลับไปหน้าการขอรหัสวิชา', query: {} },
+  );
 
   protected openCreate(): void {
     this.editing.set(null);
