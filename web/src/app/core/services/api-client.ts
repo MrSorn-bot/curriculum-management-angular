@@ -2,8 +2,13 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-/** All backend calls go through the same-origin `/api` path (proxied to the backend in dev). */
-export const API_BASE_URL = '/api';
+import { BASE_PATH } from '../utils/base-path';
+
+/**
+ * All backend calls go through the same-origin `api` path under the app's base path
+ * (`/api` in dev, proxied to the backend; `<base path>/api` when deployed under a sub-path).
+ */
+export const API_BASE_URL = `${BASE_PATH}/api`;
 
 export type QueryParams = object;
 
