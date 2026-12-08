@@ -24,21 +24,12 @@ import { focusOnViewChange } from '../../shared/ui/focus-on-view-change';
 import { PdfActions } from '../../shared/ui/pdf-actions';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { CourseCategoryDialog } from './course-category-dialog';
-import { CourseDetailDialog } from './course-detail-dialog';
 
 /** Three-step browser: major master → course category → courses. Step state lives in the URL. */
 @Component({
   selector: 'app-course-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    FormsModule,
-    RouterLink,
-    Icon,
-    PdfActions,
-    StatusBadge,
-    CourseCategoryDialog,
-    CourseDetailDialog,
-  ],
+  imports: [FormsModule, RouterLink, Icon, PdfActions, StatusBadge, CourseCategoryDialog],
   templateUrl: './course-list.html',
 })
 export class CourseList {
@@ -69,8 +60,6 @@ export class CourseList {
 
   protected readonly categoryDialogOpen = signal(false);
   protected readonly editingCategory = signal<CourseCategory | null>(null);
-  protected readonly detailOpen = signal(false);
-  protected readonly detailCourse = signal<Course | null>(null);
 
   protected readonly masters = resource({
     loader: async () =>
@@ -165,11 +154,6 @@ export class CourseList {
     this.categoryDialogOpen.set(true);
   }
 
-  protected showDetail(course: Course): void {
-    this.detailCourse.set(course);
-    this.detailOpen.set(true);
-  }
-
   protected async reorderCategory(item: CourseCategory, value: string): Promise<void> {
     const newOrder = Number(value);
     if (newOrder === item.sortOrder) return;
@@ -212,12 +196,5 @@ export class CourseList {
     } catch (error) {
       this.toast.error(getApiErrorMessage(error, 'ไม่สามารถลบรายวิชาที่ถูกใช้งานอยู่ได้'));
     }
-  }
-
-  protected editFromDetail(course: Course): void {
-    this.detailOpen.set(false);
-    void this.router.navigate(['/courses', course.courseId, 'edit'], {
-      queryParams: this.formQuery(),
-    });
   }
 }

@@ -9,7 +9,7 @@ import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { memoryStorage } from '../../../testing/memory-storage';
 
-import { CourseCodeRequestDetail } from './course-code-request-detail';
+import { CourseDetail } from './course-detail';
 
 const COURSE = {
   courseId: 34,
@@ -71,7 +71,7 @@ const page = (data: object[]) => ({
   data,
 });
 
-describe('CourseCodeRequestDetail', () => {
+describe('CourseDetail', () => {
   let http: HttpTestingController;
   /** Every request answered so far, as "METHOD url?params". */
   let seen: string[];
@@ -174,9 +174,10 @@ describe('CourseCodeRequestDetail', () => {
     await login;
   }
 
-  async function render(courseId = '34') {
-    const fixture = TestBed.createComponent(CourseCodeRequestDetail);
-    fixture.componentRef.setInput('courseId', courseId);
+  async function render(inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(CourseDetail);
+    fixture.componentRef.setInput('courseId', '34');
+    for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
     fixture.detectChanges();
     await answer();
     await fixture.whenStable();
@@ -194,15 +195,17 @@ describe('CourseCodeRequestDetail', () => {
 
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(text(el.querySelector('h1'))).toBe('การออกแบบและพัฒนาฐานข้อมูล');
-    expect(text(el.querySelector('header'))).toContain(
-      '41223037 · Database Design and Development',
-    );
+    expect(text(el.querySelector('header'))).toContain('41223037');
+    expect(text(el.querySelector('header'))).toContain('Database Design and Development');
 
     const info = text(section('ccrd-info'));
-    expect(info).toContain('ประเภทรายวิชา รายวิชาวิทยาการคอมพิวเตอร์');
     expect(info).toContain('ปีรายวิชา / ชนิด 2569 · ปกติ');
-    expect(info).toContain('หน่วยกิต 3(2-2-5)');
-    expect(info).toContain('คำอธิบายรายวิชา (อังกฤษ) -');
+    expect(info).toContain('หน่วยกิต 3 หน่วยกิต');
+    expect(info).toContain('วิทยาการคอมพิวเตอร์ · รายวิชาวิทยาการคอมพิวเตอร์');
+    expect(text(section('ccrd-hours'))).toBe('ชั่วโมงการเรียนรู้ 2 ทฤษฎี 2 ปฏิบัติ 5 ศึกษาด้วยตนเอง');
+    const desc = text(section('ccrd-desc'));
+    expect(desc).toContain('ภาษาไทย แบบจำลองข้อมูลเชิงสัมพันธ์');
+    expect(desc).toContain('ภาษาอังกฤษ -');
 
     const curriculums = section('ccrd-curriculums');
     expect(curriculums?.querySelectorAll('li')).toHaveLength(1);
@@ -265,9 +268,61 @@ describe('CourseCodeRequestDetail', () => {
     expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
   });
 
+  it('goes back to the course list with its major and category when opened from there', async () => {
+    const { el } = await render({ origin: 'courses', majorMasterId: '2', courseCategoryId: '6' });
+
+    const back = el.querySelector('a.btn');
+    expect(text(back)).toBe('← กลับไปหน้ารายวิชา');
+    expect(back?.getAttribute('href')).toBe('/courses?majorMasterId=2&courseCategoryId=6');
+  });
+
+  it('goes back to the plain course list when the list query is missing or not a number', async () => {
+    const { el } = await render({ origin: 'courses', majorMasterId: 'abc' });
+
+    expect(el.querySelector('a.btn')?.getAttribute('href')).toBe('/courses');
+  });
+
+  it('goes back to the course code requests when opened from there', async () => {
+    const { el } = await render({ origin: 'course-code-requests', majorMasterId: '2' });
+
+    const back = el.querySelector('a.btn');
+    expect(text(back)).toBe('← กลับไปหน้าการขอรหัสวิชา');
+    expect(back?.getAttribute('href')).toBe('/course-code-requests');
+  });
+
+  it('gives staff an edit link that keeps the course list selection', async () => {
+    await signIn('Staff');
+    const { el } = await render({ origin: 'courses', majorMasterId: '2', courseCategoryId: '6' });
+
+    const edit = [...el.querySelectorAll('header a')].find((a) => text(a) === 'แก้ไขรายวิชา');
+    expect(edit?.getAttribute('href')).toBe('/courses/34/edit?majorMasterId=2&courseCategoryId=6');
+  });
+
+  it('shows one hour count for an internship and still lists who uses it', async () => {
+    course = { ...COURSE, courseType: 2, lectureHours: 0, practiceHours: 270, selfStudyHours: 0 };
+    const { section } = await render();
+
+    expect(text(section('ccrd-info'))).toContain('จำนวนชั่วโมงฝึกงาน 270 ชั่วโมง');
+    expect(section('ccrd-hours')).toBeNull();
+    expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
+  });
+
+  it('shows no credits and no usage cards for a short course, and loads no usage data', async () => {
+    await signIn('Staff');
+    course = { ...COURSE, courseType: 1 };
+    const { el, section } = await render();
+
+    expect(text(el.querySelector('h1'))).toBe('การออกแบบและพัฒนาฐานข้อมูล');
+    expect(text(section('ccrd-info'))).not.toContain('หน่วยกิต');
+    expect(el.querySelector('app-course-usage-panels')).toBeNull();
+    expect(el.querySelector('app-course-code-request-dialog')).toBeNull();
+    expect(seen).toEqual(['GET /api/Courses/34']);
+  });
+
   it('hides the add, edit and delete buttons from a visitor', async () => {
     const { el } = await render();
 
+    expect([...el.querySelectorAll('a')].map((a) => text(a))).not.toContain('แก้ไขรายวิชา');
     expect([...el.querySelectorAll('button')].map((b) => text(b))).not.toContain('บันทึกการนำไปใช้');
     expect(el.querySelector('button[aria-label^="แก้ไข "]')).toBeNull();
     expect(el.querySelector('button[aria-label^="ลบ "]')).toBeNull();

@@ -263,6 +263,25 @@
     @apply bg-brand-50/50;
   }
 
+  /*
+   * For tables with long text: fit the box and wrap instead of growing to the longest line.
+   * Where the screen is still too narrow, cap the box at the viewport so its horizontal
+   * scrollbar stays on screen, and keep the header row in view while scrolling.
+   */
+  .table.table-fit {
+    @apply min-w-full;
+  }
+  /* Below 80rem the sidebar leaves too little room for these tables (measured at 1024px). */
+  @media (width < 80rem) {
+    /* scroll-pt keeps a focused row from scrolling in under the sticky header. */
+    .table-wrap:has(> .table-fit) {
+      @apply max-h-[calc(100dvh-6rem)] scroll-pt-14 overflow-auto;
+    }
+    .table-fit thead th {
+      @apply sticky top-0 z-10;
+    }
+  }
+
   .badge {
     @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold;
   }

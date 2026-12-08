@@ -189,8 +189,9 @@
   </p>
 }
 
-<div class="table-wrap">
-  <table class="table" aria-label="รายวิชาในโครงสร้างหลักสูตร">
+<!-- Focusable so keyboard users can scroll it when narrow screens cap its height. -->
+<div class="table-wrap" tabindex="0" role="region" aria-label="ตารางรายวิชาในโครงสร้างหลักสูตร">
+  <table class="table table-fit" aria-label="รายวิชาในโครงสร้างหลักสูตร">
     <thead>
       <tr>
         @if (!ctxGroupId()) {

@@ -1,0 +1,117 @@
+<a class="btn btn-ghost mb-4" [routerLink]="back().link" [queryParams]="back().query"
+  >← {{ back().label }}</a
+>
+
+@if (course.isLoading()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (course.error()) {
+  <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    ไม่สามารถโหลดข้อมูลรายวิชาได้
+  </p>
+} @else if (course.value(); as c) {
+  <header class="card mb-5 flex flex-col gap-3 p-6 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0">
+      <span class="text-sm font-semibold text-brand-700">{{ code() }}</span>
+      <h1 class="page-title">{{ c.courseNameTh }}</h1>
+      <p class="text-slate-600">{{ c.courseNameEn || '-' }}</p>
+    </div>
+    <div class="flex shrink-0 items-center gap-3">
+      <app-status-badge [status]="c.status" />
+      @if (auth.isStaff()) {
+        <a
+          class="btn btn-secondary btn-sm"
+          [routerLink]="['/courses', c.courseId, 'edit']"
+          [queryParams]="listQuery()"
+          >แก้ไขรายวิชา</a
+        >
+      }
+    </div>
+  </header>
+
+  <div class="mb-5 grid gap-5 lg:grid-cols-2">
+    <section class="card p-5" aria-labelledby="ccrd-info">
+      <h2 id="ccrd-info" class="mb-3 font-semibold">ข้อมูลรายวิชา</h2>
+      <dl class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <dt class="text-sm text-slate-600">ปีรายวิชา / ชนิด</dt>
+          <dd class="font-medium">{{ c.courseYear ?? '-' }} · {{ typeLabel(c.courseType) }}</dd>
+        </div>
+        @if (c.courseType !== 1) {
+          <div>
+            <dt class="text-sm text-slate-600">หน่วยกิต</dt>
+            <dd class="font-medium">{{ c.credit }} หน่วยกิต</dd>
+          </div>
+        }
+        <div class="sm:col-span-2">
+          <dt class="text-sm text-slate-600">วิชาเอก / สาขา · ประเภท</dt>
+          <dd class="font-medium">
+            {{ c.majorMasterNameTh || '-' }} · {{ c.courseCategoryNameTh || '-' }}
+          </dd>
+        </div>
+        @if (singleHours(c.courseType)) {
+          <div>
+            <dt class="text-sm text-slate-600">จำนวนชั่วโมงฝึกงาน</dt>
+            <dd class="font-medium">{{ totalHours() }} ชั่วโมง</dd>
+          </div>
+        }
+      </dl>
+    </section>
+    @if (!singleHours(c.courseType)) {
+      <section class="card p-5" aria-labelledby="ccrd-hours">
+        <h2 id="ccrd-hours" class="mb-3 font-semibold">ชั่วโมงการเรียนรู้</h2>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="rounded-lg bg-brand-50 p-3">
+            <strong class="block text-2xl text-brand-800">{{ c.lectureHours }}</strong><span
+              class="text-sm"
+              >ทฤษฎี</span
+            >
+          </div>
+          <div class="rounded-lg bg-brand-50 p-3">
+            <strong class="block text-2xl text-brand-800">{{ c.practiceHours }}</strong><span
+              class="text-sm"
+              >ปฏิบัติ</span
+            >
+          </div>
+          <div class="rounded-lg bg-brand-50 p-3">
+            <strong class="block text-2xl text-brand-800">{{ c.selfStudyHours }}</strong><span
+              class="text-sm"
+              >ศึกษาด้วยตนเอง</span
+            >
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+
+  <section class="card mb-5 p-5" aria-labelledby="ccrd-desc">
+    <h2 id="ccrd-desc" class="mb-3 font-semibold">คำอธิบาย</h2>
+    <h3 class="text-sm font-semibold text-slate-700">ภาษาไทย</h3>
+    <p class="mb-4 whitespace-pre-line">{{ c.descriptionTh || '-' }}</p>
+    <h3 class="text-sm font-semibold text-slate-700">ภาษาอังกฤษ</h3>
+    <p class="whitespace-pre-line">{{ c.descriptionEn || '-' }}</p>
+  </section>
+
+  <!-- Course code requests apply to regular courses and internships, not short courses. -->
+  @if (c.courseType !== 1) {
+    <app-course-usage-panels
+      [curriculumGroups]="curriculumGroups()"
+      [usagesState]="usagesState()"
+      [requests]="requestList()"
+      [requestsState]="requestsState()"
+      [canManage]="auth.isStaff()"
+      (add)="openCreate()"
+      (edit)="openEdit($event)"
+      (remove)="remove($event)"
+    />
+
+    <app-course-code-request-dialog
+      [(open)]="dialogOpen"
+      [editing]="editing()"
+      [courses]="dialogCourses()"
+      [fixedCourseId]="id()"
+      [unitOptions]="unitOptions()"
+      [usages]="usageList()"
+      (saved)="requests.reload()"
+    />
+  }
+}
