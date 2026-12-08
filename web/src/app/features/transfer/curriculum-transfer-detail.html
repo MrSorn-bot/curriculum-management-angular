@@ -17,7 +17,7 @@
     <a class="btn btn-secondary" [routerLink]="listLink()">
       <app-icon name="chevron-left" [size]="16" /> กลับ
     </a>
-    @if (canManage() && transfer.value()) {
+    @if (canManage() && loaded()) {
       <button type="button" class="btn btn-secondary" (click)="formOpen.set(true)">
         <app-icon name="pencil" [size]="16" /> แก้ไข / แนบไฟล์
       </button>
@@ -34,9 +34,9 @@
   </p>
 }
 
-@if (transfer.isLoading() && !transfer.value()) {
+@if (transfer.isLoading() && !loaded()) {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
-} @else if (transfer.value(); as t) {
+} @else if (loaded(); as t) {
   <section
     class="mb-4 grid items-stretch gap-3 lg:grid-cols-[1fr_auto_1fr_auto]"
     aria-label="หลักสูตรที่เทียบ"

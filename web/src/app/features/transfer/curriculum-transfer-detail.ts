@@ -99,11 +99,19 @@ export class CurriculumTransferDetail implements OnInit {
     ),
   );
 
+  /**
+   * The loaded comparison, or null while loading or failed. `transfer.value()` throws while the
+   * resource is in an error state, so everything else reads this instead.
+   */
+  protected readonly loaded = computed(() =>
+    this.transfer.hasValue() ? this.transfer.value() : null,
+  );
+
   protected readonly files = computed(() =>
-    splitStoredFilePaths(this.transfer.value()?.comparisonFilePaths),
+    splitStoredFilePaths(this.loaded()?.comparisonFilePaths),
   );
   /** Follows the loaded value, and the panel's count after each pairing change. */
-  protected readonly pairCount = linkedSignal(() => this.transfer.value()?.coursePairCount ?? 0);
+  protected readonly pairCount = linkedSignal(() => this.loaded()?.coursePairCount ?? 0);
   protected readonly loadError = computed(() => {
     const error = this.transfer.error();
     if (!error) return '';
@@ -112,7 +120,7 @@ export class CurriculumTransferDetail implements OnInit {
       : getApiErrorMessage(error, 'ไม่พบเอกสารการเทียบหลักสูตรนี้');
   });
   protected readonly title = computed(() => {
-    const t = this.transfer.value();
+    const t = this.loaded();
     return t
       ? `${t.oldCurriculumCode} (${t.oldCurriculumYear}) → ${t.newCurriculumCode} (${t.newCurriculumYear})`
       : 'รายละเอียดการเทียบหลักสูตร';
@@ -149,7 +157,7 @@ export class CurriculumTransferDetail implements OnInit {
   }
 
   protected async removeFile(path: string): Promise<void> {
-    const t = this.transfer.value();
+    const t = this.loaded();
     if (!t) return;
     if (!(await this.confirm.confirm(`ต้องการลบไฟล์ “${storedFileName(path)}” หรือไม่?`))) return;
     try {
@@ -161,7 +169,7 @@ export class CurriculumTransferDetail implements OnInit {
   }
 
   protected async remove(): Promise<void> {
-    const t = this.transfer.value();
+    const t = this.loaded();
     if (!t) return;
     const ok = await this.confirm.confirm({
       message: 'ต้องการลบรายการการเทียบหลักสูตรและไฟล์ที่แนบทั้งหมดหรือไม่?',
