@@ -8,9 +8,10 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { AuthStore } from '../../core/auth/auth.store';
-import { Course, CourseCodeRequest } from '../../core/models';
+import { Course, CourseCodeRequest, CourseCurriculumUsage } from '../../core/models';
 import { CourseApi, CourseCodeRequestApi } from '../../core/services/course.service';
 import { MajorApi } from '../../core/services/major.service';
 import { ConfirmService } from '../../core/ui/confirm.service';
@@ -22,14 +23,7 @@ import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
 import { Icon } from '../../shared/ui/icon';
 import { CourseCodeRequestDialog } from './course-code-request-dialog';
 import { courseLabel, normalizeSearch } from './course-search';
-
-interface CurriculumUsageGroup {
-  curriculumId: number;
-  curriculumCode: string;
-  curriculumNameTh: string;
-  curriculumYear: number;
-  majorNames: string[];
-}
+import { CurriculumUsageGroup, groupUsagesByCurriculum } from './course-usage';
 
 /** One row per course: curriculum usages come from the structure, requests are entered manually. */
 interface CourseUsageRow {
@@ -47,7 +41,7 @@ interface CourseUsageRow {
 @Component({
   selector: 'app-course-code-request-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Icon, CourseCodeRequestDialog],
+  imports: [FormsModule, RouterLink, Icon, CourseCodeRequestDialog],
   templateUrl: './course-code-request-list.html',
 })
 export class CourseCodeRequestList {
@@ -144,27 +138,18 @@ export class CourseCodeRequestList {
       }
       return row;
     };
+    const usagesByCourse = new Map<number, CourseCurriculumUsage[]>();
     for (const u of data?.usages ?? []) {
-      const row = rowFor(u.courseId, u.courseCode, u.courseNameTh, u.courseYear);
-      let group = row.curriculumGroups.find((g) => g.curriculumId === u.curriculumId);
-      if (!group) {
-        group = {
-          curriculumId: u.curriculumId,
-          curriculumCode: u.curriculumCode,
-          curriculumNameTh: u.curriculumNameTh,
-          curriculumYear: u.curriculumYear,
-          majorNames: [],
-        };
-        row.curriculumGroups.push(group);
-      }
-      if (!group.majorNames.includes(u.majorNameTh)) {
-        group.majorNames.push(u.majorNameTh);
-        row.majorCount += 1;
-      }
+      rowFor(u.courseId, u.courseCode, u.courseNameTh, u.courseYear);
+      const list = usagesByCourse.get(u.courseId);
+      if (list) list.push(u);
+      else usagesByCourse.set(u.courseId, [u]);
     }
     for (const r of data?.requests ?? [])
       rowFor(r.courseId, r.courseCode, r.courseNameTh, r.courseYear).requests.push(r);
     for (const row of rows.values()) {
+      row.curriculumGroups = groupUsagesByCurriculum(usagesByCourse.get(row.courseId) ?? []);
+      row.majorCount = row.curriculumGroups.reduce((sum, g) => sum + g.majorNames.length, 0);
       row.searchCourse = normalizeSearch(
         [row.courseCode, row.courseNameTh, row.courseId].filter(Boolean).join(' '),
       );
