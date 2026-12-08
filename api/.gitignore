@@ -366,3 +366,11 @@ FodyWeavers.xsd
 
 # Files users upload at runtime (PDFs, profile images) - local data, not source
 CurriculumandCourse-System/wwwroot/uploads/
+
+# Angular build output copied in from web/dist/.../browser - generated, not source.
+# fonts/ stays tracked: the API uses it to render PDF reports.
+CurriculumandCourse-System/wwwroot/*
+!CurriculumandCourse-System/wwwroot/fonts/
+# Weights only the web app uses (the API needs Regular and Bold)
+CurriculumandCourse-System/wwwroot/fonts/Sarabun-Medium.ttf
+CurriculumandCourse-System/wwwroot/fonts/Sarabun-SemiBold.ttf
