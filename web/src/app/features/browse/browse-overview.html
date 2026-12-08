@@ -1,0 +1,203 @@
+<section class="mt-10" aria-labelledby="overview-heading">
+  <h2 id="overview-heading" class="text-lg font-semibold">ภาพรวมข้อมูลของคณะ</h2>
+  <p class="mb-4 text-sm text-slate-600">นับเฉพาะข้อมูลที่เปิดใช้งานอยู่</p>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    @if (counts.isLoading()) {
+      <p class="sr-only" role="status">กำลังโหลดตัวเลขภาพรวม</p>
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="card h-24 animate-pulse bg-slate-100" aria-hidden="true"></div>
+      }
+    } @else {
+      @for (card of counts.value() ?? []; track card.label) {
+        <article class="card border-brand-200 bg-brand-50/50 p-4">
+          <h3 class="text-sm font-medium text-slate-600">{{ card.label }}</h3>
+          <p class="mt-1 text-3xl font-bold text-brand-900">{{ card.value ?? '-' }}</p>
+        </article>
+      }
+    }
+  </div>
+  @if (hasCountError()) {
+    <p class="mt-3 text-sm text-amber-800" role="status">ตัวเลขบางรายการยังโหลดไม่สำเร็จ</p>
+  }
+</section>
+
+<div class="mt-6 grid gap-6 xl:grid-cols-2">
+  <section class="card p-5" aria-labelledby="ov-curriculum-heading">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="ov-curriculum-heading" class="text-lg font-semibold">หลักสูตรที่เปิดสอน</h2>
+      <a
+        routerLink="/browse/curriculums"
+        class="text-sm font-semibold text-brand-700 hover:underline"
+        >ดูทั้งหมด →</a
+      >
+    </div>
+    @if (curriculums.isLoading()) {
+      <div class="mt-4 h-48 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดหลักสูตร</span>
+      </div>
+    } @else if (curriculums.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดรายการหลักสูตรไม่สำเร็จ</p>
+    } @else {
+      @for (group of curriculums.value() ?? []; track group.level) {
+        <h3 class="mt-4 mb-2 text-sm font-medium text-slate-600">
+          {{ group.label }} · {{ group.items.length }} หลักสูตร
+        </h3>
+        <ul class="divide-y divide-slate-100 text-sm">
+          @for (c of group.items; track c.curriculumId) {
+            <li>
+              <a
+                [routerLink]="['/browse/curriculums', c.curriculumId]"
+                class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded py-2 hover:bg-brand-50/50"
+              >
+                <span class="font-semibold text-slate-900">{{ c.curriculumCode }}</span>
+                <span class="min-w-0 flex-1 text-slate-700">{{ c.curriculumNameTh }}</span>
+                <span class="text-xs text-slate-600"
+                  >ปี {{ c.curriculumYear }} · {{ c.majorCount }} วิชาเอก</span
+                >
+              </a>
+            </li>
+          }
+        </ul>
+      } @empty {
+        <p class="mt-3 text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+    }
+  </section>
+
+  <section class="card p-5" aria-labelledby="ov-course-heading">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="ov-course-heading" class="text-lg font-semibold">สัดส่วนรายวิชา</h2>
+      <a routerLink="/browse/courses" class="text-sm font-semibold text-brand-700 hover:underline"
+        >ดูรายวิชา →</a
+      >
+    </div>
+    @if (courseStats.isLoading()) {
+      <div class="mt-4 h-64 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดสัดส่วนรายวิชา</span>
+      </div>
+    } @else if (courseStats.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดสัดส่วนรายวิชาไม่สำเร็จ</p>
+    } @else if (courseStats.value(); as stats) {
+      <h3 class="mt-4 mb-3 text-sm font-medium text-slate-600">ตามประเภทรายวิชา</h3>
+      @if (stats.byType.length) {
+        <app-pie-chart [items]="stats.byType" unit="วิชา" unitTitle="รายวิชา" />
+      } @else {
+        <p class="text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+      <h3 class="mt-6 mb-3 text-sm font-medium text-slate-600">ตามหมวดวิชา</h3>
+      @if (stats.byCategory.length) {
+        <app-bar-list [items]="stats.byCategory" label="รายวิชาตามหมวดวิชา" unit="วิชา" />
+      } @else {
+        <p class="text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+      }
+    }
+  </section>
+
+  <section class="card p-5" aria-labelledby="ov-lecturer-heading">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="ov-lecturer-heading" class="text-lg font-semibold">อาจารย์ตามวิชาเอก</h2>
+      <a
+        routerLink="/browse/lecturers"
+        [queryParams]="selectedBreakdown()?.queryParams ?? {}"
+        class="text-sm font-semibold text-brand-700 hover:underline"
+        >ดูรายชื่ออาจารย์ →</a
+      >
+    </div>
+    @if (lecturerRoles.isLoading()) {
+      <div class="mt-4 h-64 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดข้อมูลอาจารย์</span>
+      </div>
+    } @else if (lecturerRoles.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดข้อมูลอาจารย์ไม่สำเร็จ</p>
+    } @else if (majorOptions().length === 0) {
+      <p class="mt-3 text-sm text-slate-600">ยังไม่มีข้อมูล</p>
+    } @else {
+      <div class="mt-4">
+        <label class="field-label" for="ov-major">วิชาเอก</label>
+        <select
+          id="ov-major"
+          class="input"
+          [ngModel]="selectedMajorId() ?? ''"
+          (ngModelChange)="selectMajor($event)"
+        >
+          <option value="">ทุกวิชาเอก</option>
+          @for (option of majorOptions(); track option.majorId) {
+            <option [value]="option.majorId">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div aria-live="polite">
+        @if (selectedBreakdown(); as detail) {
+          <p class="mt-4 text-sm text-slate-600">
+            อาจารย์ในวิชาเอกนี้
+            <strong class="text-2xl text-slate-900">{{ detail.count }}</strong> คน
+          </p>
+          <h3 class="mt-4 mb-3 text-sm font-medium text-slate-600">ตามบทบาท</h3>
+          <app-bar-list [items]="detail.byRole" label="อาจารย์ตามบทบาท" unit="คน" />
+          <h3 class="mt-6 mb-3 text-sm font-medium text-slate-600">ตามตำแหน่งวิชาการ</h3>
+          <app-bar-list [items]="detail.byRank" label="อาจารย์ตามตำแหน่งวิชาการ" unit="คน" />
+        } @else {
+          <p class="mt-4 text-sm text-slate-600">
+            อาจารย์ทั้งหมด
+            <strong class="text-2xl text-slate-900">{{ totalLecturers() }}</strong> คน
+          </p>
+          <h3 class="mt-4 mb-3 text-sm font-medium text-slate-600">จำนวนอาจารย์ต่อวิชาเอก</h3>
+          <app-bar-list [items]="lecturersPerMajor()" label="จำนวนอาจารย์ต่อวิชาเอก" unit="คน" />
+        }
+      </div>
+    }
+  </section>
+
+  <section class="card p-5" aria-labelledby="ov-comparison-heading">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="ov-comparison-heading" class="text-lg font-semibold">เอกสารเทียบล่าสุด</h2>
+      <a
+        routerLink="/browse/course-comparisons"
+        class="text-sm font-semibold text-brand-700 hover:underline"
+        >ดูทั้งหมด →</a
+      >
+    </div>
+    @if (comparisons.isLoading()) {
+      <div class="mt-4 h-40 animate-pulse rounded-lg bg-slate-100" role="status">
+        <span class="sr-only">กำลังโหลดเอกสารเทียบ</span>
+      </div>
+    } @else if (comparisons.error()) {
+      <p class="mt-3 text-sm text-amber-800" role="status">โหลดเอกสารเทียบไม่สำเร็จ</p>
+    } @else if (comparisons.value(); as stats) {
+      <dl class="mt-4 grid grid-cols-2 gap-3">
+        <div class="rounded-lg border border-slate-200 p-3">
+          <dt class="text-xs text-slate-600">เอกสารเทียบหลักสูตร</dt>
+          <dd class="mt-1 text-xl font-bold text-slate-900">{{ stats.documentCount }}</dd>
+        </div>
+        <div class="rounded-lg border border-slate-200 p-3">
+          <dt class="text-xs text-slate-600">หลักสูตรระยะสั้นที่เทียบโอนได้</dt>
+          <dd class="mt-1 text-xl font-bold text-slate-900">{{ stats.shortSourceCount }}</dd>
+          <dd>
+            <a
+              routerLink="/browse/short-courses"
+              class="text-xs font-semibold text-brand-700 hover:underline"
+              >ดูหลักสูตรระยะสั้น →</a
+            >
+          </dd>
+        </div>
+      </dl>
+      @if (stats.latest.length) {
+        <ul class="mt-4 divide-y divide-slate-100 text-sm">
+          @for (doc of stats.latest; track doc.curriculumTransferId) {
+            <li class="py-2 text-slate-700">
+              <span class="font-semibold text-slate-900">{{ doc.oldCurriculumCode }}</span>
+              ({{ doc.oldCurriculumYear }}) →
+              <span class="font-semibold text-slate-900">{{ doc.newCurriculumCode }}</span>
+              ({{ doc.newCurriculumYear }})
+              <span class="text-xs text-slate-600">· {{ doc.coursePairCount }} คู่รายวิชา</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="mt-3 text-sm text-slate-600">ยังไม่มีเอกสารเทียบหลักสูตร</p>
+      }
+    }
+  </section>
+</div>

@@ -11,6 +11,7 @@ import {
   CurriculumTransferApi,
   ShortCourseTransferApi,
 } from '../../core/services/transfer.service';
+import { countCoursesByCategory, toPieItems } from '../../core/utils/chart-data';
 import {
   COURSE_TYPE_OPTIONS,
   DEGREE_LEVELS,
@@ -20,7 +21,6 @@ import {
 } from '../../core/utils/labels';
 import type { BarListItem } from '../../shared/ui/bar-list';
 import { BarList } from '../../shared/ui/bar-list';
-import type { PieChartItem } from '../../shared/ui/pie-chart';
 import { PieChart } from '../../shared/ui/pie-chart';
 
 const ONE_ROW = { pageIndex: 1, pageSize: 1 };
@@ -54,14 +54,6 @@ const QUICK_ACTIONS = [
     link: '/short-course-transfers',
   },
 ] as const;
-
-function toPieItems(rows: { name: string; value: number }[]): PieChartItem[] {
-  const total = rows.reduce((sum, row) => sum + row.value, 0);
-  if (total === 0) return [];
-  return rows
-    .filter((row) => row.value > 0)
-    .map((row) => ({ name: row.name, credits: row.value, percentage: (row.value / total) * 100 }));
-}
 
 @Component({
   selector: 'app-dashboard',
@@ -122,21 +114,9 @@ export class Dashboard {
         this.courseApi.getAll(ALL_ROWS),
       ]);
 
-      const byCategory = new Map<number, BarListItem>();
-      for (const course of courses.data) {
-        const row = byCategory.get(course.courseCategoryId);
-        if (row) row.value += 1;
-        else
-          byCategory.set(course.courseCategoryId, {
-            label: course.courseCategoryNameTh,
-            hint: course.majorMasterNameTh,
-            value: 1,
-          });
-      }
-
       return {
         byType: toPieItems(typeCounts),
-        byCategory: [...byCategory.values()],
+        byCategory: countCoursesByCategory(courses.data),
         truncated: courses.totalCount > courses.data.length,
         sampled: courses.data.length,
       };
