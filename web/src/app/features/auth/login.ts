@@ -43,7 +43,9 @@ export class Login {
     } catch (error) {
       const unauthorized = error instanceof HttpErrorResponse && error.status === 401;
       this.errorMessage.set(
-        unauthorized ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' : getApiErrorMessage(error, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'),
+        unauthorized
+          ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'
+          : getApiErrorMessage(error, 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
       );
     }
   }
