@@ -13,30 +13,30 @@
     ไม่สามารถโหลดรายละเอียดหลักสูตรได้
   </p>
 } @else if (curriculum(); as c) {
-  <header class="card mb-5 p-6">
-    <span class="text-sm font-semibold text-brand-700">{{ c.curriculumCode }}</span>
+  <header class="page-header mb-5">
+    <span class="page-eyebrow">{{ c.curriculumCode }}</span>
     <h1 class="page-title">{{ c.curriculumNameTh }}</h1>
-    <p class="text-slate-600">{{ c.curriculumNameEn }}</p>
+    <p class="page-subtitle">{{ c.curriculumNameEn }}</p>
     <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <dt class="text-slate-600">ปีหลักสูตร / เริ่มใช้</dt>
+        <dt class="text-brand-50">ปีหลักสูตร / เริ่มใช้</dt>
         <dd class="font-medium">พ.ศ. {{ c.curriculumYear }} / {{ c.startAcademicYear }}</dd>
       </div>
       <div>
-        <dt class="text-slate-600">ระดับ</dt>
+        <dt class="text-brand-50">ระดับ</dt>
         <dd class="font-medium">{{ levelLabel(c.degreeLevel) }}</dd>
       </div>
       <div>
-        <dt class="text-slate-600">ชื่อปริญญา</dt>
+        <dt class="text-brand-50">ชื่อปริญญา</dt>
         <dd class="font-medium">{{ c.degreeNameTh || '-' }} ({{ c.degreeAbbrTh || '-' }})</dd>
       </div>
       <div>
-        <dt class="text-slate-600">สภามหาวิทยาลัยเห็นชอบ</dt>
+        <dt class="text-brand-50">สภามหาวิทยาลัยเห็นชอบ</dt>
         <dd class="font-medium">{{ formatDate(c.councilApprovalDate) }}</dd>
       </div>
     </dl>
     @if (c.description) {
-      <p class="mt-4 whitespace-pre-line text-sm text-slate-700">{{ c.description }}</p>
+      <p class="mt-4 whitespace-pre-line text-sm text-brand-50">{{ c.description }}</p>
     }
   </header>
 

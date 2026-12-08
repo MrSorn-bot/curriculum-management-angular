@@ -178,7 +178,8 @@
     outline: 3px solid var(--color-blue-700);
     outline-offset: 2px;
   }
-  .on-dark :focus-visible {
+  .on-dark :focus-visible,
+  .page-header :focus-visible {
     outline-color: var(--color-white);
   }
 
@@ -245,6 +246,35 @@
   }
   .page-subtitle {
     @apply mt-1 text-slate-600;
+  }
+  .page-eyebrow {
+    @apply text-sm font-semibold text-brand-700;
+  }
+
+  /*
+   * Solid banner in the section colour at the top of a page: the first thing the eye lands on,
+   * and its colour says which area of the system this is. Text on it is white or brand-50, which
+   * keeps >= 4.7:1 on brand-700 in every section hue (green and amber are the tightest).
+   */
+  .page-header {
+    @apply rounded-xl bg-brand-700 p-5 text-white shadow-sm sm:p-6;
+  }
+  .page-header .page-title {
+    @apply border-l-0 pl-0 text-white;
+  }
+  .page-header .page-subtitle,
+  .page-header .page-eyebrow {
+    @apply text-brand-50;
+  }
+  .page-header .btn-primary {
+    @apply border-white bg-white text-brand-800 hover:border-brand-50 hover:bg-brand-50;
+  }
+  /* Hover darkens instead of lightening so the white label keeps its contrast. */
+  .page-header .btn-secondary {
+    @apply border-white/70 bg-transparent text-white hover:border-white hover:bg-brand-800;
+  }
+  .page-header .btn:has(input:focus-visible) {
+    outline-color: var(--color-white);
   }
 
   .table-wrap {
