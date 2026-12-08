@@ -68,7 +68,7 @@
         (ngModelChange)="masterId.set(toNumber($event))"
       >
         <option value="">ทั้งหมด</option>
-        @for (m of data.value()?.masters ?? []; track m.majorMasterId) {
+        @for (m of loaded()?.masters ?? []; track m.majorMasterId) {
           <option [value]="m.majorMasterId">{{ m.nameTh }}</option>
         }
       </select>
