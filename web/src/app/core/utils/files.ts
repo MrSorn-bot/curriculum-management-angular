@@ -1,12 +1,17 @@
 import { PagedResult } from '../models';
 
+import { BASE_PATH } from './base-path';
+
 const ABSOLUTE_URL = /^https?:\/\//i;
 
-/** Backend returns relative paths like `/uploads/...`; they are served through the same origin. */
+/**
+ * Backend returns paths like `/uploads/...`; they are served through the same origin under the
+ * app's base path, so the base path is put in front.
+ */
 export function resolveBackendUrl(path?: string | null): string {
   if (!path) return '';
   if (ABSOLUTE_URL.test(path)) return path;
-  return `/${path.replace(/^\/+/, '')}`;
+  return `${BASE_PATH}/${path.replace(/^\/+/, '')}`;
 }
 
 /** Multiple stored files are joined with `|` in a single column. */
