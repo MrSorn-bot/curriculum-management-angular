@@ -56,7 +56,11 @@ const nameOf = (r: LecturerMajorRole) => [r.prefixTh, r.lecturerNameTh].filter(B
       <p class="page-subtitle">อาจารย์ประจำวิชาเอกในแต่ละหลักสูตร พร้อมบทบาท</p>
     </header>
 
-    <div class="card mb-4 grid gap-4 p-4 sm:grid-cols-2" role="search" aria-label="ค้นหาอาจารย์">
+    <div
+      class="card mb-4 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3"
+      role="search"
+      aria-label="ค้นหาอาจารย์"
+    >
       <div>
         <label class="field-label" for="bl-curriculum">หลักสูตร</label>
         <select
@@ -70,6 +74,20 @@ const nameOf = (r: LecturerMajorRole) => [r.prefixTh, r.lecturerNameTh].filter(B
             <option [value]="c.curriculumId">
               {{ c.curriculumCode }} — {{ c.curriculumNameTh }}
             </option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="bl-major">วิชาเอก</label>
+        <select
+          id="bl-major"
+          class="input"
+          [ngModel]="selectedMajorId() ?? ''"
+          (ngModelChange)="selectMajor($event)"
+        >
+          <option value="">ทุกวิชาเอก</option>
+          @for (m of majorOptions(); track m.majorId) {
+            <option [value]="m.majorId">{{ m.label }}</option>
           }
         </select>
       </div>
@@ -132,14 +150,16 @@ const nameOf = (r: LecturerMajorRole) => [r.prefixTh, r.lecturerNameTh].filter(B
   `,
 })
 export class BrowseLecturers {
-  /** `?curriculumId=` keeps the chosen curriculum in the URL. */
+  /** `?curriculumId=` and `?majorId=` keep the chosen filters in the URL so links can share them. */
   readonly curriculumId = input<string>();
+  readonly majorId = input<string>();
 
   private readonly router = inject(Router);
   private readonly curriculumApi = inject(CurriculumApi);
   private readonly lecturerApi = inject(LecturerApi);
 
   protected readonly selectedCurriculumId = computed(() => toNumberOrNull(this.curriculumId()));
+  protected readonly selectedMajorId = computed(() => toNumberOrNull(this.majorId()));
   protected readonly search = signal('');
 
   protected readonly curriculums = resource({
@@ -155,11 +175,24 @@ export class BrowseLecturers {
       ),
   });
 
+  /** Majors present in the loaded roles; the curriculum code tells same-named majors apart. */
+  protected readonly majorOptions = computed(() => {
+    const majors = new Map<number, string>();
+    for (const r of this.roles.value() ?? []) {
+      if (!majors.has(r.majorId)) majors.set(r.majorId, `${r.majorNameTh} · ${r.curriculumCode}`);
+    }
+    return [...majors.entries()]
+      .map(([majorId, label]) => ({ majorId, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'th'));
+  });
+
   protected readonly groups = computed<CurriculumGroup[]>(() => {
     const keyword = this.search().trim().toLocaleLowerCase('th-TH');
+    const majorId = this.selectedMajorId();
     const map = new Map<number, CurriculumGroup>();
     for (const r of this.roles.value() ?? []) {
       if (r.lecturerStatus && r.lecturerStatus !== 'ACTIVE') continue;
+      if (majorId !== null && r.majorId !== majorId) continue;
       const text = [
         nameOf(r),
         r.lecturerNameEn ?? '',
@@ -224,10 +257,19 @@ export class BrowseLecturers {
       ).size,
   );
 
+  /** A major belongs to one curriculum, so changing the curriculum clears the major filter. */
   protected selectCurriculum(value: unknown): void {
     const id = toNumberOrNull(value);
     void this.router.navigate([], {
       queryParams: id ? { curriculumId: id } : {},
+      replaceUrl: true,
+    });
+  }
+
+  protected selectMajor(value: unknown): void {
+    const id = toNumberOrNull(value);
+    void this.router.navigate([], {
+      queryParams: { curriculumId: this.selectedCurriculumId(), majorId: id },
       replaceUrl: true,
     });
   }
