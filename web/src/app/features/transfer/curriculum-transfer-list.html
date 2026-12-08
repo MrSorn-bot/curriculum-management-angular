@@ -2,7 +2,7 @@
   <div>
     <h1 class="page-title">เอกสารการเทียบหลักสูตรเก่า–ใหม่</h1>
     <p class="page-subtitle">
-      เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบ (PDF) และ/หรือจับคู่รายวิชา
+      เลือกหลักสูตรเก่าและหลักสูตรใหม่ แล้วแนบเอกสารผลการเทียบ (PDF) และ/หรือจับคู่รายวิชา กดที่รายการเพื่อดูรายละเอียด
     </p>
   </div>
   @if (auth.isStaff()) {
@@ -24,7 +24,8 @@
       <tr>
         <th scope="col">หลักสูตรเก่า</th>
         <th scope="col">หลักสูตรใหม่</th>
-        <th scope="col">เอกสารแนบ</th>
+        <th scope="col" class="text-center">คู่รายวิชา</th>
+        <th scope="col" class="text-center">เอกสารแนบ</th>
         <th scope="col" class="text-center">สถานะ</th>
         <th scope="col" class="text-right">จัดการ</th>
       </tr>
@@ -32,7 +33,7 @@
     <tbody>
       @if (data.isLoading()) {
         <tr>
-          <td colspan="5" class="py-10 text-center text-slate-500">
+          <td colspan="6" class="py-10 text-center text-slate-500">
             <span role="status">กำลังโหลดข้อมูล...</span>
           </td>
         </tr>
@@ -40,50 +41,41 @@
         @for (item of rows(); track item.curriculumTransferId) {
           <tr class="align-top">
             <td class="min-w-56 font-medium text-slate-900">
-              {{ label(item.oldCurriculumCode, item.oldCurriculumNameTh, item.oldCurriculumYear) }}
+              <a
+                class="hover:text-brand-700 hover:underline"
+                [routerLink]="['/curriculum-transfers', item.curriculumTransferId]"
+              >
+                {{
+                  label(item.oldCurriculumCode, item.oldCurriculumNameTh, item.oldCurriculumYear)
+                }}
+              </a>
             </td>
             <td class="min-w-56 font-medium text-slate-900">
               {{ label(item.newCurriculumCode, item.newCurriculumNameTh, item.newCurriculumYear) }}
             </td>
-            <td class="min-w-64">
-              @for (path of item.files; track path) {
-                <div class="mb-1 flex items-center gap-2">
+            <td class="text-center">{{ item.coursePairCount }}</td>
+            <td class="text-center">
+              @if (item.fileCount) {
+                <span class="inline-flex items-center gap-1 text-sm">
                   <app-icon name="file" [size]="15" class="text-slate-500" />
-                  <span class="min-w-0 flex-1 truncate text-sm" [title]="fileName(path)">{{
-                    fileName(path)
-                  }}</span>
-                  <button
-                    [attr.aria-label]="'เปิดดู ' + fileName(path)"
-                    type="button"
-                    class="btn btn-secondary btn-sm"
-                    (click)="preview(item, item.files, path)"
-                  >
-                    เปิดดู
-                  </button>
-                  @if (auth.isStaff()) {
-                    <button
-                      [attr.aria-label]="'ลบ ' + fileName(path)"
-                      type="button"
-                      class="btn btn-danger-soft btn-sm"
-                      (click)="removeFile(item, path)"
-                    >
-                      ลบ
-                    </button>
-                  }
-                </div>
-              } @empty {
-                <span class="text-sm text-slate-500">ยังไม่มีไฟล์</span>
+                  {{ item.fileCount }} ไฟล์
+                </span>
+              } @else {
+                <span class="text-sm text-slate-500">-</span>
               }
             </td>
             <td class="text-center"><app-status-badge [status]="item.status" /></td>
             <td>
               <div class="flex justify-end gap-2">
-                <button type="button" class="btn btn-primary btn-sm" (click)="openPairs(item)">
-                  <app-icon name="swap" [size]="14" /> เทียบรายวิชา
-                  <span class="rounded-full bg-white/25 px-1.5 text-xs">{{
-                    item.coursePairCount
-                  }}</span>
-                </button>
+                <a
+                  class="btn btn-primary btn-sm"
+                  [routerLink]="['/curriculum-transfers', item.curriculumTransferId]"
+                  [attr.aria-label]="
+                    'ดูรายละเอียด ' + item.oldCurriculumCode + ' เทียบ ' + item.newCurriculumCode
+                  "
+                >
+                  <app-icon name="eye" [size]="14" /> ดูรายละเอียด
+                </a>
                 @if (auth.isStaff()) {
                   <button
                     [attr.aria-label]="'แก้ไข / แนบไฟล์ ' + item.newCurriculumNameTh"
@@ -107,7 +99,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="py-10 text-center text-slate-500">ยังไม่มีเอกสารการเทียบหลักสูตร</td>
+            <td colspan="6" class="py-10 text-center text-slate-500">ยังไม่มีเอกสารการเทียบหลักสูตร</td>
           </tr>
         }
       }
@@ -121,17 +113,4 @@
   [curriculums]="curriculums()"
   (saved)="data.reload()"
   (created)="onCreated($event)"
-/>
-<app-course-pair-dialog
-  [(open)]="pairOpen"
-  [transfer]="pairing()"
-  [canManage]="auth.isStaff()"
-  [autoPair]="pairAuto()"
-  (changed)="data.reload()"
-/>
-<app-document-viewer
-  [(open)]="viewerOpen"
-  [heading]="viewerTitle()"
-  [documents]="viewerDocs()"
-  [initialFilePath]="viewerPath()"
 />

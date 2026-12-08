@@ -15,6 +15,7 @@ import { filter } from 'rxjs';
 
 import { AuthStore } from '../core/auth/auth.store';
 import { roleLabel } from '../core/utils/labels';
+import { sectionForUrl } from '../core/utils/sections';
 import { Avatar } from '../shared/ui/avatar';
 import { Icon } from '../shared/ui/icon';
 
@@ -95,6 +96,7 @@ export class MainLayout {
   private readonly mainContent = viewChild.required<ElementRef<HTMLElement>>('mainContent');
   private readonly url = signal(this.router.url);
 
+  protected readonly section = computed(() => sectionForUrl(this.url()));
   protected readonly roleText = computed(() => this.auth.roles().map(roleLabel).join(', ') || '-');
 
   protected readonly groups = computed(() => {
