@@ -26,7 +26,7 @@ import {
 import { toNumberOrNull } from '../../core/utils/signals';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { CourseCodeRequestDialog } from './course-code-request-dialog';
-import { groupUsagesByCurriculum, loadStateOf } from './course-usage';
+import { courseUsageData } from './course-usage';
 import { CourseUsagePanels } from './course-usage-panels';
 
 /** Where the page was opened from, set by the route's data; decides the back link. */
@@ -79,18 +79,7 @@ export class CourseDetail {
     return c && c.courseType !== 1 ? c.courseId : undefined;
   });
 
-  protected readonly usages = resource({
-    params: () => this.usageCourseId(),
-    loader: ({ params }) => this.requestApi.getCurriculumUsages(params),
-  });
-
-  protected readonly requests = resource({
-    params: () => this.usageCourseId(),
-    loader: ({ params }) =>
-      fetchAllPages((pageIndex) =>
-        this.requestApi.getAll({ courseId: params, pageIndex, pageSize: 100 }),
-      ),
-  });
+  protected readonly usage = courseUsageData(() => this.usageCourseId());
 
   /**
    * Only feeds the requester-unit suggestions of the staff dialog, so it is not loaded for
@@ -109,15 +98,6 @@ export class CourseDetail {
     const c = this.loadedCourse();
     return c ? totalCourseHours(c) : 0;
   });
-  protected readonly usageList = computed(() =>
-    this.usages.hasValue() ? this.usages.value() : [],
-  );
-  protected readonly requestList = computed(() =>
-    this.requests.hasValue() ? this.requests.value() : [],
-  );
-  protected readonly curriculumGroups = computed(() => groupUsagesByCurriculum(this.usageList()));
-  protected readonly usagesState = computed(() => loadStateOf(this.usages));
-  protected readonly requestsState = computed(() => loadStateOf(this.requests));
   protected readonly dialogCourses = computed(() => {
     const c = this.loadedCourse();
     return c ? [c] : [];
@@ -125,7 +105,7 @@ export class CourseDetail {
   protected readonly unitOptions = computed(() => {
     const values = [
       ...(this.majors.hasValue() ? this.majors.value() : []).map((m) => m.majorNameTh?.trim()),
-      ...this.requestList().map((r) => r.requesterUnit?.trim()),
+      ...this.usage.requestList().map((r) => r.requesterUnit?.trim()),
     ].filter((v): v is string => !!v);
     return [...new Set(values)].sort((a, b) => a.localeCompare(b, 'th'));
   });
@@ -156,7 +136,7 @@ export class CourseDetail {
     try {
       await this.requestApi.remove(item.courseCodeRequestId);
       this.toast.success('ลบรายการแล้ว');
-      this.requests.reload();
+      this.usage.reloadRequests();
     } catch (error) {
       this.toast.error(getApiErrorMessage(error, 'ลบข้อมูลการนำรายวิชาไปใช้ไม่สำเร็จ'));
     }

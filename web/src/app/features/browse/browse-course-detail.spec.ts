@@ -206,7 +206,7 @@ describe('BrowseCourseDetail loaded', () => {
     requests = [codeRequest];
     const el = await render({ id: '5' }, course());
 
-    const curriculums = el.querySelector('section[aria-labelledby="ccrd-curriculums"]');
+    const curriculums = el.querySelector('section[aria-labelledby="cd-curriculums"]');
     expect(curriculums?.querySelectorAll('li')).toHaveLength(1);
     expect(text(curriculums)).toContain('BSC-2565 · หลักสูตรวิทยาศาสตรบัณฑิต ปีหลักสูตร 2565');
     expect(text(curriculums)).toContain(
@@ -215,7 +215,7 @@ describe('BrowseCourseDetail loaded', () => {
     // The browse site links to its own curriculum page, not the staff one.
     expect(curriculums?.querySelector('a')?.getAttribute('href')).toBe('/browse/curriculums/3');
 
-    const units = text(el.querySelector('section[aria-labelledby="ccrd-requests"]'));
+    const units = text(el.querySelector('section[aria-labelledby="cd-requests"]'));
     expect(units).toContain('คณะวิทยาการจัดการ');
     expect(units).toContain('บันทึกข้อความ ที่ 123/2569');
     expect(units).not.toContain('หมายเหตุ');
@@ -232,10 +232,10 @@ describe('BrowseCourseDetail loaded', () => {
   it('says so when no curriculum or unit uses the course yet', async () => {
     const el = await render({ id: '5' }, course());
 
-    expect(text(el.querySelector('section[aria-labelledby="ccrd-curriculums"]'))).toContain(
+    expect(text(el.querySelector('section[aria-labelledby="cd-curriculums"]'))).toContain(
       'ยังไม่มีหลักสูตรที่ใช้รายวิชานี้',
     );
-    expect(text(el.querySelector('section[aria-labelledby="ccrd-requests"]'))).toContain(
+    expect(text(el.querySelector('section[aria-labelledby="cd-requests"]'))).toContain(
       'ยังไม่มีหน่วยงานอื่นที่นำไปใช้',
     );
   });
@@ -246,10 +246,10 @@ describe('BrowseCourseDetail loaded', () => {
     const el = await render({ id: '5' }, course());
 
     expect(text(el.querySelector('h1'))).toBe('การเขียนโปรแกรมเบื้องต้น');
-    expect(text(el.querySelector('section[aria-labelledby="ccrd-curriculums"]'))).toContain(
+    expect(text(el.querySelector('section[aria-labelledby="cd-curriculums"]'))).toContain(
       'โหลดข้อมูลหลักสูตรไม่สำเร็จ',
     );
-    expect(text(el.querySelector('section[aria-labelledby="ccrd-requests"]'))).toContain(
+    expect(text(el.querySelector('section[aria-labelledby="cd-requests"]'))).toContain(
       'คณะวิทยาการจัดการ',
     );
   });

@@ -260,8 +260,10 @@
                   <td class="text-center"><app-status-badge [status]="c.status" /></td>
                   <td>
                     <div class="flex justify-end gap-2">
+                      <!-- Same target as the course name link, so it is skipped by Tab and screen readers. -->
                       <a
-                        [attr.aria-label]="'ดู ' + c.courseNameTh"
+                        tabindex="-1"
+                        aria-hidden="true"
                         class="btn btn-secondary btn-sm"
                         [routerLink]="['/courses', c.courseId]"
                         [queryParams]="formQuery()"
