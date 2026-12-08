@@ -41,7 +41,8 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "baseHref": "/cs67/angular/s16/angular-curriculum-management/"
             },
             "development": {
               "optimization": false,
