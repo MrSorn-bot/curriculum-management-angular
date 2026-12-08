@@ -44,6 +44,22 @@ interface MajorLecturers {
   lecturers: Map<number, { academicRank: string | null; roles: Set<string> }>;
 }
 
+/** The ids in a list, or null when it failed to load so the caller can skip that filter. */
+async function idsOrNull<T>(
+  rows: Promise<T[]>,
+  idOf: (row: T) => number,
+): Promise<Set<number> | null> {
+  try {
+    return new Set((await rows).map(idOf));
+  } catch (error) {
+    console.warn(
+      'Could not load an ACTIVE list for the lecturer section; showing it unfiltered.',
+      error,
+    );
+    return null;
+  }
+}
+
 function groupRolesByMajor(roles: readonly LecturerMajorRole[]): MajorLecturers[] {
   const majors = new Map<number, MajorLecturers>();
   for (const role of roles) {
@@ -188,12 +204,32 @@ export class BrowseOverview {
   });
 
   protected readonly lecturerRoles = resource({
-    loader: async () =>
-      groupRolesByMajor(
-        await fetchAllPages((pageIndex) =>
-          this.lecturerApi.getRoles({ pageIndex, pageSize: PAGE_SIZE }),
+    loader: async () => {
+      const [roles, curriculums, majors] = await Promise.all([
+        fetchAllPages((pageIndex) => this.lecturerApi.getRoles({ pageIndex, pageSize: PAGE_SIZE })),
+        // Roles carry only the lecturer's status, so drop those whose curriculum or major is no
+        // longer ACTIVE. If one of these lists fails, skip that filter rather than lose the section.
+        idsOrNull(
+          fetchAllPages((pageIndex) =>
+            this.curriculumApi.getAll({ pageIndex, pageSize: PAGE_SIZE, status: ACTIVE }),
+          ),
+          (curriculum) => curriculum.curriculumId,
         ),
-      ),
+        idsOrNull(
+          fetchAllPages((pageIndex) =>
+            this.majorApi.getAll({ pageIndex, pageSize: PAGE_SIZE, status: ACTIVE }),
+          ),
+          (major) => major.majorId,
+        ),
+      ]);
+      return groupRolesByMajor(
+        roles.filter(
+          (role) =>
+            (!curriculums || curriculums.has(role.curriculumId)) &&
+            (!majors || majors.has(role.majorId)),
+        ),
+      );
+    },
   });
 
   /** null = every major. */
