@@ -9,6 +9,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { clearStoredAuth } from '../../core/auth/auth-storage';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { BrowseCourseComparisonDetail } from '../browse/browse-course-comparison-detail';
+import { memoryStorage } from '../../../testing/memory-storage';
 import { CurriculumTransferDetail } from './curriculum-transfer-detail';
 
 @Component({ template: 'list' })
@@ -34,21 +35,6 @@ function transfer(status = 'ACTIVE') {
 }
 
 const PAGED_EMPTY = { pageIndex: 1, pageSize: 100, totalCount: 0, totalPages: 1, data: [] };
-
-/** In-memory Web Storage: the test environment has no localStorage/sessionStorage. */
-function memoryStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, String(value)),
-  };
-}
 
 describe('CurriculumTransferDetail', () => {
   let harness: RouterTestingHarness;
