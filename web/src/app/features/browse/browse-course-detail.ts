@@ -25,7 +25,10 @@ import { StatusBadge } from '../../shared/ui/status-badge';
 })
 export class BrowseCourseDetail {
   readonly id = input.required<string>();
-  readonly shortCourse = input(false);
+  /** On the routed /browse/courses/:id page withComponentInputBinding sets this to undefined. */
+  readonly shortCourse = input(false, {
+    transform: (value: boolean | undefined) => value ?? false,
+  });
   /** Set when arriving from a curriculum page so "back" returns there. */
   readonly fromCurriculumId = input<string>();
   readonly fromMajorId = input<string>();

@@ -25,6 +25,12 @@ import { StatusBadge } from '../../shared/ui/status-badge';
 const PAGE_SIZE = 20;
 
 /**
+ * withComponentInputBinding sets every input the route does not provide to undefined, which would
+ * wipe out the default when this component is the routed /browse/courses page.
+ */
+const orDefault = (fallback: string) => (value: string | undefined) => value ?? fallback;
+
+/**
  * Read-only course browser: pick a major master, then a category, then browse courses.
  * Reused for short courses (courseType 1) by BrowseShortCourses.
  */
@@ -36,9 +42,11 @@ const PAGE_SIZE = 20;
 })
 export class BrowseCourses {
   readonly courseType = input<0 | 1>(0);
-  readonly heading = input('รายวิชา');
-  readonly description = input('ค้นหาและดูรายละเอียดรายวิชาในระบบ');
-  readonly detailBase = input('/browse/courses');
+  readonly heading = input('รายวิชา', { transform: orDefault('รายวิชา') });
+  readonly description = input('ค้นหาและดูรายละเอียดรายวิชาในระบบ', {
+    transform: orDefault('ค้นหาและดูรายละเอียดรายวิชาในระบบ'),
+  });
+  readonly detailBase = input('/browse/courses', { transform: orDefault('/browse/courses') });
   /** Query params. */
   readonly search = input<string>();
   readonly majorMasterId = input<string>();
