@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   inject,
   signal,
   viewChild,
@@ -11,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 
 import { AuthStore } from '../core/auth/auth.store';
+import { sectionForUrl } from '../core/utils/sections';
 import { Avatar } from '../shared/ui/avatar';
 import { Icon } from '../shared/ui/icon';
 
@@ -36,14 +38,19 @@ export class UserLayout {
   protected readonly menuOpen = signal(false);
   private readonly menuButton = viewChild.required<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly mainContent = viewChild.required<ElementRef<HTMLElement>>('mainContent');
+  private readonly url = signal(this.router.url);
+  protected readonly section = computed(() => sectionForUrl(this.url()));
 
   constructor() {
     this.router.events
       .pipe(
-        filter((e) => e instanceof NavigationEnd),
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.menuOpen.set(false));
+      .subscribe((e) => {
+        this.url.set(e.urlAfterRedirects);
+        this.menuOpen.set(false);
+      });
   }
 
   protected closeMenu(): void {
