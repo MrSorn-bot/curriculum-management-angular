@@ -1,0 +1,148 @@
+@if (browse()) {
+  <app-breadcrumb
+    [items]="[
+      { label: 'หน้าหลัก', link: '/browse' },
+      { label: 'เอกสารเทียบหลักสูตร', link: '/browse/course-comparisons' },
+      { label: title() },
+    ]"
+  />
+}
+
+<div class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  <div>
+    <p class="text-sm font-semibold text-brand-700">เทียบหลักสูตรเก่า–ใหม่</p>
+    <h1 class="page-title">{{ title() }}</h1>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <a class="btn btn-secondary" [routerLink]="listLink()">
+      <app-icon name="chevron-left" [size]="16" /> กลับ
+    </a>
+    @if (canManage() && transfer.value()) {
+      <button type="button" class="btn btn-secondary" (click)="formOpen.set(true)">
+        <app-icon name="pencil" [size]="16" /> แก้ไข / แนบไฟล์
+      </button>
+      <button type="button" class="btn btn-danger-soft" (click)="remove()">
+        <app-icon name="trash" [size]="16" /> ลบ
+      </button>
+    }
+  </div>
+</div>
+
+@if (loadError()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ loadError() }}
+  </p>
+}
+
+@if (transfer.isLoading() && !transfer.value()) {
+  <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else if (transfer.value(); as t) {
+  <section
+    class="mb-4 grid items-stretch gap-3 lg:grid-cols-[1fr_auto_1fr_auto]"
+    aria-label="หลักสูตรที่เทียบ"
+  >
+    <div class="card p-4">
+      <span class="text-xs text-slate-600">หลักสูตรเก่า</span>
+      <strong class="block">{{ t.oldCurriculumNameTh }}</strong>
+      <span class="text-sm text-slate-600"
+        >{{ t.oldCurriculumCode }} · พ.ศ. {{ t.oldCurriculumYear }}</span
+      >
+    </div>
+    <app-icon name="chevron-right" class="hidden self-center text-slate-500 lg:inline-flex" />
+    <div class="card p-4">
+      <span class="text-xs text-slate-600">หลักสูตรใหม่</span>
+      <strong class="block">{{ t.newCurriculumNameTh }}</strong>
+      <span class="text-sm text-slate-600"
+        >{{ t.newCurriculumCode }} · พ.ศ. {{ t.newCurriculumYear }}</span
+      >
+    </div>
+    <div class="card flex gap-6 p-4 lg:flex-col lg:gap-2" aria-live="polite">
+      <div>
+        <span class="text-xs text-slate-600">คู่รายวิชา</span>
+        <strong class="block text-2xl text-brand-700">{{ pairCount() }}</strong>
+      </div>
+      @if (!browse()) {
+        <div>
+          <span class="mb-1 block text-xs text-slate-600">สถานะ</span>
+          <app-status-badge [status]="t.status" />
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="card mb-4 p-4" aria-labelledby="ctd-files">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h2 id="ctd-files" class="font-semibold">เอกสารผลการเทียบ ({{ files().length }})</h2>
+      @if (files().length > 1) {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="preview(null)">
+          เปิดดูทั้งหมด
+        </button>
+      }
+    </div>
+    @for (path of files(); track path) {
+      <div class="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
+        <span class="badge badge-red">PDF</span>
+        <span class="min-w-0 flex-1 truncate text-sm" [title]="fileName(path)">{{
+          fileName(path)
+        }}</span>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [attr.aria-label]="'เปิดดู ' + fileName(path)"
+          (click)="preview(path)"
+        >
+          <app-icon name="eye" [size]="14" /> เปิดดู
+        </button>
+        <a
+          class="btn btn-ghost btn-sm"
+          [href]="url(path)"
+          [attr.download]="fileName(path)"
+          [attr.aria-label]="'ดาวน์โหลด ' + fileName(path)"
+          ><app-icon name="download" [size]="14"
+        /></a>
+        @if (canManage()) {
+          <button
+            type="button"
+            class="btn btn-danger-soft btn-sm"
+            [attr.aria-label]="'ลบ ' + fileName(path)"
+            (click)="removeFile(path)"
+          >
+            ลบ
+          </button>
+        }
+      </div>
+    } @empty {
+      <p class="text-sm text-slate-500">ยังไม่มีไฟล์เอกสาร</p>
+    }
+  </section>
+
+  <section class="card p-4" aria-labelledby="ctd-pairs">
+    <h2 id="ctd-pairs" class="font-semibold" [class.mb-3]="!canManage()">เทียบรายวิชา</h2>
+    @if (canManage()) {
+      <p class="mb-3 text-sm text-slate-600">
+        คลิกเลือกฝั่งละ 1 วิชาแล้วกด “จับคู่” หรือลากวิชาไปวางบนวิชาอีกฝั่ง
+      </p>
+    }
+    <app-course-pair-panel
+      [transfer]="t"
+      [canManage]="canManage()"
+      [autoPair]="shouldAutoPair()"
+      (changed)="pairCount.set($event)"
+    />
+  </section>
+
+  <app-document-viewer
+    [(open)]="viewerOpen"
+    [heading]="'เอกสารเทียบหลักสูตร: ' + title()"
+    [documents]="viewerDocs()"
+    [initialFilePath]="viewerPath()"
+  />
+  @if (canManage()) {
+    <app-curriculum-transfer-dialog
+      [(open)]="formOpen"
+      [editing]="t"
+      [curriculums]="curriculums()"
+      (saved)="transfer.reload()"
+    />
+  }
+}

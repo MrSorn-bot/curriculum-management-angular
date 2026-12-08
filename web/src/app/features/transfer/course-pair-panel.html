@@ -1,0 +1,262 @@
+@if (error()) {
+  <p
+    class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+    role="alert"
+  >
+    {{ error() }}
+  </p>
+}
+<!-- The live region stays in the DOM so screen readers announce text added to it later. -->
+<div role="status">
+  @if (autoPairMessage()) {
+    <p class="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+      {{ autoPairMessage() }}
+    </p>
+  }
+</div>
+
+@if (loading()) {
+  <p class="py-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
+} @else {
+  @if (canManage()) {
+    <section class="mb-4 rounded-xl border border-purple-200 bg-purple-50 p-4">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <strong>จับคู่วิชาที่เหมือนกันอัตโนมัติ</strong>
+          <p class="text-sm text-slate-700">
+            หาวิชาเดียวกัน / รหัสวิชาตรงกัน / ชื่อวิชาตรงกัน (ข้ามวิชาเก่าที่จับคู่แล้ว)
+          </p>
+        </div>
+        @if (!autoOpen()) {
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="!suggestions().length || saving()"
+            (click)="openAuto()"
+          >
+            {{
+              suggestions().length
+                ? 'พบ ' + suggestions().length + ' คู่ – ตรวจสอบ'
+                : 'ไม่พบวิชาที่เหมือนกัน'
+            }}
+          </button>
+        } @else {
+          <button type="button" class="btn btn-ghost" (click)="autoOpen.set(false)">ซ่อน</button>
+        }
+      </div>
+      @if (autoOpen()) {
+        <div class="table-wrap mt-3">
+          <table class="table" aria-label="คู่รายวิชาที่ระบบแนะนำ">
+            <thead>
+              <tr>
+                <th scope="col" class="w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="เลือกทั้งหมด"
+                    [checked]="allChecked()"
+                    (change)="toggleAll()"
+                  />
+                </th>
+                <th scope="col">หลักสูตรเก่า</th>
+                <th scope="col">หลักสูตรใหม่</th>
+                <th scope="col">เหตุผล</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of suggestions(); track s.key) {
+                <tr>
+                  <td>
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="'เลือกคู่ ' + s.oldCourse.courseNameTh"
+                      [checked]="checkedKeys().has(s.key)"
+                      (change)="toggleKey(s.key)"
+                    />
+                  </td>
+                  <td>
+                    <strong>{{ s.oldCourse.courseCode ?? '-' }}</strong>
+                    {{ s.oldCourse.courseNameTh }}
+                  </td>
+                  <td>
+                    <strong>{{ s.newCourse.courseCode ?? '-' }}</strong>
+                    {{ s.newCourse.courseNameTh }}
+                  </td>
+                  <td>
+                    <span class="badge badge-purple">{{ reasonLabel[s.reason] }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-3 flex justify-end">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!checkedKeys().size || saving()"
+            (click)="addSuggested()"
+          >
+            {{ saving() ? 'กำลังบันทึก...' : 'จับคู่ที่เลือก (' + checkedKeys().size + ')' }}
+          </button>
+        </div>
+      }
+    </section>
+
+    <div class="mb-4 grid gap-4 lg:grid-cols-2">
+      @for (side of sides; track side) {
+        <section
+          class="rounded-xl border border-slate-200 p-3"
+          [attr.aria-label]="side === 'old' ? 'รายวิชาหลักสูตรเก่า' : 'รายวิชาหลักสูตรใหม่'"
+        >
+          <div class="mb-2 flex items-center justify-between">
+            <strong>{{
+              side === 'old'
+                ? 'หลักสูตรเก่า (' + transfer()?.oldCurriculumCode + ')'
+                : 'หลักสูตรใหม่ (' + transfer()?.newCurriculumCode + ')'
+            }}</strong>
+            <span class="text-sm text-slate-600">{{ lists()[side].length }} วิชา</span>
+          </div>
+          <label class="sr-only" [for]="'cp-search-' + side">ค้นหารายวิชา</label>
+          <input
+            [id]="'cp-search-' + side"
+            class="input mb-2"
+            type="search"
+            placeholder="ค้นหารหัส / ชื่อวิชา"
+            [ngModel]="search()[side]"
+            (ngModelChange)="setSearch(side, $event)"
+          />
+          <span class="sr-only" role="status">พบ {{ lists()[side].length }} รายการ</span>
+          <ul class="max-h-72 space-y-1 overflow-y-auto">
+            @for (c of lists()[side]; track c.courseId) {
+              <li>
+                <button
+                  type="button"
+                  draggable="true"
+                  class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"
+                  [class.bg-purple-100]="c.isSelected"
+                  [class.ring-2]="c.isSelected || dropTarget() === c.courseId"
+                  [class.ring-purple-500]="c.isSelected"
+                  [class.ring-green-500]="dropTarget() === c.courseId"
+                  [attr.aria-pressed]="c.isSelected"
+                  (click)="pick(side, c.courseId)"
+                  (dragstart)="onDragStart($event, side, c.courseId)"
+                  (dragend)="onDragEnd()"
+                  (dragover)="onDragOver($event, side, c.courseId)"
+                  (drop)="$event.preventDefault(); onDrop(side, c.courseId)"
+                >
+                  <span class="w-20 shrink-0 font-semibold">{{ c.courseCode ?? '-' }}</span>
+                  <span class="min-w-0 flex-1">{{ c.courseNameTh }}</span>
+                  <span class="shrink-0 text-slate-500">{{ c.credit }} นก.</span>
+                  @if (c.isPaired) {
+                    <span class="badge badge-green shrink-0">จับคู่แล้ว</span>
+                  }
+                </button>
+              </li>
+            } @empty {
+              <li class="py-6 text-center text-sm text-slate-500">ไม่พบรายวิชาในหลักสูตรนี้</li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    <section
+      class="mb-4 grid items-end gap-3 rounded-xl bg-slate-50 p-3 md:grid-cols-[1fr_auto_1fr_1fr_auto]"
+    >
+      <div>
+        <span class="text-xs text-slate-600">วิชาหลักสูตรเก่า</span>
+        <p class="font-medium">
+          {{
+            selectedOld()
+              ? (selectedOld()?.courseCode ?? '') + ' ' + selectedOld()?.courseNameTh
+              : 'ยังไม่ได้เลือก'
+          }}
+        </p>
+      </div>
+      <app-icon name="chevron-right" class="hidden md:inline-flex" />
+      <div>
+        <span class="text-xs text-slate-600">วิชาหลักสูตรใหม่</span>
+        <p class="font-medium">
+          {{
+            selectedNew()
+              ? (selectedNew()?.courseCode ?? '') + ' ' + selectedNew()?.courseNameTh
+              : 'ยังไม่ได้เลือก'
+          }}
+        </p>
+      </div>
+      <div>
+        <label class="field-label" for="cp-note">หมายเหตุ</label>
+        <input
+          id="cp-note"
+          class="input"
+          maxlength="500"
+          [ngModel]="note()"
+          (ngModelChange)="note.set($event)"
+        />
+      </div>
+      <div>
+        @if (isDuplicate()) {
+          <p class="mb-1 text-xs text-amber-800">คู่รายวิชานี้จับคู่ไว้แล้ว</p>
+        }
+        <button
+          type="button"
+          class="btn btn-primary w-full"
+          [disabled]="!canAdd()"
+          (click)="addPair()"
+        >
+          {{ saving() ? 'กำลังบันทึก...' : 'จับคู่' }}
+        </button>
+      </div>
+    </section>
+  }
+
+  <div class="table-wrap">
+    <table class="table" aria-label="คู่รายวิชาที่จับคู่แล้ว">
+      <thead>
+        <tr>
+          <th scope="col" class="w-10">#</th>
+          <th scope="col">รายวิชาหลักสูตรเก่า</th>
+          <th scope="col">รายวิชาหลักสูตรใหม่</th>
+          <th scope="col">หมายเหตุ</th>
+          @if (canManage()) {
+            <th scope="col"><span class="sr-only">จัดการ</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of pairs(); track p.curriculumTransferCourseId; let i = $index) {
+          <tr>
+            <td>{{ i + 1 }}</td>
+            <td>
+              <strong>{{ p.oldCourseCode ?? '-' }}</strong> {{ p.oldCourseNameTh }}
+              <span class="text-slate-500">({{ p.oldCourseCredit }} นก.)</span>
+            </td>
+            <td>
+              <strong>{{ p.newCourseCode ?? '-' }}</strong> {{ p.newCourseNameTh }}
+              <span class="text-slate-500">({{ p.newCourseCredit }} นก.)</span>
+            </td>
+            <td class="text-sm">{{ p.note || '-' }}</td>
+            @if (canManage()) {
+              <td class="text-right">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm text-red-700"
+                  [attr.aria-label]="'ลบคู่รายวิชา ' + p.oldCourseNameTh + ' กับ ' + p.newCourseNameTh"
+                  (click)="removePair(p)"
+                >
+                  <app-icon name="trash" [size]="16" />
+                </button>
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td [attr.colspan]="canManage() ? 5 : 4" class="py-6 text-center text-slate-500">
+              ยังไม่มีการจับคู่รายวิชา
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

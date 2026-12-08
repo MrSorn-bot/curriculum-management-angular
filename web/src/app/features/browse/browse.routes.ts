@@ -45,6 +45,12 @@ export const BROWSE_ROUTES: Routes = [
       import('./browse-course-comparisons').then((m) => m.BrowseCourseComparisons),
   },
   {
+    path: 'course-comparisons/:id',
+    title: 'รายละเอียดการเทียบหลักสูตร',
+    loadComponent: () =>
+      import('./browse-course-comparison-detail').then((m) => m.BrowseCourseComparisonDetail),
+  },
+  {
     path: 'lecturers',
     title: 'อาจารย์',
     loadComponent: () => import('./browse-lecturers').then((m) => m.BrowseLecturers),

@@ -6,6 +6,7 @@ import {
   resource,
   signal,
 } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { CurriculumTransfer } from '../../core/models';
@@ -14,17 +15,15 @@ import { CurriculumTransferApi } from '../../core/services/transfer.service';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
-import { fetchAllPages, splitStoredFilePaths, storedFileName } from '../../core/utils/files';
-import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
+import { fetchAllPages, splitStoredFilePaths } from '../../core/utils/files';
 import { Icon } from '../../shared/ui/icon';
 import { StatusBadge } from '../../shared/ui/status-badge';
-import { CoursePairDialog } from './course-pair-dialog';
 import { CurriculumTransferDialog, TransferCreatedEvent } from './curriculum-transfer-dialog';
 
 @Component({
   selector: 'app-curriculum-transfer-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DocumentViewer, Icon, StatusBadge, CurriculumTransferDialog, CoursePairDialog],
+  imports: [RouterLink, Icon, StatusBadge, CurriculumTransferDialog],
   templateUrl: './curriculum-transfer-list.html',
 })
 export class CurriculumTransferList {
@@ -32,9 +31,8 @@ export class CurriculumTransferList {
   private readonly curriculumApi = inject(CurriculumApi);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
   protected readonly auth = inject(AuthStore);
-
-  protected readonly fileName = storedFileName;
 
   protected readonly data = resource({
     loader: async () => {
@@ -49,7 +47,7 @@ export class CurriculumTransferList {
   protected readonly rows = computed(() =>
     (this.data.value()?.transfers ?? []).map((t) => ({
       ...t,
-      files: splitStoredFilePaths(t.comparisonFilePaths),
+      fileCount: splitStoredFilePaths(t.comparisonFilePaths).length,
     })),
   );
   protected readonly curriculums = computed(() =>
@@ -62,14 +60,6 @@ export class CurriculumTransferList {
 
   protected readonly formOpen = signal(false);
   protected readonly editing = signal<CurriculumTransfer | null>(null);
-  protected readonly pairing = signal<CurriculumTransfer | null>(null);
-  protected readonly pairOpen = signal(false);
-  protected readonly pairAuto = signal(false);
-
-  protected readonly viewerOpen = signal(false);
-  protected readonly viewerTitle = signal('');
-  protected readonly viewerDocs = signal<DocumentItem[]>([]);
-  protected readonly viewerPath = signal<string | null>(null);
 
   protected label(code: string, name: string, year: number): string {
     return `${code} — ${name} (พ.ศ. ${year})`;
@@ -85,36 +75,11 @@ export class CurriculumTransferList {
     this.formOpen.set(true);
   }
 
+  /** A new comparison continues on its detail page, where course pairing happens. */
   protected onCreated(event: TransferCreatedEvent): void {
-    // Open on the next task: the create dialog must finish closing and hand focus back to its
-    // opener first, so the pair dialog returns focus there instead of to <body> (WCAG 2.4.3).
-    setTimeout(() => this.openPairs(event.transfer, event.autoPair));
-  }
-
-  protected openPairs(item: CurriculumTransfer, autoPair = false): void {
-    this.pairing.set(item);
-    this.pairAuto.set(autoPair);
-    this.pairOpen.set(true);
-  }
-
-  protected preview(item: CurriculumTransfer, files: string[], path: string): void {
-    this.viewerTitle.set(
-      `เอกสารเทียบหลักสูตร: ${item.oldCurriculumCode} (${item.oldCurriculumYear}) เทียบ ${item.newCurriculumCode} (${item.newCurriculumYear})`,
-    );
-    this.viewerDocs.set(files.map((filePath) => ({ filePath, categoryLabel: 'เทียบหลักสูตร' })));
-    this.viewerPath.set(path);
-    this.viewerOpen.set(true);
-  }
-
-  protected async removeFile(item: CurriculumTransfer, path: string): Promise<void> {
-    if (!(await this.confirm.confirm(`ต้องการลบไฟล์ “${storedFileName(path)}” หรือไม่?`))) return;
-    try {
-      await this.transferApi.deleteFile(item.curriculumTransferId, path);
-      this.toast.success('ลบไฟล์แล้ว');
-      this.data.reload();
-    } catch (error) {
-      this.toast.error(getApiErrorMessage(error, 'ลบไฟล์ไม่สำเร็จ'));
-    }
+    void this.router.navigate(['/curriculum-transfers', event.transfer.curriculumTransferId], {
+      queryParams: event.autoPair ? { autoPair: 1 } : {},
+    });
   }
 
   protected async remove(item: CurriculumTransfer): Promise<void> {
