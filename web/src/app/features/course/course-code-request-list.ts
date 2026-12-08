@@ -141,7 +141,9 @@ export class CourseCodeRequestList {
     const usagesByCourse = new Map<number, CourseCurriculumUsage[]>();
     for (const u of data?.usages ?? []) {
       rowFor(u.courseId, u.courseCode, u.courseNameTh, u.courseYear);
-      usagesByCourse.set(u.courseId, [...(usagesByCourse.get(u.courseId) ?? []), u]);
+      const list = usagesByCourse.get(u.courseId);
+      if (list) list.push(u);
+      else usagesByCourse.set(u.courseId, [u]);
     }
     for (const r of data?.requests ?? [])
       rowFor(r.courseId, r.courseCode, r.courseNameTh, r.courseYear).requests.push(r);

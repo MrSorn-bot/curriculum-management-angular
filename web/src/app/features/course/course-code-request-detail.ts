@@ -1,4 +1,3 @@
-import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -44,7 +43,6 @@ export class CourseCodeRequestDetail {
   private readonly majorApi = inject(MajorApi);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
-  private readonly location = inject(Location);
   protected readonly auth = inject(AuthStore);
 
   protected readonly formatDate = formatThaiDate;
@@ -73,22 +71,29 @@ export class CourseCodeRequestDetail {
       ),
   });
 
-  /** Only feeds the requester-unit suggestions, so a failure just leaves fewer options. */
+  /**
+   * Only feeds the requester-unit suggestions of the staff dialog, so it is not loaded for
+   * other users, and a failure just leaves fewer options.
+   */
   private readonly majors = resource({
+    params: () => (this.auth.isStaff() ? true : undefined),
     loader: () => fetchAllPages((pageIndex) => this.majorApi.getAll({ pageIndex, pageSize: 200 })),
   });
 
+  /** value() throws while a resource is in error, so every read below checks hasValue() first. */
+  private readonly loadedCourse = computed(() =>
+    this.course.hasValue() ? this.course.value() : undefined,
+  );
   protected readonly code = computed(() => {
-    const c = this.course.value();
+    const c = this.loadedCourse();
     return c ? courseReference(c.courseId, c.courseCode, c.courseType) : '';
   });
-  /** value() throws while a resource is in error, so failed loads read as empty here. */
   protected readonly usageList = computed(() =>
     this.usages.hasValue() ? this.usages.value() : [],
   );
   protected readonly curriculumGroups = computed(() => groupUsagesByCurriculum(this.usageList()));
   protected readonly dialogCourses = computed(() => {
-    const c = this.course.value();
+    const c = this.loadedCourse();
     return c ? [c] : [];
   });
   protected readonly unitOptions = computed(() => {
@@ -100,10 +105,6 @@ export class CourseCodeRequestDetail {
     ].filter((v): v is string => !!v);
     return [...new Set(values)].sort((a, b) => a.localeCompare(b, 'th'));
   });
-
-  protected back(): void {
-    this.location.back();
-  }
 
   protected openCreate(): void {
     this.editing.set(null);

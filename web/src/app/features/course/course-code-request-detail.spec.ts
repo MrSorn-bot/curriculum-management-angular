@@ -253,7 +253,10 @@ describe('CourseCodeRequestDetail', () => {
     expect(text(el.querySelector('[role="alert"]'))).toBe('ไม่สามารถโหลดข้อมูลรายวิชาได้');
     expect(el.querySelector('h1')).toBeNull();
     expect(section('ccrd-requests')).toBeNull();
-    expect(text(el.querySelector('button'))).toBe('← กลับ');
+    // A fixed link, so it still works when the page is opened directly.
+    const back = el.querySelector('a.btn');
+    expect(text(back)).toBe('← กลับไปหน้าการขอรหัสวิชา');
+    expect(back?.getAttribute('href')).toBe('/course-code-requests');
   });
 
   it('keeps the rest of the page when only the curriculum usages fail', async () => {
@@ -265,10 +268,12 @@ describe('CourseCodeRequestDetail', () => {
     expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
   });
 
-  it('still shows the page when the major suggestions fail to load', async () => {
+  it('still shows the page to staff when the major suggestions fail to load', async () => {
+    await signIn('Staff');
     majorsFail = true;
     const { el, section } = await render();
 
+    expect(seen.some((r) => r.startsWith('GET /api/Majors?'))).toBe(true);
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(text(el.querySelector('h1'))).toBe('การออกแบบและพัฒนาฐานข้อมูล');
     expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
@@ -280,6 +285,8 @@ describe('CourseCodeRequestDetail', () => {
     expect([...el.querySelectorAll('button')].map((b) => text(b))).not.toContain('บันทึกการนำไปใช้');
     expect(el.querySelector('button[aria-label^="แก้ไข "]')).toBeNull();
     expect(el.querySelector('button[aria-label^="ลบ "]')).toBeNull();
+    // The majors only feed the staff dialog, so a visitor does not load them.
+    expect(seen.some((r) => r.includes('/api/Majors'))).toBe(false);
   });
 
   it('lets staff add a unit with the course already chosen', async () => {
@@ -340,6 +347,30 @@ describe('CourseCodeRequestDetail', () => {
 
     expect(seen).toContain('DELETE /api/CourseCodeRequests/9');
     expect(seen.filter((r) => r.startsWith('GET /api/CourseCodeRequests?'))).toHaveLength(2);
+  });
+
+  it('keeps the list on screen while it reloads after a delete', async () => {
+    await signIn('Staff');
+    const { fixture, el, section, settle } = await render();
+
+    (el.querySelector('button[aria-label="ลบ คณะวิทยาการจัดการ"]') as HTMLButtonElement).click();
+    const confirm = TestBed.inject(ConfirmService);
+    for (let i = 0; i < 20 && !confirm.current(); i++) await tick();
+    confirm.settle(confirm.current()?.id ?? 0, true);
+    await tick();
+    http.expectOne((r) => r.method === 'DELETE').flush(null);
+    await tick();
+    TestBed.tick();
+    fixture.detectChanges();
+    // Held back so the page is checked mid-reload; answered at the end.
+    const pendingReload = http.match((r) => r.url === '/api/CourseCodeRequests');
+
+    expect(pendingReload).toHaveLength(1);
+    expect(text(section('ccrd-requests'))).toContain('คณะวิทยาการจัดการ');
+    expect(text(section('ccrd-requests'))).not.toContain('กำลังโหลดข้อมูล');
+
+    for (const req of pendingReload) req.flush(page(requests));
+    await settle();
   });
 
   it('keeps the unit when staff cancel the delete', async () => {

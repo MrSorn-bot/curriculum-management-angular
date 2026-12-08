@@ -84,9 +84,10 @@
           <tr class="align-top">
             <td class="min-w-56">
               <a class="group block rounded" [routerLink]="['/course-code-requests', row.courseId]">
-                <strong class="block text-brand-700 group-hover:underline">{{
-                  row.courseCode || '#' + row.courseId
-                }}</strong>
+                <strong
+                  class="block text-brand-700 underline underline-offset-2 group-hover:text-brand-900"
+                  >{{ row.courseCode || '#' + row.courseId }}</strong
+                >
                 <span class="text-slate-900 group-hover:underline">{{
                   row.courseNameTh || '-'
                 }}</span>
