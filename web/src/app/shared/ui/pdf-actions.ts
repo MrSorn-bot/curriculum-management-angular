@@ -40,7 +40,9 @@ import { Icon } from './icon';
     </div>
     <span class="sr-only" role="status">{{ pdf.loading() ? 'กำลังสร้าง PDF' : '' }}</span>
     @if (pdf.error()) {
-      <p class="mt-2 text-sm text-red-700" role="alert">{{ pdf.error() }}</p>
+      <p class="mt-2 rounded-md bg-red-50 px-2 py-1 text-sm text-red-700" role="alert">
+        {{ pdf.error() }}
+      </p>
     }
   `,
 })

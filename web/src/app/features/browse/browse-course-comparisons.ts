@@ -29,8 +29,8 @@ import { Icon } from '../../shared/ui/icon';
     <app-breadcrumb
       [items]="[{ label: 'หน้าหลัก', link: '/browse' }, { label: 'เอกสารเทียบหลักสูตร' }]"
     />
-    <header class="mb-6">
-      <p class="text-sm font-semibold text-brand-700">ข้อมูลการเทียบ</p>
+    <header class="page-header mb-6">
+      <p class="page-eyebrow">ข้อมูลการเทียบ</p>
       <h1 class="page-title">เอกสารเทียบหลักสูตร</h1>
       <p class="page-subtitle">ค้นหาและเปิดดูเอกสารผลการเทียบและคู่รายวิชาที่คณะจัดเก็บไว้ในระบบ</p>
     </header>

@@ -23,8 +23,8 @@ import { StatusBadge } from '../../shared/ui/status-badge';
   imports: [FormsModule, RouterLink, Breadcrumb, Pagination, StatusBadge],
   template: `
     <app-breadcrumb [items]="[{ label: 'หน้าหลัก', link: '/browse' }, { label: 'หลักสูตร' }]" />
-    <header class="mb-6">
-      <p class="text-sm font-semibold text-brand-700">ข้อมูลการศึกษา</p>
+    <header class="page-header mb-6">
+      <p class="page-eyebrow">ข้อมูลการศึกษา</p>
       <h1 class="page-title">หลักสูตร</h1>
       <p class="page-subtitle">ค้นหาและดูข้อมูลหลักสูตรของคณะวิทยาศาสตร์และเทคโนโลยี</p>
     </header>
