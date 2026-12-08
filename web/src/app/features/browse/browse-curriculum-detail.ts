@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   resource,
   signal,
 } from '@angular/core';
@@ -177,8 +178,17 @@ export class BrowseCurriculumDetail {
     })),
   );
 
-  /** Component/group panels the user has expanded, keyed "c:<name>" / "g:<id>". */
-  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Component/group panels that are open, keyed "c:<name>" / "g:<id>". Each loaded structure
+   * starts with its first component open, as a real entry the user can close like any other.
+   */
+  protected readonly expanded = linkedSignal<ComponentView[], ReadonlySet<string>>({
+    source: this.components,
+    computation: (components) => {
+      const first = components.at(0);
+      return new Set(first ? [`c:${first.name}`] : []);
+    },
+  });
 
   protected readonly viewerOpen = signal(false);
   protected readonly viewerTitle = signal('');
@@ -186,7 +196,6 @@ export class BrowseCurriculumDetail {
   protected readonly viewerPath = signal<string | null>(null);
 
   protected selectMajor(majorId: number): void {
-    this.expanded.set(new Set());
     void this.router.navigate([], { queryParams: { majorId }, replaceUrl: true });
   }
 
