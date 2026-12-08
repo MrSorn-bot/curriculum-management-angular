@@ -1,4 +1,4 @@
-<button type="button" class="btn btn-ghost mb-4" (click)="back()">← กลับ</button>
+<a class="btn btn-ghost mb-4" routerLink="/course-code-requests">← กลับไปหน้าการขอรหัสวิชา</a>
 
 @if (course.isLoading()) {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
@@ -57,9 +57,7 @@
         <ul class="grid gap-3">
           @for (g of curriculumGroups(); track g.curriculumId) {
             <li class="rounded-lg border border-slate-200 p-3">
-              <a
-                class="font-medium text-brand-700 hover:underline"
-                [routerLink]="['/curriculums', g.curriculumId, 'majors']"
+              <a class="link" [routerLink]="['/curriculums', g.curriculumId, 'majors']"
                 >{{ g.curriculumCode }} · {{ g.curriculumNameTh }}</a
               >
               <span class="block text-xs text-slate-500">ปีหลักสูตร {{ g.curriculumYear }}</span>
@@ -85,7 +83,8 @@
           </button>
         }
       </div>
-      @if (requests.isLoading()) {
+      <!-- Keep the list on screen while it reloads after a save or delete. -->
+      @if (requests.isLoading() && !requests.hasValue()) {
         <p class="text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
       } @else if (requests.error()) {
         <p class="text-red-800" role="alert">โหลดข้อมูลหน่วยงานไม่สำเร็จ</p>
