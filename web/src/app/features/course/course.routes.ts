@@ -22,6 +22,12 @@ export const COURSE_ROUTES: Routes = [
     loadComponent: () => import('./course-code-request-list').then((m) => m.CourseCodeRequestList),
   },
   {
+    path: 'course-code-requests/:courseId',
+    title: 'รายละเอียดการนำรายวิชาไปใช้',
+    loadComponent: () =>
+      import('./course-code-request-detail').then((m) => m.CourseCodeRequestDetail),
+  },
+  {
     path: 'similarity-check',
     title: 'ตรวจสอบข้อมูลซ้ำ',
     loadComponent: () => import('./similarity-check').then((m) => m.SimilarityCheck),
