@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { CurriculumTransfer } from '../../core/models';
 import { CurriculumTransferApi } from '../../core/services/transfer.service';
@@ -19,12 +20,11 @@ import {
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
-import { CoursePairDialog } from '../transfer/course-pair-dialog';
 
 @Component({
   selector: 'app-browse-course-comparisons',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Breadcrumb, DocumentViewer, Icon, CoursePairDialog],
+  imports: [FormsModule, RouterLink, Breadcrumb, DocumentViewer, Icon],
   template: `
     <app-breadcrumb
       [items]="[{ label: 'หน้าหลัก', link: '/browse' }, { label: 'เอกสารเทียบหลักสูตร' }]"
@@ -119,20 +119,15 @@ import { CoursePairDialog } from '../transfer/course-pair-dialog';
             }
             <div class="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
               <h2 class="text-sm font-semibold">คู่รายวิชาที่เทียบ ({{ row.item.coursePairCount }} คู่)</h2>
-              @if (row.item.coursePairCount) {
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  [attr.aria-label]="
-                    'ดูคู่รายวิชา ' + row.item.oldCurriculumCode + ' เทียบ ' + row.item.newCurriculumCode
-                  "
-                  (click)="openPairs(row.item)"
-                >
-                  <app-icon name="swap" [size]="14" /> ดูคู่รายวิชา
-                </button>
-              } @else {
-                <span class="text-sm text-slate-500">ยังไม่มีการจับคู่</span>
-              }
+              <a
+                class="btn btn-secondary btn-sm"
+                [routerLink]="['/browse/course-comparisons', row.item.curriculumTransferId]"
+                [attr.aria-label]="
+                  'ดูรายละเอียด ' + row.item.oldCurriculumCode + ' เทียบ ' + row.item.newCurriculumCode
+                "
+              >
+                <app-icon name="swap" [size]="14" /> ดูรายละเอียด
+              </a>
             </div>
           </article>
         } @empty {
@@ -147,7 +142,6 @@ import { CoursePairDialog } from '../transfer/course-pair-dialog';
       [documents]="viewerDocs()"
       [initialFilePath]="viewerPath()"
     />
-    <app-course-pair-dialog [(open)]="pairOpen" [transfer]="pairing()" />
   `,
 })
 export class BrowseCourseComparisons {
@@ -188,14 +182,6 @@ export class BrowseCourseComparisons {
   protected readonly viewerTitle = signal('');
   protected readonly viewerDocs = signal<DocumentItem[]>([]);
   protected readonly viewerPath = signal<string | null>(null);
-
-  protected readonly pairOpen = signal(false);
-  protected readonly pairing = signal<CurriculumTransfer | null>(null);
-
-  protected openPairs(item: CurriculumTransfer): void {
-    this.pairing.set(item);
-    this.pairOpen.set(true);
-  }
 
   protected open(item: CurriculumTransfer, files: string[], path: string | null): void {
     this.viewerTitle.set(`เอกสารเทียบหลักสูตร: ${item.oldCurriculumCode} → ${item.newCurriculumCode}`);

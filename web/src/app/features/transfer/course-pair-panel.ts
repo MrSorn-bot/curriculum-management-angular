@@ -5,7 +5,6 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
   signal,
   untracked,
@@ -22,7 +21,6 @@ import { CurriculumTransferApi } from '../../core/services/transfer.service';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { Icon } from '../../shared/ui/icon';
-import { Modal } from '../../shared/ui/modal';
 
 type Side = 'old' | 'new';
 type MatchReason = 'SAME_COURSE' | 'SAME_CODE' | 'SAME_NAME';
@@ -52,14 +50,17 @@ function matches(course: CurriculumCourseOption, keyword: string): boolean {
   );
 }
 
+/**
+ * Course pairing for one curriculum comparison: lists both curricula's courses, suggests matches
+ * and shows the saved pairs. Used by the comparison detail page and the read-only browse dialog.
+ */
 @Component({
-  selector: 'app-course-pair-dialog',
+  selector: 'app-course-pair-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Modal, Icon],
-  templateUrl: './course-pair-dialog.html',
+  imports: [FormsModule, Icon],
+  templateUrl: './course-pair-panel.html',
 })
-export class CoursePairDialog {
-  readonly open = model(false);
+export class CoursePairPanel {
   readonly transfer = input<CurriculumTransfer | null>(null);
   readonly canManage = input(false);
   /** Pair every suggested match right after loading (used when opened from a just-created comparison). */
@@ -88,13 +89,6 @@ export class CoursePairDialog {
   private dragging: { side: Side; courseId: number } | null = null;
   private loadRun = 0;
   protected readonly dropTarget = signal<number | null>(null);
-
-  protected readonly heading = computed(() => {
-    const t = this.transfer();
-    return t
-      ? `เทียบรายวิชา: ${t.oldCurriculumCode} (${t.oldCurriculumYear}) → ${t.newCurriculumCode} (${t.newCurriculumYear})`
-      : 'เทียบรายวิชา';
-  });
 
   private readonly pairedIds = computed(() => ({
     old: new Set(this.pairs().map((p) => p.oldCourseId)),
@@ -176,14 +170,23 @@ export class CoursePairDialog {
       : 'ไม่พบรายวิชาที่เหมือนกันให้จับคู่อัตโนมัติ กรุณาจับคู่เอง';
   });
 
+  /**
+   * Reload when another comparison is shown or its curricula change, but not when the parent
+   * merely refreshes the same comparison (e.g. a new pair count or attached file).
+   */
+  private readonly loadKey = computed(() => {
+    const t = this.transfer();
+    return t ? `${t.curriculumTransferId}:${t.oldCurriculumId}:${t.newCurriculumId}` : null;
+  });
+
   constructor() {
     effect(() => {
-      const t = this.transfer();
-      if (!this.open() || !t) {
+      if (this.loadKey() === null) {
         this.loadRun++;
         return;
       }
-      untracked(() => void this.load(t));
+      const t = untracked(this.transfer);
+      if (t) untracked(() => void this.load(t));
     });
   }
 
@@ -284,7 +287,7 @@ export class CoursePairDialog {
     }, 'ลบคู่รายวิชาไม่สำเร็จ');
   }
 
-  /** Runs a change and reports whether it succeeded; failures are shown in the dialog. */
+  /** Runs a change and reports whether it succeeded; failures are shown in the panel. */
   private async mutate(action: () => Promise<void>, fallback: string): Promise<boolean> {
     this.saving.set(true);
     this.error.set('');
@@ -318,7 +321,7 @@ export class CoursePairDialog {
   }
 
   private async load(t: CurriculumTransfer): Promise<void> {
-    // A newer load or closing the dialog bumps loadRun, so this run must not touch state after that.
+    // A newer load or clearing the transfer bumps loadRun, so this run must not touch state after that.
     const run = ++this.loadRun;
     const isCurrent = () => run === this.loadRun;
     this.pairs.set([]);

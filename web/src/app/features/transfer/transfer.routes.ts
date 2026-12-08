@@ -7,6 +7,12 @@ export const TRANSFER_ROUTES: Routes = [
     loadComponent: () => import('./curriculum-transfer-list').then((m) => m.CurriculumTransferList),
   },
   {
+    path: 'curriculum-transfers/:transferId',
+    title: 'รายละเอียดการเทียบหลักสูตร',
+    loadComponent: () =>
+      import('./curriculum-transfer-detail').then((m) => m.CurriculumTransferDetail),
+  },
+  {
     path: 'short-course-transfers',
     title: 'คลังหน่วยกิตระยะสั้น',
     loadComponent: () =>

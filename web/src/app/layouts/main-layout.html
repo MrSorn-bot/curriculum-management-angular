@@ -1,6 +1,6 @@
 <button type="button" class="skip-link" (click)="skipToContent()">ข้ามไปเนื้อหาหลัก</button>
 
-<div class="min-h-screen lg:flex" (keydown.escape)="closeSidebar()">
+<div class="min-h-screen lg:flex" [attr.data-section]="section()" (keydown.escape)="closeSidebar()">
   @if (sidebarOpen()) {
     <div
       class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
@@ -48,7 +48,7 @@
                 <a
                   [routerLink]="item.link"
                   class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-100 transition hover:bg-white/10"
-                  [class.bg-brand-600]="activeLink() === item.link"
+                  [class.bg-brand-700]="activeLink() === item.link"
                   [class.text-white]="activeLink() === item.link"
                   [attr.aria-current]="activeLink() === item.link ? 'page' : null"
                   >{{ item.label }}</a
