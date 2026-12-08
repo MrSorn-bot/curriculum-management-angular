@@ -50,8 +50,8 @@ const nameOf = (r: LecturerMajorRole) => [r.prefixTh, r.lecturerNameTh].filter(B
   imports: [FormsModule, Avatar, Breadcrumb],
   template: `
     <app-breadcrumb [items]="[{ label: 'หน้าหลัก', link: '/browse' }, { label: 'อาจารย์' }]" />
-    <header class="mb-6">
-      <p class="text-sm font-semibold text-brand-700">บุคลากร</p>
+    <header class="page-header mb-6">
+      <p class="page-eyebrow">บุคลากร</p>
       <h1 class="page-title">อาจารย์</h1>
       <p class="page-subtitle">อาจารย์ประจำวิชาเอกในแต่ละหลักสูตร พร้อมบทบาท</p>
     </header>
