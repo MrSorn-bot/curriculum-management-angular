@@ -50,7 +50,11 @@ export class BrowseCourseDetail {
     },
   });
 
-  protected readonly course = computed(() => this.data.value()?.course ?? null);
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly loaded = computed(() =>
+    this.data.hasValue() ? this.data.value() : undefined,
+  );
+  protected readonly course = computed(() => this.loaded()?.course ?? null);
   protected readonly errorMessage = computed(() => {
     const error = this.data.error();
     if (!error) return '';

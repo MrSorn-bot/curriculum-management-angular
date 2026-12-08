@@ -88,8 +88,16 @@ export class ShortCourseTransferDetail {
       ),
   });
 
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly sourceValue = computed(() =>
+    this.source.hasValue() ? this.source.value() : undefined,
+  );
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly itemsValue = computed(() =>
+    this.items.hasValue() ? this.items.value() : undefined,
+  );
   protected readonly sourceLabel = computed(() => {
-    const s = this.source.value();
+    const s = this.sourceValue();
     return s
       ? `${shortCourseReference(s.courseId, s.courseCode)} - ${s.courseNameTh}`
       : `#${this.id()}`;
@@ -102,10 +110,10 @@ export class ShortCourseTransferDetail {
       : getApiErrorMessage(error, 'ไม่พบหลักสูตร/รายวิชาระยะสั้นที่เลือก');
   });
   protected readonly courseCount = computed(
-    () => new Set((this.items.value() ?? []).map((i) => i.targetCourseId)).size,
+    () => new Set((this.itemsValue() ?? []).map((i) => i.targetCourseId)).size,
   );
   protected readonly totalCredits = computed(() =>
-    (this.items.value() ?? []).reduce((t, i) => t + i.transferCredits, 0),
+    (this.itemsValue() ?? []).reduce((t, i) => t + i.transferCredits, 0),
   );
 
   protected targetLabel(item: ShortCourseTransfer): string {

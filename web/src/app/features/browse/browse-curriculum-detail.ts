@@ -86,8 +86,16 @@ export class BrowseCurriculumDetail {
     },
   });
 
-  protected readonly curriculum = computed(() => this.base.value()?.curriculum ?? null);
-  protected readonly majors = computed(() => this.base.value()?.majors ?? []);
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly baseValue = computed(() =>
+    this.base.hasValue() ? this.base.value() : undefined,
+  );
+  /** `value()` throws while the resource is in an error state; read this instead. */
+  protected readonly structureValue = computed(() =>
+    this.structure.hasValue() ? this.structure.value() : undefined,
+  );
+  protected readonly curriculum = computed(() => this.baseValue()?.curriculum ?? null);
+  protected readonly majors = computed(() => this.baseValue()?.majors ?? []);
   protected readonly selectedMajor = computed(() => {
     const requested = toNumberOrNull(this.majorId());
     return this.majors().find((m) => m.majorId === requested) ?? this.majors().at(0) ?? null;
@@ -127,7 +135,7 @@ export class BrowseCurriculumDetail {
 
   protected readonly components = computed<ComponentView[]>(() => {
     const map = new Map<string, GroupView[]>();
-    for (const g of this.structure.value() ?? []) {
+    for (const g of this.structureValue() ?? []) {
       const list = map.get(g.componentTypeNameTh) ?? [];
       list.push(g);
       map.set(g.componentTypeNameTh, list);
@@ -163,7 +171,7 @@ export class BrowseCurriculumDetail {
   });
 
   protected readonly transferDocs = computed(() =>
-    (this.base.value()?.transfers ?? []).map((t) => ({
+    (this.baseValue()?.transfers ?? []).map((t) => ({
       transfer: t,
       files: splitStoredFilePaths(t.comparisonFilePaths),
     })),
