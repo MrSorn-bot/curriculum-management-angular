@@ -13,6 +13,16 @@
     <InternalsVisibleTo Include="CurriculumandCourse-System.Tests" />
   </ItemGroup>
 
+  <!--
+    Keep machine-local files out of publish (Web Deploy, dotnet publish):
+    - appsettings.Secrets.json holds this machine's connection string and keys; the server has its own.
+    - wwwroot/uploads holds files users uploaded locally; publishing them could overwrite the server's.
+  -->
+  <ItemGroup>
+    <Content Update="appsettings.Secrets.json" CopyToPublishDirectory="Never" />
+    <Content Update="wwwroot\uploads\**" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Update="wwwroot\fonts\*.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
