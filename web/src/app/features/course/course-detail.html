@@ -94,10 +94,10 @@
   <!-- Course code requests apply to regular courses and internships, not short courses. -->
   @if (c.courseType !== 1) {
     <app-course-usage-panels
-      [curriculumGroups]="curriculumGroups()"
-      [usagesState]="usagesState()"
-      [requests]="requestList()"
-      [requestsState]="requestsState()"
+      [curriculumGroups]="usage.curriculumGroups()"
+      [usagesState]="usage.usagesState()"
+      [requests]="usage.requestList()"
+      [requestsState]="usage.requestsState()"
       [canManage]="auth.isStaff()"
       (add)="openCreate()"
       (edit)="openEdit($event)"
@@ -110,8 +110,8 @@
       [courses]="dialogCourses()"
       [fixedCourseId]="id()"
       [unitOptions]="unitOptions()"
-      [usages]="usageList()"
-      (saved)="requests.reload()"
+      [usages]="usage.usageList()"
+      (saved)="usage.reloadRequests()"
     />
   }
 }
