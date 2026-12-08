@@ -3,22 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { BrowseCourseDetail } from './browse-course-detail';
+import { memoryStorage } from '../../../testing/memory-storage';
 
-/** In-memory Web Storage: the test environment has no localStorage/sessionStorage. */
-function memoryStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, String(value)),
-  };
-}
+import { BrowseCourseDetail } from './browse-course-detail';
 
 describe('BrowseCourseDetail load errors', () => {
   let http: HttpTestingController;
