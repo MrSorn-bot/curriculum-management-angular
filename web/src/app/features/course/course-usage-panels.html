@@ -1,6 +1,6 @@
 <div class="grid gap-5 lg:grid-cols-2">
-  <section class="card p-5" aria-labelledby="ccrd-curriculums">
-    <h2 id="ccrd-curriculums" class="mb-3 font-semibold">หลักสูตรที่ใช้รายวิชานี้</h2>
+  <section class="card p-5" aria-labelledby="cd-curriculums">
+    <h2 id="cd-curriculums" class="mb-3 font-semibold">หลักสูตรที่ใช้รายวิชานี้</h2>
     @switch (usagesState()) {
       @case ('loading') {
         <p class="text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
@@ -30,9 +30,9 @@
     }
   </section>
 
-  <section class="card p-5" aria-labelledby="ccrd-requests">
+  <section class="card p-5" aria-labelledby="cd-requests">
     <div class="mb-3 flex items-center justify-between gap-2">
-      <h2 id="ccrd-requests" class="font-semibold">หน่วยงานอื่นที่นำไปใช้</h2>
+      <h2 id="cd-requests" class="font-semibold">หน่วยงานอื่นที่นำไปใช้</h2>
       @if (canManage()) {
         <button type="button" class="btn btn-primary btn-sm" (click)="add.emit()">
           <app-icon name="plus" [size]="14" /> บันทึกการนำไปใช้

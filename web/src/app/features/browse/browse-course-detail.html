@@ -141,10 +141,10 @@
   } @else {
     <app-course-usage-panels
       site="browse"
-      [curriculumGroups]="curriculumGroups()"
-      [usagesState]="usagesState()"
-      [requests]="requestList()"
-      [requestsState]="requestsState()"
+      [curriculumGroups]="usage.curriculumGroups()"
+      [usagesState]="usage.usagesState()"
+      [requests]="usage.requestList()"
+      [requestsState]="usage.requestsState()"
     />
   }
 }
