@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import {
@@ -60,7 +61,10 @@ export class AuthStore {
     }
   }
 
-  /** Loads the current user once per app start; a rejected token logs the user out. */
+  /**
+   * Loads the current user once per app start; a rejected token logs the user out.
+   * Any other failure leaves it uninitialized so the next guard check tries again.
+   */
   initialize(): Promise<void> {
     if (this.initialized) return Promise.resolve();
     this.initializing ??= this.loadCurrentUser();
@@ -102,6 +106,13 @@ export class AuthStore {
       try {
         this.userState.set(await this.authApi.getMe());
       } catch (error) {
+        this.initializing = null;
+        if (!isRejectedSession(error)) {
+          // Backend down or failing: keep the session (remember-me included) and ask again on the
+          // next navigation instead of signing the user out because of an outage.
+          console.warn('Could not load the current user, will retry on next navigation.', error);
+          return;
+        }
         console.warn('Stored session is no longer valid, signing out.', error);
         this.logout();
       }
@@ -109,4 +120,9 @@ export class AuthStore {
     this.initialized = true;
     this.initializing = null;
   }
+}
+
+/** The API answers 401/403 when the token is expired, revoked or its user is gone or inactive. */
+function isRejectedSession(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403);
 }
