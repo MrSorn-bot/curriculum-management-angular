@@ -112,7 +112,7 @@
                 <button
                   type="button"
                   class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
-                  [attr.aria-expanded]="isOpen('c:' + comp.name) || (ci === 0 && !expanded().size)"
+                  [attr.aria-expanded]="isOpen('c:' + comp.name)"
                   [attr.aria-controls]="'comp-panel-' + ci"
                   (click)="toggle('c:' + comp.name)"
                 >
@@ -123,7 +123,7 @@
                   </span>
                 </button>
               </h3>
-              @if (isOpen('c:' + comp.name) || (ci === 0 && !expanded().size)) {
+              @if (isOpen('c:' + comp.name)) {
                 <div
                   [id]="'comp-panel-' + ci"
                   class="space-y-2 border-t border-slate-100 px-5 py-4"
