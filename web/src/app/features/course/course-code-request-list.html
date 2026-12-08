@@ -63,8 +63,9 @@
 }
 
 <p class="mb-2 text-sm text-slate-600" role="status">พบ {{ visibleRows().length }} รายวิชา</p>
-<div class="table-wrap">
-  <table class="table" aria-label="รายการขอรหัสวิชา">
+<!-- Focusable so keyboard users can scroll it when narrow screens cap its height. -->
+<div class="table-wrap" tabindex="0" role="region" aria-label="ตารางรายการขอรหัสวิชา">
+  <table class="table table-fit" aria-label="รายการขอรหัสวิชา">
     <thead>
       <tr>
         <th scope="col">รายวิชา</th>

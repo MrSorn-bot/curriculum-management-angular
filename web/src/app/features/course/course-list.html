@@ -244,9 +244,12 @@
                 <tr>
                   <td class="whitespace-nowrap">{{ codeOf(c) }}</td>
                   <td>
-                    <button type="button" class="link text-left" (click)="showDetail(c)">
-                      {{ c.courseNameTh }}
-                    </button>
+                    <a
+                      class="link"
+                      [routerLink]="['/courses', c.courseId]"
+                      [queryParams]="formQuery()"
+                      >{{ c.courseNameTh }}</a
+                    >
                     <span class="block text-xs text-slate-500">{{ c.courseNameEn }}</span>
                   </td>
                   <td class="text-center whitespace-nowrap">{{ credits(c) }}</td>
@@ -257,14 +260,13 @@
                   <td class="text-center"><app-status-badge [status]="c.status" /></td>
                   <td>
                     <div class="flex justify-end gap-2">
-                      <button
+                      <a
                         [attr.aria-label]="'ดู ' + c.courseNameTh"
-                        type="button"
                         class="btn btn-secondary btn-sm"
-                        (click)="showDetail(c)"
+                        [routerLink]="['/courses', c.courseId]"
+                        [queryParams]="formQuery()"
+                        >ดู</a
                       >
-                        ดู
-                      </button>
                       @if (auth.isStaff()) {
                         <a
                           [attr.aria-label]="'แก้ไข ' + c.courseNameTh"
@@ -303,10 +305,4 @@
   [master]="master()"
   [editing]="editingCategory()"
   (saved)="categories.reload()"
-/>
-<app-course-detail-dialog
-  [(open)]="detailOpen"
-  [course]="detailCourse()"
-  [canEdit]="auth.isStaff()"
-  (edit)="editFromDetail($event)"
 />
