@@ -29,8 +29,8 @@
   </header>
 
   <div class="mb-5 grid gap-5 lg:grid-cols-2">
-    <section class="card p-5" aria-labelledby="ccrd-info">
-      <h2 id="ccrd-info" class="mb-3 font-semibold">ข้อมูลรายวิชา</h2>
+    <section class="card p-5" aria-labelledby="cd-info">
+      <h2 id="cd-info" class="mb-3 font-semibold">ข้อมูลรายวิชา</h2>
       <dl class="grid gap-3 sm:grid-cols-2">
         <div>
           <dt class="text-sm text-slate-600">ปีรายวิชา / ชนิด</dt>
@@ -57,8 +57,8 @@
       </dl>
     </section>
     @if (!singleHours(c.courseType)) {
-      <section class="card p-5" aria-labelledby="ccrd-hours">
-        <h2 id="ccrd-hours" class="mb-3 font-semibold">ชั่วโมงการเรียนรู้</h2>
+      <section class="card p-5" aria-labelledby="cd-hours">
+        <h2 id="cd-hours" class="mb-3 font-semibold">ชั่วโมงการเรียนรู้</h2>
         <div class="grid grid-cols-3 gap-3 text-center">
           <div class="rounded-lg bg-brand-50 p-3">
             <strong class="block text-2xl text-brand-800">{{ c.lectureHours }}</strong><span
@@ -83,8 +83,8 @@
     }
   </div>
 
-  <section class="card mb-5 p-5" aria-labelledby="ccrd-desc">
-    <h2 id="ccrd-desc" class="mb-3 font-semibold">คำอธิบาย</h2>
+  <section class="card mb-5 p-5" aria-labelledby="cd-desc">
+    <h2 id="cd-desc" class="mb-3 font-semibold">คำอธิบาย</h2>
     <h3 class="text-sm font-semibold text-slate-700">ภาษาไทย</h3>
     <p class="mb-4 whitespace-pre-line">{{ c.descriptionTh || '-' }}</p>
     <h3 class="text-sm font-semibold text-slate-700">ภาษาอังกฤษ</h3>
