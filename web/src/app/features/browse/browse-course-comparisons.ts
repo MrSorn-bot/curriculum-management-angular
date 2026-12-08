@@ -115,7 +115,7 @@ import { Icon } from '../../shared/ui/icon';
                 /></a>
               </div>
             } @empty {
-              <p class="text-sm text-slate-500">ยังไม่มีไฟล์เอกสาร</p>
+              <p class="text-sm text-slate-500">ไม่มีไฟล์แนบ</p>
             }
             <div class="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
               <h2 class="text-sm font-semibold">คู่รายวิชาที่เทียบ ({{ row.item.coursePairCount }} คู่)</h2>
