@@ -110,7 +110,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (t of data.value()?.transfers ?? []; track t.shortCourseTransferId) {
+            @for (t of loaded()?.transfers ?? []; track t.shortCourseTransferId) {
               <tr>
                 <td class="whitespace-nowrap">{{ t.targetCourseCode || '-' }}</td>
                 <td>
