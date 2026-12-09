@@ -29,6 +29,14 @@ public abstract class BaseSpecification<T> : ISpecification<T>
         return Criteria is null ? query : query.Where(Criteria);
     }
 
+    /// <summary>เพิ่มเงื่อนไขต่อท้าย Criteria เดิมด้วย AND</summary>
+    protected void AddCriteria(Expression<Func<T, bool>>? criteria)
+    {
+        if (criteria is null)
+            return;
+        Criteria = Criteria is null ? criteria : Criteria.AndAlso(criteria);
+    }
+
     protected void AddInclude(Expression<Func<T, object>> includeExpression)
         => Includes.Add(includeExpression);
 
