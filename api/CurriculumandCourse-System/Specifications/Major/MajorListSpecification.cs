@@ -13,15 +13,17 @@ public sealed class MajorListSpecification
              m.CurriculumId == query.CurriculumId.Value) &&
             (!query.MajorMasterId.HasValue || m.MajorMasterId == query.MajorMasterId.Value) &&
             (string.IsNullOrWhiteSpace(query.Status) ||
-             m.Status == query.Status) &&
-            (string.IsNullOrWhiteSpace(query.Search) ||
-             m.MajorCode.Contains(query.Search) ||
-             m.MajorNameTh.Contains(query.Search) ||
-             (m.MajorNameEn != null && m.MajorNameEn.Contains(query.Search)) ||
-             m.Curriculum.CurriculumCode.Contains(query.Search) ||
-             m.Curriculum.CurriculumNameTh.Contains(query.Search) ||
-             m.Curriculum.CurriculumYear.ToString().Contains(query.Search)))
+             m.Status == query.Status))
     {
+        // ค้นหาหลายคำ: ทุกคำต้องพบในรหัส/ชื่อสาขา หรือรหัส/ชื่อ/ปีหลักสูตร
+        AddCriteria(SearchTerms.MatchAll<CurriculumManagement.Models.Major>(query.Search, term => m =>
+            m.MajorCode.Contains(term) ||
+            m.MajorNameTh.Contains(term) ||
+            (m.MajorNameEn != null && m.MajorNameEn.Contains(term)) ||
+            m.Curriculum.CurriculumCode.Contains(term) ||
+            m.Curriculum.CurriculumNameTh.Contains(term) ||
+            m.Curriculum.CurriculumYear.ToString().Contains(term)));
+
         switch (query.Sort)
         {
             case "orderDesc":
