@@ -31,6 +31,13 @@ const SEARCH_LABELS: Record<EntityType, string> = {
   major: 'ค้นหาชื่อสาขา / หลักสูตร / ปีหลักสูตร',
 };
 
+// พิมพ์ไม่ครบได้ และพิมพ์หลายคำคั่นด้วยช่องว่างได้ (ทุกคำต้องตรง)
+const SEARCH_PLACEHOLDERS: Record<EntityType, string> = {
+  course: 'พิมพ์บางส่วนได้ เช่น CS ปัญญา 2569',
+  curriculum: 'พิมพ์บางส่วนได้ เช่น สถิติ 2569',
+  major: 'พิมพ์บางส่วนได้ เช่น คอมพิวเตอร์ 2569',
+};
+
 @Component({
   selector: 'app-similarity-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +59,7 @@ export class SimilarityCheck {
   protected readonly checkError = signal('');
 
   protected readonly searchLabel = computed(() => SEARCH_LABELS[this.entityType()]);
+  protected readonly searchPlaceholder = computed(() => SEARCH_PLACEHOLDERS[this.entityType()]);
   protected readonly yearLabel = computed(() =>
     this.entityType() === 'course' ? 'ปีรายวิชา' : 'พ.ศ.',
   );

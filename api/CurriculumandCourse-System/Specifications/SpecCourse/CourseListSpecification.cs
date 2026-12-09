@@ -21,16 +21,23 @@ public sealed class CourseListSpecification
             (!query.ExcludeShortCourses || c.CourseType != 1) &&
 
             (!query.CourseYear.HasValue ||
-             c.CourseYear == query.CourseYear.Value) &&
-
-            (string.IsNullOrWhiteSpace(query.Search) ||
-             (searchedCourseId.HasValue && c.CourseId == searchedCourseId.Value) ||
-             (c.CourseCode != null && c.CourseCode.Contains(query.Search)) ||
-             c.CourseNameTh.Contains(query.Search) ||
-             (c.CourseNameEn != null && c.CourseNameEn.Contains(query.Search)) ||
-             (c.DescriptionTh != null && c.DescriptionTh.Contains(query.Search)) ||
-             (c.DescriptionEn != null && c.DescriptionEn.Contains(query.Search))))
+             c.CourseYear == query.CourseYear.Value))
     {
+        // ค้นหาหลายคำ: ทุกคำต้องพบในรหัส / ชื่อ / คำอธิบาย / ปีรายวิชา
+        var search = SearchTerms.MatchAll<CurriculumManagement.Models.Course>(query.Search, term => c =>
+            (c.CourseCode != null && c.CourseCode.Contains(term)) ||
+            c.CourseNameTh.Contains(term) ||
+            (c.CourseNameEn != null && c.CourseNameEn.Contains(term)) ||
+            (c.DescriptionTh != null && c.DescriptionTh.Contains(term)) ||
+            (c.DescriptionEn != null && c.DescriptionEn.Contains(term)) ||
+            (c.CourseYear != null && c.CourseYear.Value.ToString().Contains(term)));
+        if (search is not null && searchedCourseId.HasValue)
+        {
+            var id = searchedCourseId.Value;
+            search = search.OrElse(c => c.CourseId == id);
+        }
+        AddCriteria(search);
+
         switch (query.Sort)
         {
             case "courseCodeDesc":

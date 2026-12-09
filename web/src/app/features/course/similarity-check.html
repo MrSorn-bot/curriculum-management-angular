@@ -25,6 +25,7 @@
         class="input"
         type="search"
         autocomplete="off"
+        [placeholder]="searchPlaceholder()"
         [readonly]="!!selected()"
         [(ngModel)]="keyword"
       />

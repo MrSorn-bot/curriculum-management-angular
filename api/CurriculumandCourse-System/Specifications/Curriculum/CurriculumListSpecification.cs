@@ -11,12 +11,15 @@ public sealed class CurriculumListSpecification : BaseSpecification<CurriculumMa
         : base(c =>
             (!query.Year.HasValue || c.CurriculumYear == query.Year.Value) &&
             (string.IsNullOrWhiteSpace(query.DegreeLevel) || c.DegreeLevel == query.DegreeLevel) &&
-            (string.IsNullOrWhiteSpace(query.Status) || c.Status == query.Status) &&
-            (string.IsNullOrWhiteSpace(query.Search) ||
-             c.CurriculumCode.Contains(query.Search) ||
-             c.CurriculumNameTh.Contains(query.Search) ||
-             (c.CurriculumNameEn != null && c.CurriculumNameEn.Contains(query.Search))))
+            (string.IsNullOrWhiteSpace(query.Status) || c.Status == query.Status))
     {
+        // ค้นหาหลายคำ: ทุกคำต้องพบในรหัส / ชื่อ / ปีหลักสูตร
+        AddCriteria(SearchTerms.MatchAll<CurriculumManagement.Models.Curriculum>(query.Search, term => c =>
+            c.CurriculumCode.Contains(term) ||
+            c.CurriculumNameTh.Contains(term) ||
+            (c.CurriculumNameEn != null && c.CurriculumNameEn.Contains(term)) ||
+            c.CurriculumYear.ToString().Contains(term)));
+
         switch (query.Sort)
         {
             case "codeAsc":
