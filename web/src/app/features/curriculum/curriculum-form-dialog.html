@@ -25,16 +25,24 @@
         <option value="INACTIVE">ปิดหลักสูตร</option>
       </select>
     </div>
-    <div>
+    <div class="md:col-span-2">
       <label class="field-label" for="cf-name-th">ชื่อหลักสูตร (ไทย) *</label>
       <input id="cf-name-th" class="input" formControlName="curriculumNameTh" />
       <app-field-error [control]="form.controls.curriculumNameTh" [submitted]="submitted()"
         >กรุณากรอกชื่อหลักสูตร</app-field-error
       >
     </div>
-    <div>
+    <div class="md:col-span-2">
       <label class="field-label" for="cf-name-en">ชื่อหลักสูตร (อังกฤษ)</label>
       <input id="cf-name-en" class="input" formControlName="curriculumNameEn" />
+    </div>
+    <div>
+      <label class="field-label" for="cf-type">ประเภทหลักสูตร *</label>
+      <select id="cf-type" class="input" formControlName="curriculumType">
+        @for (type of curriculumTypes; track type.value) {
+          <option [value]="type.value">{{ type.label }}</option>
+        }
+      </select>
     </div>
     <div>
       <label class="field-label" for="cf-year">ปีหลักสูตร (พ.ศ.) *</label>
@@ -57,14 +65,9 @@
         >ปี พ.ศ. ไม่ถูกต้อง</app-field-error
       >
     </div>
-    <div class="md:col-span-2">
+    <div>
       <label class="field-label" for="cf-council">วันที่สภามหาวิทยาลัยให้ความเห็นชอบหลักสูตร</label>
-      <input
-        id="cf-council"
-        class="input md:max-w-xs"
-        type="date"
-        formControlName="councilApprovalDate"
-      />
+      <input id="cf-council" class="input" type="date" formControlName="councilApprovalDate" />
     </div>
 
     <fieldset
@@ -112,16 +115,6 @@
         >
       </div>
       <div>
-        <label class="field-label" for="cf-dn-en">ชื่อปริญญา (อังกฤษ)</label>
-        <input
-          id="cf-dn-en"
-          class="input"
-          formControlName="degreeNameEn"
-          [readonly]="!isCustomDegree()"
-          [class.bg-slate-50]="!isCustomDegree()"
-        />
-      </div>
-      <div>
         <label class="field-label" for="cf-da-th">อักษรย่อ (ไทย) *</label>
         <input
           id="cf-da-th"
@@ -133,6 +126,16 @@
         <app-field-error [control]="form.controls.degreeAbbrTh" [submitted]="submitted()"
           >กรุณากรอกอักษรย่อ</app-field-error
         >
+      </div>
+      <div>
+        <label class="field-label" for="cf-dn-en">ชื่อปริญญา (อังกฤษ)</label>
+        <input
+          id="cf-dn-en"
+          class="input"
+          formControlName="degreeNameEn"
+          [readonly]="!isCustomDegree()"
+          [class.bg-slate-50]="!isCustomDegree()"
+        />
       </div>
       <div>
         <label class="field-label" for="cf-da-en">อักษรย่อ (อังกฤษ)</label>

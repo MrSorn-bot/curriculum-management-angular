@@ -2,12 +2,16 @@ import type { BaseQueryParams, EntityStatus } from './common.model';
 
 export type DegreeLevel = 'BACHELOR' | 'MASTER' | 'DOCTORATE';
 
+/** หลักสูตรใหม่ / หลักสูตรปรับปรุง */
+export type CurriculumType = 'NEW' | 'REVISED';
+
 export interface Curriculum {
   curriculumId: number;
   curriculumCode: string;
   curriculumNameTh: string;
   curriculumNameEn: string | null;
   curriculumYear: number;
+  curriculumType: CurriculumType;
   startAcademicYear: number;
   councilApprovalDate: string | null;
   degreeLevel: DegreeLevel;
@@ -25,6 +29,7 @@ export interface CreateCurriculumRequest {
   curriculumNameTh: string;
   curriculumNameEn?: string | null;
   curriculumYear: number;
+  curriculumType: CurriculumType;
   startAcademicYear: number;
   councilApprovalDate?: string | null;
   degreeLevel: DegreeLevel;

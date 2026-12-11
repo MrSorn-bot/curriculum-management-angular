@@ -45,6 +45,7 @@ public sealed class CurriculumListSpecification : BaseSpecification<CurriculumMa
             CurriculumNameTh = c.CurriculumNameTh,
             CurriculumNameEn = c.CurriculumNameEn,
             CurriculumYear = c.CurriculumYear,
+            CurriculumType = c.CurriculumType,
             StartAcademicYear = c.StartAcademicYear,
             CouncilApprovalDate = c.CouncilApprovalDate,
             DegreeLevel = c.DegreeLevel,

@@ -26,9 +26,15 @@ namespace CurriculumandCourse_System.Data
             builder.Entity<ApplicationUser>().Property(x => x.UpdatedAt).HasConversion(utc);
 
             builder.Entity<Curriculum>()
-                .ToTable(t => t.HasCheckConstraint(
-                    "CK_Curriculum_DegreeLevel",
-                    "[degree_level] IN ('BACHELOR', 'MASTER', 'DOCTORATE')"));
+                .ToTable(t =>
+                {
+                    t.HasCheckConstraint(
+                        "CK_Curriculum_DegreeLevel",
+                        "[degree_level] IN ('BACHELOR', 'MASTER', 'DOCTORATE')");
+                    t.HasCheckConstraint(
+                        "CK_Curriculum_CurriculumType",
+                        "[curriculum_type] IN ('NEW', 'REVISED')");
+                });
 
             builder.Entity<Course>()
                 .HasOne(x => x.CourseCategory)

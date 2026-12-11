@@ -59,6 +59,7 @@ public sealed class CurriculumService : ICurriculumService
             CurriculumNameTh = dto.CurriculumNameTh.Trim(),
             CurriculumNameEn = dto.CurriculumNameEn?.Trim(),
             CurriculumYear = dto.CurriculumYear,
+            CurriculumType = NormalizeCurriculumType(dto.CurriculumType),
             StartAcademicYear = dto.StartAcademicYear,
             CouncilApprovalDate = dto.CouncilApprovalDate,
             DegreeLevel = NormalizeDegreeLevel(dto.DegreeLevel),
@@ -91,6 +92,7 @@ public sealed class CurriculumService : ICurriculumService
         entity.CurriculumNameTh = dto.CurriculumNameTh.Trim();
         entity.CurriculumNameEn = dto.CurriculumNameEn?.Trim();
         entity.CurriculumYear = dto.CurriculumYear;
+        entity.CurriculumType = NormalizeCurriculumType(dto.CurriculumType);
         entity.StartAcademicYear = dto.StartAcademicYear;
         entity.CouncilApprovalDate = dto.CouncilApprovalDate;
         entity.DegreeLevel = NormalizeDegreeLevel(dto.DegreeLevel);
@@ -226,6 +228,18 @@ public sealed class CurriculumService : ICurriculumService
 
         if (value is not ("BACHELOR" or "MASTER" or "DOCTORATE"))
             throw new ArgumentException("ระดับปริญญาต้องเป็น BACHELOR, MASTER หรือ DOCTORATE");
+
+        return value;
+    }
+
+    private static string NormalizeCurriculumType(string? curriculumType)
+    {
+        var value = string.IsNullOrWhiteSpace(curriculumType)
+            ? "NEW"
+            : curriculumType.Trim().ToUpperInvariant();
+
+        if (value is not ("NEW" or "REVISED"))
+            throw new ArgumentException("ประเภทหลักสูตรต้องเป็น NEW หรือ REVISED");
 
         return value;
     }

@@ -52,6 +52,7 @@ public sealed class CurriculumReportDto
     public string CurriculumNameTh { get; init; } = string.Empty;
     public string? CurriculumNameEn { get; init; }
     public short CurriculumYear { get; init; }
+    public string CurriculumType { get; init; } = "NEW";
     public short StartAcademicYear { get; init; }
     public DateOnly? CouncilApprovalDate { get; init; }
     public string DegreeLevel { get; init; } = string.Empty;
