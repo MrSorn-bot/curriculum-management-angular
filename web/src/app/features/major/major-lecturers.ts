@@ -19,6 +19,7 @@ import { getApiErrorMessage } from '../../core/utils/api-error';
 import { formatThaiDate } from '../../core/utils/labels';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
 import { Avatar } from '../../shared/ui/avatar';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb, BreadcrumbItem } from '../../shared/ui/breadcrumb';
 import { Icon } from '../../shared/ui/icon';
 import { MajorLecturerDialog, MajorLecturerDialogMode } from './major-lecturer-dialog';
@@ -26,12 +27,18 @@ import { MajorLecturerDialog, MajorLecturerDialogMode } from './major-lecturer-d
 @Component({
   selector: 'app-major-lecturers',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Avatar, Breadcrumb, Icon, MajorLecturerDialog],
+  imports: [FormsModule, RouterLink, Avatar, BackButton, Breadcrumb, Icon, MajorLecturerDialog],
   templateUrl: './major-lecturers.html',
 })
 export class MajorLecturers {
   readonly curriculumId = input<string>();
   readonly majorId = input.required<string>();
+
+  /** The curriculum's majors: where "ย้อนกลับ" goes when the page was opened directly. */
+  protected readonly backLink = computed(() => {
+    const curriculumId = toNumberOrNull(this.curriculumId());
+    return curriculumId ? ['/curriculums', curriculumId, 'majors'] : ['/curriculums'];
+  });
 
   private readonly majorApi = inject(MajorApi);
   private readonly lecturerApi = inject(LecturerApi);

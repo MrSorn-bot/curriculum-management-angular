@@ -16,12 +16,14 @@ import {
 import { Router } from '@angular/router';
 
 import { ComponentGroup, GroupType, Major } from '../../core/models';
+import { NavigationHistory } from '../../core/navigation/navigation-history';
 import { ComponentGroupApi } from '../../core/services/component-group.service';
 import { MajorApi } from '../../core/services/major.service';
 import { GroupTypeApi } from '../../core/services/master-data.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { FieldError } from '../../shared/ui/field-error';
 import { FORM_A11Y } from '../../shared/ui/form-a11y';
 
@@ -35,7 +37,7 @@ function normalize(value: unknown): string {
 @Component({
   selector: 'app-component-group-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, ReactiveFormsModule, FORM_A11Y, FieldError],
+  imports: [FormsModule, ReactiveFormsModule, FORM_A11Y, BackButton, FieldError],
   templateUrl: './component-group-form.html',
 })
 export class ComponentGroupForm implements OnInit {
@@ -45,6 +47,7 @@ export class ComponentGroupForm implements OnInit {
   readonly componentTypeId = input<string>();
 
   private readonly router = inject(Router);
+  private readonly history = inject(NavigationHistory);
   private readonly groupApi = inject(ComponentGroupApi);
   private readonly groupTypeApi = inject(GroupTypeApi);
   private readonly majorApi = inject(MajorApi);
@@ -202,13 +205,18 @@ export class ComponentGroupForm implements OnInit {
     this.selectedOnly.set(false);
   }
 
-  protected async back(): Promise<void> {
-    const majorId = this.currentMajorId;
+  /** The major's groups (or categories): where "ย้อนกลับ" goes when the form was opened directly. */
+  protected readonly backLink = computed(() => {
+    const majorId = this.major()?.majorId ?? toNumberOrNull(this.majorId());
     const typeId = this.fixedTypeId();
-    if (majorId && typeId)
-      await this.router.navigate(['/majors', majorId, 'component-types', typeId, 'groups']);
-    else if (majorId) await this.router.navigate(['/majors', majorId, 'component-types']);
-    else await this.router.navigate(['/curriculums']);
+    if (majorId && typeId) return ['/majors', majorId, 'component-types', typeId, 'groups'];
+    if (majorId) return ['/majors', majorId, 'component-types'];
+    return ['/curriculums'];
+  });
+
+  /** Cancel and after-save: back to the page the form was opened from. */
+  protected async back(): Promise<void> {
+    await this.history.back(this.router.createUrlTree(this.backLink()));
   }
 
   protected async save(): Promise<void> {

@@ -1,4 +1,3 @@
-import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,6 +18,7 @@ import { getApiErrorMessage } from '../../core/utils/api-error';
 import { ACADEMIC_RANKS, formatThaiDate } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
 import { Avatar } from '../../shared/ui/avatar';
+import { BackButton } from '../../shared/ui/back-button';
 import { FieldError } from '../../shared/ui/field-error';
 import { Modal } from '../../shared/ui/modal';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -29,7 +29,16 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 @Component({
   selector: 'app-lecturer-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FORM_A11Y, RouterLink, Avatar, FieldError, Modal, StatusBadge],
+  imports: [
+    ReactiveFormsModule,
+    FORM_A11Y,
+    RouterLink,
+    Avatar,
+    BackButton,
+    FieldError,
+    Modal,
+    StatusBadge,
+  ],
   templateUrl: './lecturer-detail.html',
 })
 export class LecturerDetailPage {
@@ -38,7 +47,6 @@ export class LecturerDetailPage {
   private readonly api = inject(LecturerApi);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
-  private readonly location = inject(Location);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly ranks = ACADEMIC_RANKS;
@@ -87,10 +95,6 @@ export class LecturerDetailPage {
     ],
     remark: [''],
   });
-
-  protected back(): void {
-    this.location.back();
-  }
 
   protected openGeneral(): void {
     const l = this.lecturer.value();

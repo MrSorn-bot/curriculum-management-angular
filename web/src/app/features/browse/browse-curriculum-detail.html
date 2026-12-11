@@ -5,6 +5,7 @@
     { label: curriculum()?.curriculumNameTh ?? 'รายละเอียด' },
   ]"
 />
+<app-back-button fallback="/browse/curriculums" />
 
 @if (base.isLoading()) {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>

@@ -16,6 +16,8 @@ import { BrowseCourses } from './browse-courses';
       [search]="search()"
       [majorMasterId]="majorMasterId()"
       [courseCategoryId]="courseCategoryId()"
+      [year]="year()"
+      [status]="status()"
     />
   `,
 })
@@ -23,4 +25,6 @@ export class BrowseShortCourses {
   readonly search = input<string>();
   readonly majorMasterId = input<string>();
   readonly courseCategoryId = input<string>();
+  readonly year = input<string>();
+  readonly status = input<string>();
 }

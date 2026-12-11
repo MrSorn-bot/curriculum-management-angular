@@ -9,7 +9,7 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { CurriculumApi } from '../../core/services/curriculum.service';
@@ -24,6 +24,7 @@ import {
   storedFileName,
 } from '../../core/utils/files';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
@@ -39,7 +40,7 @@ import { CurriculumTransferDialog } from './curriculum-transfer-dialog';
   selector: 'app-curriculum-transfer-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink,
+    BackButton,
     Breadcrumb,
     DocumentViewer,
     Icon,

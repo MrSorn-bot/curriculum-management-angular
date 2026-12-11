@@ -1,15 +1,6 @@
 <app-breadcrumb [items]="breadcrumb()" />
 
-@if (backCurriculum(); as curriculumId) {
-  <a
-    class="btn btn-ghost mb-4"
-    [routerLink]="['/browse/curriculums', curriculumId]"
-    [queryParams]="backQuery()"
-    >← กลับไปหลักสูตร</a
-  >
-} @else {
-  <a class="btn btn-ghost mb-4" [routerLink]="listLink()">← กลับไป{{ listLabel() }}</a>
-}
+<app-back-button [fallback]="back().link" [fallbackQuery]="back().query" />
 
 @if (data.isLoading()) {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>

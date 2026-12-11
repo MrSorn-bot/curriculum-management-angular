@@ -15,25 +15,28 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { Major } from '../../core/models';
 import { CurriculumApi } from '../../core/services/curriculum.service';
 import { MajorApi } from '../../core/services/major.service';
-import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
-import { splitStoredFilePaths } from '../../core/utils/files';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb, BreadcrumbItem } from '../../shared/ui/breadcrumb';
-import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
 import { StatusBadge } from '../../shared/ui/status-badge';
-
-interface MajorRow extends Major {
-  tqf2: string[];
-  career: string[];
-}
+import { MajorDocumentsDialog } from './major-documents-dialog';
+import { MajorRemoval } from './major-removal.service';
 
 @Component({
   selector: 'app-major-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Breadcrumb, DocumentViewer, Icon, StatusBadge],
+  imports: [
+    FormsModule,
+    RouterLink,
+    BackButton,
+    Breadcrumb,
+    MajorDocumentsDialog,
+    Icon,
+    StatusBadge,
+  ],
   templateUrl: './major-list.html',
 })
 export class MajorList {
@@ -43,7 +46,7 @@ export class MajorList {
   private readonly router = inject(Router);
   private readonly majorApi = inject(MajorApi);
   private readonly curriculumApi = inject(CurriculumApi);
-  private readonly confirm = inject(ConfirmService);
+  private readonly majorRemoval = inject(MajorRemoval);
   private readonly toast = inject(ToastService);
   protected readonly auth = inject(AuthStore);
 
@@ -77,12 +80,9 @@ export class MajorList {
     },
   });
 
-  protected readonly rows = computed<MajorRow[]>(() =>
-    (this.majors.value() ?? []).map((m) => ({
-      ...m,
-      tqf2: splitStoredFilePaths(m.tqf2FilePaths),
-      career: splitStoredFilePaths(m.careerFilePaths),
-    })),
+  /** value() throws while the resource is in error, so read it only when there is one. */
+  protected readonly rows = computed<Major[]>(() =>
+    this.majors.hasValue() ? this.majors.value() : [],
   );
   protected readonly orderOptions = computed(() => this.rows().map((_, i) => i + 1));
 
@@ -92,23 +92,20 @@ export class MajorList {
     { label: 'วิชาเอก / สาขา' },
   ]);
 
-  protected readonly viewerOpen = signal(false);
-  protected readonly viewerTitle = signal('');
-  protected readonly viewerDocs = signal<DocumentItem[]>([]);
-  protected readonly viewerPath = signal<string | null>(null);
+  protected readonly documentsOpen = signal(false);
+  private readonly documentsMajorId = signal<number | null>(null);
+  /** Read from the loaded list, so the dialog follows the reload after its files change. */
+  protected readonly documentsMajor = computed(
+    () => this.rows().find((major) => major.majorId === this.documentsMajorId()) ?? null,
+  );
 
   protected onCurriculumChange(value: unknown): void {
     this.filterCurriculumId.set(toNumberOrNull(value));
   }
 
-  protected openDocuments(item: MajorRow, category: 'tqf2' | 'career'): void {
-    this.viewerDocs.set([
-      ...item.tqf2.map((filePath) => ({ filePath, categoryLabel: 'มคอ.2' })),
-      ...item.career.map((filePath) => ({ filePath, categoryLabel: 'แนวทางอาชีพ' })),
-    ]);
-    this.viewerTitle.set(`เอกสารแนบ: ${item.majorNameTh} (${item.majorCode})`);
-    this.viewerPath.set((category === 'tqf2' ? item.tqf2[0] : item.career[0]) ?? null);
-    this.viewerOpen.set(true);
+  protected openDocuments(item: Major): void {
+    this.documentsMajorId.set(item.majorId);
+    this.documentsOpen.set(true);
   }
 
   protected async openCreate(): Promise<void> {
@@ -135,20 +132,6 @@ export class MajorList {
   }
 
   protected async remove(item: Major): Promise<void> {
-    const ok = await this.confirm.confirm({
-      title: 'ลบวิชาเอก / สาขา',
-      message: `ต้องการลบสาขา “${item.majorNameTh}” ออกจากหลักสูตรนี้หรือไม่?`,
-      confirmText: 'ลบ',
-    });
-    if (!ok) return;
-    try {
-      await this.majorApi.remove(item.majorId);
-      this.toast.success('ลบสาขาวิชาออกจากหลักสูตรสำเร็จ');
-      this.majors.reload();
-    } catch (error) {
-      this.toast.error(
-        getApiErrorMessage(error, 'ลบข้อมูลไม่สำเร็จ อาจมีโครงสร้างหลักสูตรหรือข้อมูลอื่นใช้งานสาขานี้อยู่'),
-      );
-    }
+    if (await this.majorRemoval.remove(item)) this.majors.reload();
   }
 }

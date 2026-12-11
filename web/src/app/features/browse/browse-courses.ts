@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -51,6 +52,8 @@ export class BrowseCourses {
   readonly search = input<string>();
   readonly majorMasterId = input<string>();
   readonly courseCategoryId = input<string>();
+  readonly yearParam = input<string | undefined>(undefined, { alias: 'year' });
+  readonly statusParam = input<string | undefined>(undefined, { alias: 'status' });
 
   private readonly router = inject(Router);
   private readonly courseApi = inject(CourseApi);
@@ -69,8 +72,11 @@ export class BrowseCourses {
   protected readonly keyword = linkedSignal(() => this.search() ?? '');
   private readonly keywordTerm = debouncedSignal(this.keyword);
   protected readonly masterSearch = signal('');
-  protected readonly status = signal('');
-  protected readonly year = signal<number | null>(null);
+  protected readonly status = linkedSignal((): string => {
+    const status = this.statusParam();
+    return status === 'ACTIVE' || status === 'INACTIVE' ? status : '';
+  });
+  protected readonly year = linkedSignal(() => toNumberOrNull(this.yearParam()));
   protected readonly page = signal(1);
 
   protected readonly masters = resource({
@@ -139,13 +145,35 @@ export class BrowseCourses {
       if (this.showCourses()) return 'brc-results';
       return this.master() ? 'brc-step2' : 'brc-step1';
     });
+
+    // The filters live in the URL (replaced, not pushed) so "ย้อนกลับ" from a course brings the
+    // list back as it was.
+    effect(() => {
+      const keyword = this.keywordTerm();
+      // Wait for the debounce to settle: before that the URL would drop a search the box still shows.
+      if (keyword !== this.keyword()) return;
+      void this.router.navigate([], {
+        queryParams: this.filterParams(keyword),
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  }
+
+  /** The filter query params; an empty filter is left out of the URL. */
+  private filterParams(keyword: string) {
+    return {
+      search: keyword.trim() ? keyword : undefined,
+      year: this.year() ?? undefined,
+      status: this.status() || undefined,
+    };
   }
 
   protected goTo(majorMasterId: number | null, courseCategoryId: number | null = null): void {
     this.page.set(1);
     void this.router.navigate([], {
       queryParams: {
-        search: this.keyword().trim() || undefined,
+        ...this.filterParams(this.keyword().trim()),
         majorMasterId: majorMasterId ?? undefined,
         courseCategoryId: courseCategoryId ?? undefined,
       },

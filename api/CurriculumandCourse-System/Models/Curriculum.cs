@@ -27,6 +27,12 @@ public class Curriculum
     [Column("curriculum_year")]
     public short CurriculumYear { get; set; }
 
+    /// <summary>NEW (หลักสูตรใหม่) or REVISED (หลักสูตรปรับปรุง).</summary>
+    [Required]
+    [MaxLength(20)]
+    [Column("curriculum_type")]
+    public string CurriculumType { get; set; } = "NEW";
+
     [Column("start_academic_year")]
     public short StartAcademicYear { get; set; }
 

@@ -7,6 +7,7 @@ public sealed class CurriculumDto
     public string CurriculumNameTh { get; set; } = string.Empty;
     public string? CurriculumNameEn { get; set; }
     public short CurriculumYear { get; set; }
+    public string CurriculumType { get; set; } = "NEW";
     public short StartAcademicYear { get; set; }
     public DateOnly? CouncilApprovalDate { get; set; }
     public string DegreeLevel { get; set; } = "BACHELOR";

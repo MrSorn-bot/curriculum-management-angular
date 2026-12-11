@@ -15,6 +15,10 @@ public sealed class UpdateCurriculumDto
     [Range(2400, 3000)]
     public short CurriculumYear { get; set; }
 
+    /// <summary>Left out (null): the curriculum keeps its current type, so older clients cannot reset it.</summary>
+    [RegularExpression("^(NEW|REVISED)$", ErrorMessage = "CurriculumType must be NEW or REVISED.")]
+    public string? CurriculumType { get; set; }
+
     public short StartAcademicYear { get; set; }
 
     public DateOnly? CouncilApprovalDate { get; set; }

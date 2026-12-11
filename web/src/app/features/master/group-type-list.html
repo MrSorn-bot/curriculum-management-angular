@@ -5,6 +5,7 @@
       { label: contextType()?.componentTypeNameTh ?? 'กลุ่มวิชา' },
     ]"
   />
+  <app-back-button fallback="/component-types" />
 }
 
 <div class="page-header mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -16,9 +17,6 @@
     <p class="page-subtitle">ประเภทกลุ่มวิชาที่ใช้สร้างโครงสร้างหลักสูตรของแต่ละสาขา</p>
   </div>
   <div class="flex gap-2">
-    @if (ctxTypeId()) {
-      <a class="btn btn-secondary" routerLink="/component-types">กลับไปหน้าหมวดวิชา</a>
-    }
     <button type="button" class="btn btn-primary" (click)="openDialog(null)">
       <app-icon name="plus" [size]="16" /> เพิ่มกลุ่มวิชา
     </button>

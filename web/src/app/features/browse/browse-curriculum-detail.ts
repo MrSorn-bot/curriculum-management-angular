@@ -18,6 +18,7 @@ import { CurriculumTransferApi } from '../../core/services/transfer.service';
 import { fetchAllPages, splitStoredFilePaths, storedFileName } from '../../core/utils/files';
 import { courseReference, degreeLevelLabel, formatThaiDate } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
@@ -38,7 +39,7 @@ interface ComponentView {
 @Component({
   selector: 'app-browse-curriculum-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Breadcrumb, DocumentViewer, Icon, PieChart],
+  imports: [RouterLink, BackButton, Breadcrumb, DocumentViewer, Icon, PieChart],
   templateUrl: './browse-curriculum-detail.html',
 })
 export class BrowseCurriculumDetail {

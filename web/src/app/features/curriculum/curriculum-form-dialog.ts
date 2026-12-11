@@ -12,7 +12,12 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { CreateCurriculumRequest, Curriculum, DegreeLevel } from '../../core/models';
+import {
+  CreateCurriculumRequest,
+  Curriculum,
+  CurriculumType,
+  DegreeLevel,
+} from '../../core/models';
 import { CurriculumApi } from '../../core/services/curriculum.service';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
@@ -23,7 +28,7 @@ import {
   splitStoredFilePaths,
   storedFileName,
 } from '../../core/utils/files';
-import { DEGREE_LEVELS } from '../../core/utils/labels';
+import { CURRICULUM_TYPES, DEGREE_LEVELS } from '../../core/utils/labels';
 import { DocumentViewer } from '../../shared/ui/document-viewer';
 import { FieldError } from '../../shared/ui/field-error';
 import { Modal } from '../../shared/ui/modal';
@@ -47,6 +52,7 @@ export class CurriculumFormDialog {
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly degreeLevels = DEGREE_LEVELS;
+  protected readonly curriculumTypes = CURRICULUM_TYPES;
   protected readonly currentYear = CURRENT_THAI_YEAR;
   protected readonly fileName = storedFileName;
 
@@ -58,6 +64,7 @@ export class CurriculumFormDialog {
       CURRENT_THAI_YEAR,
       [Validators.required, Validators.min(2400), Validators.max(2700)],
     ],
+    curriculumType: ['NEW' as CurriculumType, Validators.required],
     startAcademicYear: [
       CURRENT_THAI_YEAR,
       [Validators.required, Validators.min(2400), Validators.max(2700)],
@@ -157,6 +164,7 @@ export class CurriculumFormDialog {
       curriculumNameTh: v.curriculumNameTh.trim(),
       curriculumNameEn: v.curriculumNameEn.trim() || null,
       curriculumYear: Number(v.curriculumYear),
+      curriculumType: v.curriculumType,
       startAcademicYear: Number(v.startAcademicYear),
       councilApprovalDate: v.councilApprovalDate || null,
       degreeLevel: v.degreeLevel,
@@ -208,6 +216,7 @@ export class CurriculumFormDialog {
         curriculumNameTh: item.curriculumNameTh,
         curriculumNameEn: item.curriculumNameEn ?? '',
         curriculumYear: item.curriculumYear,
+        curriculumType: item.curriculumType,
         startAcademicYear: item.startAcademicYear,
         councilApprovalDate: item.councilApprovalDate?.slice(0, 10) ?? '',
         degreeLevel: item.degreeLevel,

@@ -8,7 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { ShortCourseTransfer } from '../../core/models';
@@ -20,6 +19,7 @@ import { getApiErrorMessage } from '../../core/utils/api-error';
 import { fetchAllPages } from '../../core/utils/files';
 import { shortCourseReference } from '../../core/utils/labels';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Icon } from '../../shared/ui/icon';
 import { PdfActions } from '../../shared/ui/pdf-actions';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -31,7 +31,7 @@ import { ShortCourseTransferDialog } from './short-course-transfer-dialog';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
-    RouterLink,
+    BackButton,
     Icon,
     PdfActions,
     StatusBadge,

@@ -58,6 +58,7 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
                 CurriculumNameTh = x.CurriculumNameTh,
                 CurriculumNameEn = x.CurriculumNameEn,
                 CurriculumYear = x.CurriculumYear,
+                CurriculumType = x.CurriculumType,
                 StartAcademicYear = x.StartAcademicYear,
                 CouncilApprovalDate = x.CouncilApprovalDate,
                 DegreeLevel = x.DegreeLevel,
@@ -503,23 +504,22 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
         query,
         [$"จำนวนหลักสูตร {items.Count} รายการ"],
         [
-            new("ลำดับ", 0.5), new("รหัส", 0.9), new("หลักสูตร / ปริญญา", 2.0),
-            new("ระดับ", 0.8), new("ปีหลักสูตร / เริ่มใช้", 1.0), new("สาขาวิชา", 2.0),
+            new("ลำดับ", 0.5), new("รหัส", 1.1), new("หลักสูตร / ปริญญา", 3.4),
+            new("ระดับ", 0.8), new("ประเภทหลักสูตร", 1.0),
             new("วันที่อนุมัติ", 0.9), new("สถานะ", 0.7)
         ],
         items.Select((item, index) => new PdfReportRow(
         [
             (index + 1).ToString(),
             item.CurriculumCode,
-            $"{item.CurriculumNameTh} | {item.CurriculumNameEn ?? "-"} | ปริญญา {item.DegreeNameTh ?? "-"}",
+            CurriculumNameCell(item),
             DegreeLevelLabel(item.DegreeLevel),
-            $"พ.ศ. {item.CurriculumYear} / {item.StartAcademicYear}",
-            string.Join("; ", item.Majors.Select(major => $"{major.MajorCode} {major.MajorNameTh} ({major.MinTotalCredits} หน่วยกิต)")),
+            CurriculumTypeLabel(item.CurriculumType),
             item.CouncilApprovalDate?.ToString("dd/MM/yyyy") ?? "ไม่ระบุ",
             item.Status
         ])).ToList(),
         items.Count,
-        Landscape: false);
+        Landscape: true);
 
     private static PdfReportDocument BuildCourseReport(
         IReadOnlyList<CourseReportDto> items,
@@ -787,6 +787,36 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
         "DOCTORATE" => "ปริญญาเอก",
         _ => value
     };
+
+    internal static string CurriculumTypeLabel(string value) => value switch
+    {
+        "NEW" => "หลักสูตรใหม่",
+        "REVISED" => "หลักสูตรปรับปรุง",
+        _ => value
+    };
+
+    /// <summary>
+    /// Curriculum and degree names, all Thai lines first and then all English lines,
+    /// so the two languages never interleave. Missing parts are left out.
+    /// </summary>
+    internal static string CurriculumNameCell(CurriculumReportDto item)
+    {
+        static string? Degree(string? name, string? abbr) =>
+            string.IsNullOrWhiteSpace(name) ? null
+            : string.IsNullOrWhiteSpace(abbr) ? name
+            : $"{name} ({abbr})";
+
+        var degreeTh = Degree(item.DegreeNameTh, item.DegreeAbbrTh);
+        var lines = new List<string?>
+        {
+            item.CurriculumNameTh,
+            degreeTh is null ? null : $"ปริญญา {degreeTh}",
+            item.CurriculumNameEn,
+            Degree(item.DegreeNameEn, item.DegreeAbbrEn)
+        };
+
+        return string.Join("\n", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
+    }
 
     private Task<List<CurriculumReportDto>> AllCurriculums(ReportQueryParams q, CancellationToken ct) =>
         CollectAllPagesAsync(q, GetCurriculumsAsync, ct);
