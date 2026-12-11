@@ -16,6 +16,7 @@ import { getApiErrorMessage } from '../../core/utils/api-error';
 import { formatThaiDate, roleLabel } from '../../core/utils/labels';
 import { passwordsMatch } from '../../core/utils/validators';
 import { Avatar } from '../../shared/ui/avatar';
+import { BackButton } from '../../shared/ui/back-button';
 import { FieldError } from '../../shared/ui/field-error';
 import { FORM_A11Y } from '../../shared/ui/form-a11y';
 
@@ -25,7 +26,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FORM_A11Y, Avatar, FieldError],
+  imports: [ReactiveFormsModule, FORM_A11Y, Avatar, BackButton, FieldError],
   templateUrl: './profile.html',
 })
 export class Profile {

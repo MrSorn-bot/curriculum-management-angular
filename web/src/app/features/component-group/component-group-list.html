@@ -1,6 +1,9 @@
 @if (breadcrumb().length) {
   <app-breadcrumb [items]="breadcrumb()" />
 }
+@if (backLink(); as link) {
+  <app-back-button [fallback]="link" />
+}
 
 <div class="page-header mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
   <div>
@@ -27,11 +30,6 @@
       <button type="button" class="btn btn-secondary" (click)="viewerOpen.set(true)">
         <app-icon name="file" [size]="16" /> เอกสารแนบสาขา ({{ documents().length }})
       </button>
-    }
-    @if (backLink(); as link) {
-      <a class="btn btn-secondary" [routerLink]="link">{{
-        ctxTypeId() ? 'กลับไปหน้าหมวดวิชา' : 'กลับไปหน้าวิชาเอก / สาขา'
-      }}</a>
     }
     @if (auth.isStaff() && ctxMajorId() && ctxTypeId()) {
       <a

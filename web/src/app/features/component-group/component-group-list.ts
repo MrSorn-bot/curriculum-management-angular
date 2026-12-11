@@ -21,6 +21,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { splitStoredFilePaths } from '../../core/utils/files';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb, BreadcrumbItem } from '../../shared/ui/breadcrumb';
 import { DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
@@ -30,7 +31,7 @@ type SortBy = NonNullable<ComponentGroupQueryParams['sortBy']>;
 @Component({
   selector: 'app-component-group-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Breadcrumb, DocumentViewer, Icon],
+  imports: [FormsModule, RouterLink, BackButton, Breadcrumb, DocumentViewer, Icon],
   templateUrl: './component-group-list.html',
 })
 export class ComponentGroupList {
@@ -156,12 +157,14 @@ export class ComponentGroupList {
     return items;
   });
 
+  /** Parent page for "ย้อนกลับ"; only the nested routes (inside a major) have one. */
   protected readonly backLink = computed(() => {
-    const major = this.contextMajor.value();
-    if (!major) return null;
-    return this.ctxTypeId()
-      ? ['/majors', major.majorId, 'component-types']
-      : ['/curriculums', major.curriculumId, 'majors'];
+    const majorId = this.ctxMajorId();
+    if (!majorId) return null;
+    if (this.ctxTypeId()) return ['/majors', majorId, 'component-types'];
+    const major = this.contextMajor.hasValue() ? this.contextMajor.value() : undefined;
+    // The curriculum is only known once the major has loaded.
+    return major ? ['/curriculums', major.curriculumId, 'majors'] : ['/curriculums'];
   });
 
   protected readonly createQuery = computed(() => ({
