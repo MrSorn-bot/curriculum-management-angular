@@ -8,9 +8,10 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { Course } from '../../core/models';
+import { NavigationHistory } from '../../core/navigation/navigation-history';
 import { ComponentCourseApi, ComponentGroupApi } from '../../core/services/component-group.service';
 import { CourseApi } from '../../core/services/course.service';
 import { MajorMasterApi } from '../../core/services/master-data.service';
@@ -18,12 +19,13 @@ import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { courseReference } from '../../core/utils/labels';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
 @Component({
   selector: 'app-component-course-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, StatusBadge],
+  imports: [FormsModule, BackButton, StatusBadge],
   templateUrl: './component-course-form.html',
 })
 export class ComponentCourseForm {
@@ -31,6 +33,7 @@ export class ComponentCourseForm {
   readonly componentGroupId = input<string>();
 
   private readonly router = inject(Router);
+  private readonly history = inject(NavigationHistory);
   private readonly groupApi = inject(ComponentGroupApi);
   private readonly courseLinkApi = inject(ComponentCourseApi);
   private readonly courseApi = inject(CourseApi);
@@ -127,6 +130,11 @@ export class ComponentCourseForm {
     this.groupId() ? ['/component-groups', this.groupId(), 'courses'] : ['/component-courses'],
   );
 
+  /** Cancel and after-save: back to the page the form was opened from. */
+  protected async back(): Promise<void> {
+    await this.history.back(this.router.createUrlTree(this.backLink()));
+  }
+
   protected toggle(courseId: number, checked: boolean): void {
     if (this.existingIds().has(courseId)) return;
     this.selectedIds.update((current) => {
@@ -186,7 +194,7 @@ export class ComponentCourseForm {
         return;
       }
       this.toast.success(`เพิ่มรายวิชาเข้าสู่กลุ่มสำเร็จ ${added} รายการ`);
-      await this.router.navigate(this.backLink());
+      await this.back();
     } finally {
       this.saving.set(false);
     }

@@ -13,6 +13,7 @@ import { ShortCourseTransferApi } from '../../core/services/transfer.service';
 import { fetchAllPages } from '../../core/utils/files';
 import { courseReference, totalCourseHours, usesSingleHours } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { courseUsageData } from '../course/course-usage';
@@ -22,7 +23,7 @@ import { CourseUsagePanels } from '../course/course-usage-panels';
 @Component({
   selector: 'app-browse-course-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Breadcrumb, StatusBadge, CourseUsagePanels],
+  imports: [RouterLink, BackButton, Breadcrumb, StatusBadge, CourseUsagePanels],
   templateUrl: './browse-course-detail.html',
 })
 export class BrowseCourseDetail {
@@ -84,12 +85,15 @@ export class BrowseCourseDetail {
     this.shortCourse() ? '/browse/short-courses' : '/browse/courses',
   );
   protected readonly listLabel = computed(() => (this.shortCourse() ? 'หลักสูตรระยะสั้น' : 'รายวิชา'));
-  protected readonly backCurriculum = computed(() =>
-    this.shortCourse() ? null : toNumberOrNull(this.fromCurriculumId()),
-  );
-  protected readonly backQuery = computed(() => {
+  /** Where "ย้อนกลับ" goes when the page was opened directly: the curriculum it came from, or the list. */
+  protected readonly back = computed(() => {
+    const curriculumId = this.shortCourse() ? null : toNumberOrNull(this.fromCurriculumId());
+    if (!curriculumId) return { link: [this.listLink()], query: {} };
     const majorId = toNumberOrNull(this.fromMajorId());
-    return majorId ? { majorId } : {};
+    return {
+      link: ['/browse/curriculums', curriculumId],
+      query: majorId ? { majorId } : {},
+    };
   });
 
   protected readonly breadcrumb = computed(() => [

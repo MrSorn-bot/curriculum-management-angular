@@ -24,6 +24,7 @@ import {
   usesSingleHours,
 } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { CourseCodeRequestDialog } from './course-code-request-dialog';
 import { courseUsageData } from './course-usage';
@@ -36,7 +37,7 @@ export type CourseDetailOrigin = 'courses' | 'course-code-requests';
 @Component({
   selector: 'app-course-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StatusBadge, CourseCodeRequestDialog, CourseUsagePanels],
+  imports: [RouterLink, BackButton, StatusBadge, CourseCodeRequestDialog, CourseUsagePanels],
   templateUrl: './course-detail.html',
 })
 export class CourseDetail {
@@ -114,10 +115,11 @@ export class CourseDetail {
     majorMasterId: toNumberOrNull(this.majorMasterId()) ?? undefined,
     courseCategoryId: toNumberOrNull(this.courseCategoryId()) ?? undefined,
   }));
+  /** Where "ย้อนกลับ" goes when the page was opened directly rather than from the app. */
   protected readonly back = computed(() =>
     this.origin() === 'courses'
-      ? { link: '/courses', label: 'กลับไปหน้ารายวิชา', query: this.listQuery() }
-      : { link: '/course-code-requests', label: 'กลับไปหน้าการขอรหัสวิชา', query: {} },
+      ? { link: '/courses', query: this.listQuery() }
+      : { link: '/course-code-requests', query: {} },
   );
 
   protected openCreate(): void {

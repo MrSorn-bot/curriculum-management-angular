@@ -20,6 +20,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { courseReference, courseTypeLabel } from '../../core/utils/labels';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb, BreadcrumbItem } from '../../shared/ui/breadcrumb';
 import { Icon } from '../../shared/ui/icon';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -29,7 +30,7 @@ type SortBy = NonNullable<ComponentCourseQueryParams['sortBy']>;
 @Component({
   selector: 'app-component-course-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Breadcrumb, Icon, StatusBadge],
+  imports: [FormsModule, RouterLink, BackButton, Breadcrumb, Icon, StatusBadge],
   templateUrl: './component-course-list.html',
 })
 export class ComponentCourseList {
@@ -81,6 +82,14 @@ export class ComponentCourseList {
   protected readonly contextGroup = resource({
     params: () => this.ctxGroupId() ?? undefined,
     loader: ({ params }) => this.groupApi.getById(params),
+  });
+
+  /** Parent page for "ย้อนกลับ": the group's list once the group has loaded. */
+  protected readonly backLink = computed(() => {
+    const group = this.contextGroup.hasValue() ? this.contextGroup.value() : undefined;
+    return group
+      ? ['/majors', group.majorId, 'component-types', group.componentTypeId, 'groups']
+      : ['/curriculums'];
   });
 
   protected readonly items = resource({

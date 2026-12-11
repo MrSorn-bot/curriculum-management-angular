@@ -1,6 +1,9 @@
 @if (breadcrumb().length) {
   <app-breadcrumb [items]="breadcrumb()" />
 }
+@if (ctxGroupId()) {
+  <app-back-button [fallback]="backLink()" />
+}
 
 <div class="page-header mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
   <div>
@@ -20,13 +23,6 @@
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
-    @if (contextGroup.value(); as g) {
-      <a
-        class="btn btn-secondary"
-        [routerLink]="['/majors', g.majorId, 'component-types', g.componentTypeId, 'groups']"
-        >กลับไปหน้ากลุ่ม</a
-      >
-    }
     @if (isFreeElective()) {
       <span class="badge badge-amber self-center">หมวดวิชาเลือกเสรีไม่ต้องกำหนดรายวิชาล่วงหน้า</span>
     } @else if (auth.isStaff()) {

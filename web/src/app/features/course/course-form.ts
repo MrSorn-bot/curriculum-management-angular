@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
 import { pairwise, startWith } from 'rxjs';
 
 import { CourseCategory, CourseType, CreateCourseRequest, MajorMaster } from '../../core/models';
+import { NavigationHistory } from '../../core/navigation/navigation-history';
 import { CourseApi } from '../../core/services/course.service';
 import { CourseCategoryApi, MajorMasterApi } from '../../core/services/master-data.service';
 import { ToastService } from '../../core/ui/toast.service';
@@ -24,6 +25,7 @@ import {
   totalCourseHours,
 } from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { FieldError } from '../../shared/ui/field-error';
 import { FORM_A11Y } from '../../shared/ui/form-a11y';
 
@@ -33,7 +35,7 @@ const TYPE_OPTIONS = COURSE_TYPE_OPTIONS.filter((o) => o.value !== 1);
 @Component({
   selector: 'app-course-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FORM_A11Y, FieldError],
+  imports: [ReactiveFormsModule, FORM_A11Y, BackButton, FieldError],
   templateUrl: './course-form.html',
 })
 export class CourseForm implements OnInit {
@@ -42,6 +44,7 @@ export class CourseForm implements OnInit {
   readonly courseCategoryId = input<string>();
 
   private readonly router = inject(Router);
+  private readonly history = inject(NavigationHistory);
   private readonly courseApi = inject(CourseApi);
   private readonly masterApi = inject(MajorMasterApi);
   private readonly categoryApi = inject(CourseCategoryApi);
@@ -168,14 +171,23 @@ export class CourseForm implements OnInit {
     await this.loadCategories(Number(this.form.controls.majorMasterId.value));
   }
 
+  /** Course list of the form's major and category: where "ย้อนกลับ" goes when opened directly. */
+  protected readonly backQuery = computed(() => ({
+    majorMasterId: this.contextMasterId() || undefined,
+    courseCategoryId: this.contextCategoryId() || undefined,
+  }));
+
+  /** Cancel and after-save: back to the page the form was opened from. */
   protected async back(): Promise<void> {
     const v = this.form.getRawValue();
-    await this.router.navigate(['/courses'], {
-      queryParams: {
-        majorMasterId: v.majorMasterId || this.contextMasterId() || undefined,
-        courseCategoryId: v.courseCategoryId || this.contextCategoryId() || undefined,
-      },
-    });
+    await this.history.back(
+      this.router.createUrlTree(['/courses'], {
+        queryParams: {
+          majorMasterId: v.majorMasterId || this.contextMasterId() || undefined,
+          courseCategoryId: v.courseCategoryId || this.contextCategoryId() || undefined,
+        },
+      }),
+    );
   }
 
   protected async save(): Promise<void> {

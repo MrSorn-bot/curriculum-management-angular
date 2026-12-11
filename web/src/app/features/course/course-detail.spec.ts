@@ -244,7 +244,7 @@ describe('CourseDetail', () => {
     expect(section('cd-requests')).toBeNull();
     // A fixed link, so it still works when the page is opened directly.
     const back = el.querySelector('a.btn');
-    expect(text(back)).toBe('← กลับไปหน้าการขอรหัสวิชา');
+    expect(text(back)).toBe('ย้อนกลับ');
     expect(back?.getAttribute('href')).toBe('/course-code-requests');
   });
 
@@ -272,7 +272,7 @@ describe('CourseDetail', () => {
     const { el } = await render({ origin: 'courses', majorMasterId: '2', courseCategoryId: '6' });
 
     const back = el.querySelector('a.btn');
-    expect(text(back)).toBe('← กลับไปหน้ารายวิชา');
+    expect(text(back)).toBe('ย้อนกลับ');
     expect(back?.getAttribute('href')).toBe('/courses?majorMasterId=2&courseCategoryId=6');
   });
 
@@ -286,7 +286,7 @@ describe('CourseDetail', () => {
     const { el } = await render({ origin: 'course-code-requests', majorMasterId: '2' });
 
     const back = el.querySelector('a.btn');
-    expect(text(back)).toBe('← กลับไปหน้าการขอรหัสวิชา');
+    expect(text(back)).toBe('ย้อนกลับ');
     expect(back?.getAttribute('href')).toBe('/course-code-requests');
   });
 
