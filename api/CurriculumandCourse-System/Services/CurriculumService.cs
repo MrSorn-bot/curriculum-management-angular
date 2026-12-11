@@ -92,7 +92,8 @@ public sealed class CurriculumService : ICurriculumService
         entity.CurriculumNameTh = dto.CurriculumNameTh.Trim();
         entity.CurriculumNameEn = dto.CurriculumNameEn?.Trim();
         entity.CurriculumYear = dto.CurriculumYear;
-        entity.CurriculumType = NormalizeCurriculumType(dto.CurriculumType);
+        if (dto.CurriculumType is not null)
+            entity.CurriculumType = NormalizeCurriculumType(dto.CurriculumType);
         entity.StartAcademicYear = dto.StartAcademicYear;
         entity.CouncilApprovalDate = dto.CouncilApprovalDate;
         entity.DegreeLevel = NormalizeDegreeLevel(dto.DegreeLevel);
