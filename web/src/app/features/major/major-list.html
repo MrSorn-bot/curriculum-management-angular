@@ -1,5 +1,6 @@
 @if (contextId()) {
   <app-breadcrumb [items]="breadcrumb()" />
+  <app-back-button fallback="/curriculums" />
 }
 
 <div class="page-header mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -15,9 +16,6 @@
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
-    @if (contextId()) {
-      <a routerLink="/curriculums" class="btn btn-secondary">กลับไปหน้าหลักสูตร</a>
-    }
     @if (auth.isStaff()) {
       <button
         type="button"
@@ -106,7 +104,6 @@
           }
           <th scope="col">วิชาเอก / สาขา</th>
           <th scope="col">ชื่อภาษาอังกฤษ</th>
-          <th scope="col">เอกสารแนบ</th>
           <th scope="col" class="text-center">หน่วยกิตขั้นต่ำ</th>
           <th scope="col" class="text-center">ลำดับ</th>
           <th scope="col" class="text-center">สถานะ</th>
@@ -124,31 +121,6 @@
               <span class="block text-xs font-normal text-slate-500">{{ item.majorCode }}</span>
             </td>
             <td>{{ item.majorNameEn || '-' }}</td>
-            <td>
-              <div class="flex flex-wrap gap-1.5">
-                @if (item.tqf2.length) {
-                  <button
-                    type="button"
-                    class="badge badge-blue"
-                    (click)="openDocuments(item, 'tqf2')"
-                  >
-                    มคอ.2 ({{ item.tqf2.length }})
-                  </button>
-                }
-                @if (item.career.length) {
-                  <button
-                    type="button"
-                    class="badge badge-green"
-                    (click)="openDocuments(item, 'career')"
-                  >
-                    อาชีพ ({{ item.career.length }})
-                  </button>
-                }
-                @if (!item.tqf2.length && !item.career.length) {
-                  <span class="text-slate-500">-</span>
-                }
-              </div>
-            </td>
             <td class="text-center">{{ item.minTotalCredits }}</td>
             <td class="text-center">
               <label class="sr-only" [for]="'order-' + item.majorId"
@@ -200,6 +172,14 @@
                   ]"
                   >อาจารย์</a
                 >
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  [attr.aria-label]="'เอกสารของ ' + item.majorNameTh"
+                  (click)="openDocuments(item)"
+                >
+                  เอกสาร
+                </button>
                 @if (auth.isStaff()) {
                   <a
                     [attr.aria-label]="'แก้ไข ' + item.majorNameTh"
@@ -225,9 +205,8 @@
   </div>
 }
 
-<app-document-viewer
-  [(open)]="viewerOpen"
-  [heading]="viewerTitle()"
-  [documents]="viewerDocs()"
-  [initialFilePath]="viewerPath()"
+<app-major-documents-dialog
+  [(open)]="documentsOpen"
+  [major]="documentsMajor()"
+  (changed)="majors.reload()"
 />

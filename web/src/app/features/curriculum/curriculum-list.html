@@ -23,7 +23,7 @@
       placeholder="รหัสหลักสูตร / ชื่อหลักสูตร"
       [(ngModel)]="search"
     />
-    <span class="sr-only" role="status">พบ {{ rows().length }} รายการ</span>
+    <span class="sr-only" role="status">{{ statusMessage() }}</span>
   </div>
   <div>
     <label class="field-label" for="curriculum-level">ระดับหลักสูตร</label>
@@ -41,94 +41,227 @@
     {{ loadError() }}
   </p>
 }
+@if (majorsError()) {
+  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+    {{ majorsError() }}
+  </p>
+}
 
-<div class="table-wrap">
-  <table class="table" aria-label="รายการหลักสูตร">
+<div class="table-wrap" tabindex="0" role="region" aria-label="ตารางหลักสูตรและวิชาเอก / สาขา">
+  <!-- 11 columns: wrap long text and tighten padding so every column fits a desktop screen. -->
+  <table class="table table-fit [&_td]:px-3 [&_td]:align-top [&_th]:px-3 [&_tbody_th]:align-top">
+    <caption class="sr-only">
+      รายการหลักสูตรและวิชาเอก / สาขา
+    </caption>
     <thead>
       <tr>
-        <th scope="col">รหัสหลักสูตร</th>
+        <th scope="col" class="whitespace-nowrap">รหัสหลักสูตร</th>
         <th scope="col">ชื่อหลักสูตร</th>
-        <th scope="col">ปีหลักสูตร</th>
-        <th scope="col">ปีที่เริ่มใช้</th>
-        <th scope="col">วันที่สภาเห็นชอบ</th>
+        <th scope="col">วิชาเอก / สาขา</th>
+        <th scope="col" class="whitespace-nowrap">ปีที่เริ่มใช้</th>
+        <th scope="col" class="whitespace-nowrap">วันที่สภาเห็นชอบ</th>
         <th scope="col">ระดับ</th>
         <th scope="col">วุฒิการศึกษา</th>
+        <th scope="col" class="text-center whitespace-nowrap">หน่วยกิตขั้นต่ำ</th>
         <th scope="col" class="text-center">สถานะ</th>
-        <th scope="col" class="text-right">จัดการ</th>
+        <th scope="col" class="text-right">จัดการสาขา</th>
+        <th scope="col" class="text-right">จัดการหลักสูตร</th>
       </tr>
     </thead>
-    <tbody>
-      @if (curriculums.isLoading()) {
+    @if (curriculums.isLoading()) {
+      <tbody>
         <tr>
-          <td colspan="9" class="py-10 text-center text-slate-500">
-            <span role="status">กำลังโหลดข้อมูล...</span>
-          </td>
+          <td colspan="11" class="py-10 text-center text-slate-500">กำลังโหลดข้อมูล...</td>
         </tr>
-      } @else {
-        @for (item of rows(); track item.curriculumId) {
-          <tr>
-            <td class="whitespace-nowrap">{{ item.curriculumCode }}</td>
-            <td class="min-w-56 font-medium text-slate-900">
-              {{ item.curriculumNameTh }}
-              @if (item.curriculumNameEn) {
-                <span class="block text-xs font-normal text-slate-500">{{
-                  item.curriculumNameEn
-                }}</span>
+      </tbody>
+    } @else {
+      @for (group of tableGroups(); track group.curriculum.curriculumId) {
+        @let item = group.curriculum;
+        @let span = group.majors.length;
+        <!--
+          One <tbody> per curriculum, so its name (scope="rowgroup") heads exactly its rows.
+          Curriculum cells are written on the first row only and span the group; the browser
+          places each later row's major cells into the columns left free.
+          A per-row hover would light only part of the merged cells, so it is off.
+        -->
+        <tbody>
+          @for (major of group.majors; track major?.majorId ?? 0; let first = $first) {
+            <tr
+              class="hover:bg-transparent"
+              [class]="first ? '[&>*]:border-t-2 [&>*]:border-t-slate-200' : ''"
+            >
+              @if (first) {
+                <td class="whitespace-nowrap" [attr.rowspan]="span">
+                  {{ item.curriculumCode }}
+                </td>
+                <th scope="rowgroup" class="font-medium text-slate-900" [attr.rowspan]="span">
+                  <div class="max-w-56">
+                    {{ item.curriculumNameTh }}
+                    @if (item.curriculumNameEn) {
+                      <span class="block text-xs font-normal text-slate-500">{{
+                        item.curriculumNameEn
+                      }}</span>
+                    }
+                    <span
+                      class="badge mt-1"
+                      [class.badge-green]="item.status === 'ACTIVE'"
+                      [class.badge-gray]="item.status !== 'ACTIVE'"
+                    >
+                      {{ item.status === 'ACTIVE' ? 'หลักสูตรกำลังใช้งาน' : 'ปิดหลักสูตร' }}
+                    </span>
+                  </div>
+                </th>
               }
-            </td>
-            <td>{{ item.curriculumYear }}</td>
-            <td>{{ item.startAcademicYear }}</td>
-            <td class="whitespace-nowrap">{{ formatDate(item.councilApprovalDate) }}</td>
-            <td class="whitespace-nowrap">{{ degreeLevelLabel(item.degreeLevel) }}</td>
-            <td>
-              {{ item.degreeNameTh || '-' }}
-              <span class="block text-xs text-slate-500">{{ item.degreeAbbrTh }}</span>
-            </td>
-            <td class="text-center">
-              <span
-                class="badge"
-                [class.badge-green]="item.status === 'ACTIVE'"
-                [class.badge-gray]="item.status !== 'ACTIVE'"
-              >
-                {{ item.status === 'ACTIVE' ? 'กำลังใช้งาน' : 'ปิดหลักสูตร' }}
-              </span>
-            </td>
-            <td>
-              <div class="flex justify-end gap-2">
-                <a
-                  class="btn btn-primary btn-sm"
-                  [routerLink]="['/curriculums', item.curriculumId, 'majors']"
-                  >จัดการสาขา</a
-                >
-                @if (auth.isStaff()) {
-                  <button
-                    [attr.aria-label]="'แก้ไข ' + item.curriculumNameTh"
-                    type="button"
-                    class="btn btn-secondary btn-sm"
-                    (click)="openEdit(item)"
-                  >
-                    แก้ไข
-                  </button>
-                  <button
-                    [attr.aria-label]="'ลบ ' + item.curriculumNameTh"
-                    type="button"
-                    class="btn btn-danger-soft btn-sm"
-                    (click)="remove(item)"
-                  >
-                    ลบ
-                  </button>
-                }
-              </div>
-            </td>
-          </tr>
-        } @empty {
+              @if (major) {
+                <th scope="row" class="font-medium text-slate-900">
+                  {{ major.majorNameTh }}
+                  @if (major.majorNameEn) {
+                    <span class="block text-xs font-normal text-slate-500">{{
+                      major.majorNameEn
+                    }}</span>
+                  }
+                  <span class="block text-xs font-normal text-slate-500">{{
+                    major.majorCode
+                  }}</span>
+                </th>
+              } @else {
+                <td class="text-slate-500">
+                  @if (majors.isLoading()) {
+                    กำลังโหลดวิชาเอก / สาขา...
+                  } @else if (majorsError()) {
+                    -
+                  } @else {
+                    ยังไม่มีวิชาเอก / สาขา
+                  }
+                </td>
+              }
+              @if (first) {
+                <td [attr.rowspan]="span">{{ item.startAcademicYear }}</td>
+                <td class="whitespace-nowrap" [attr.rowspan]="span">
+                  {{ formatDate(item.councilApprovalDate) }}
+                </td>
+                <td class="whitespace-nowrap" [attr.rowspan]="span">
+                  {{ degreeLevelLabel(item.degreeLevel) }}
+                </td>
+                <td [attr.rowspan]="span">
+                  <div class="max-w-40">
+                    {{ item.degreeNameTh || '-' }}
+                    <span class="block text-xs text-slate-500">{{ item.degreeAbbrTh }}</span>
+                  </div>
+                </td>
+              }
+              @if (major) {
+                <td class="text-center">{{ major.minTotalCredits }}</td>
+                <td class="text-center whitespace-nowrap">
+                  <app-status-badge [status]="major.status" />
+                </td>
+                <td>
+                  <div class="ml-auto flex max-w-56 flex-wrap justify-end gap-2">
+                    <a
+                      class="btn btn-primary btn-sm"
+                      [routerLink]="['/majors', major.majorId, 'component-types']"
+                      [attr.aria-label]="'จัดการโครงสร้าง ' + major.majorNameTh"
+                      >จัดการโครงสร้าง</a
+                    >
+                    <a
+                      class="btn btn-secondary btn-sm"
+                      [routerLink]="[
+                        '/curriculums',
+                        item.curriculumId,
+                        'majors',
+                        major.majorId,
+                        'lecturers',
+                      ]"
+                      [attr.aria-label]="'อาจารย์ของ ' + major.majorNameTh"
+                      >อาจารย์</a
+                    >
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      [attr.aria-label]="'เอกสารของ ' + major.majorNameTh"
+                      (click)="openDocuments(major)"
+                    >
+                      เอกสาร
+                    </button>
+                    @if (auth.isStaff()) {
+                      <a
+                        class="btn btn-secondary btn-sm"
+                        [routerLink]="['/majors', major.majorId, 'edit']"
+                        [attr.aria-label]="'แก้ไข ' + major.majorNameTh"
+                        >แก้ไข</a
+                      >
+                      <button
+                        type="button"
+                        class="btn btn-danger-soft btn-sm"
+                        [attr.aria-label]="'ลบ ' + major.majorNameTh"
+                        (click)="removeMajor(major)"
+                      >
+                        ลบ
+                      </button>
+                    }
+                  </div>
+                </td>
+              } @else {
+                <td colspan="3"></td>
+              }
+              @if (first) {
+                <td class="border-l border-l-slate-200" [attr.rowspan]="span">
+                  <div class="flex flex-col items-end gap-2">
+                    <a
+                      class="btn btn-primary btn-sm"
+                      [routerLink]="['/curriculums', item.curriculumId, 'majors']"
+                      [attr.aria-label]="'จัดการสาขาของ ' + item.curriculumNameTh"
+                      >จัดการสาขา</a
+                    >
+                    @if (auth.isStaff()) {
+                      <a
+                        class="btn btn-secondary btn-sm"
+                        routerLink="/majors/create"
+                        [queryParams]="{ curriculumId: item.curriculumId }"
+                        [attr.aria-label]="'เพิ่มสาขา ใน ' + item.curriculumNameTh"
+                      >
+                        <app-icon name="plus" [size]="14" /> เพิ่มสาขา
+                      </a>
+                      <div class="flex gap-2">
+                        <button
+                          [attr.aria-label]="'แก้ไข ' + item.curriculumNameTh"
+                          type="button"
+                          class="btn btn-secondary btn-sm"
+                          (click)="openEdit(item)"
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          [attr.aria-label]="'ลบ ' + item.curriculumNameTh"
+                          type="button"
+                          class="btn btn-danger-soft btn-sm"
+                          (click)="remove(item)"
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      } @empty {
+        <tbody>
           <tr>
-            <td colspan="9" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
+            <td colspan="11" class="py-10 text-center text-slate-500">ไม่พบข้อมูล</td>
           </tr>
-        }
+        </tbody>
       }
-    </tbody>
+    }
   </table>
 </div>
 
 <app-curriculum-form-dialog [(open)]="formOpen" [curriculum]="editing()" (saved)="onSaved()" />
+
+<app-major-documents-dialog
+  [(open)]="documentsOpen"
+  [major]="documentsMajor()"
+  (changed)="majors.reload()"
+/>

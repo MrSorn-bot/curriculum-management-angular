@@ -286,8 +286,13 @@
   .table thead th {
     @apply border-b border-brand-200 bg-brand-100 px-4 py-3 font-semibold text-brand-900;
   }
-  .table tbody td {
+  /* Row headers (th in tbody) look like the data cells; only their scope differs. */
+  .table tbody td,
+  .table tbody th {
     @apply border-b border-slate-100 px-4 py-3 text-slate-700;
+  }
+  .table tbody th {
+    @apply text-left font-normal;
   }
   .table tbody tr:hover {
     @apply bg-brand-50/50;
