@@ -382,6 +382,12 @@ namespace CurriculumandCourse_System.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("curriculum_name_th");
 
+                    b.Property<string>("CurriculumType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("curriculum_type");
+
                     b.Property<short>("CurriculumYear")
                         .HasColumnType("smallint")
                         .HasColumnName("curriculum_year");
@@ -432,6 +438,8 @@ namespace CurriculumandCourse_System.Migrations
 
                     b.ToTable("Curriculum", t =>
                         {
+                            t.HasCheckConstraint("CK_Curriculum_CurriculumType", "[curriculum_type] IN ('NEW', 'REVISED')");
+
                             t.HasCheckConstraint("CK_Curriculum_DegreeLevel", "[degree_level] IN ('BACHELOR', 'MASTER', 'DOCTORATE')");
                         });
                 });

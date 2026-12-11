@@ -23,6 +23,11 @@ export const DEGREE_LEVELS = [
   { value: 'DOCTORATE', label: 'ปริญญาเอก' },
 ] as const;
 
+export const CURRICULUM_TYPES = [
+  { value: 'NEW', label: 'หลักสูตรใหม่' },
+  { value: 'REVISED', label: 'หลักสูตรปรับปรุง' },
+] as const;
+
 export const ACADEMIC_RANKS = ['อาจารย์', 'ผู้ช่วยศาสตราจารย์', 'รองศาสตราจารย์', 'ศาสตราจารย์'] as const;
 
 export const COURSE_TYPE_OPTIONS: readonly { value: CourseType; label: string }[] = [

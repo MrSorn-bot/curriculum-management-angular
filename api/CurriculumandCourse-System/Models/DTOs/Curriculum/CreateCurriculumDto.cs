@@ -15,6 +15,10 @@ public sealed class CreateCurriculumDto
     [Range(2400, 3000)]
     public short CurriculumYear { get; set; }
 
+    [Required]
+    [RegularExpression("^(NEW|REVISED)$", ErrorMessage = "CurriculumType must be NEW or REVISED.")]
+    public string CurriculumType { get; set; } = "NEW";
+
     public short StartAcademicYear { get; set; }
 
     public DateOnly? CouncilApprovalDate { get; set; }
