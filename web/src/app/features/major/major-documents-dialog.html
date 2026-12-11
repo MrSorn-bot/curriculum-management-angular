@@ -1,0 +1,107 @@
+<app-modal [(open)]="open" [heading]="heading()" size="lg">
+  <section aria-labelledby="mdd-career">
+    <h3 id="mdd-career" class="mb-2 font-semibold">ไฟล์แนวทางอาชีพ</h3>
+    @for (path of careerFiles(); track path) {
+      <div
+        class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+      >
+        <span class="min-w-0 truncate text-sm">{{ fileName(path) }}</span>
+        <span class="flex shrink-0 gap-2">
+          <button
+            [attr.aria-label]="'เปิดดู ' + fileName(path)"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            (click)="preview(path)"
+          >
+            เปิดดู
+          </button>
+          @if (auth.isStaff()) {
+            <button
+              [attr.aria-label]="'ลบ ' + fileName(path)"
+              type="button"
+              class="btn btn-danger-soft btn-sm"
+              (click)="remove(path)"
+            >
+              ลบ
+            </button>
+          }
+        </span>
+      </div>
+    } @empty {
+      <p class="mb-2 text-sm text-slate-500">ยังไม่มีไฟล์แนวทางอาชีพ</p>
+    }
+
+    @if (auth.isStaff()) {
+      <div class="mt-3 rounded-xl border border-dashed border-slate-300 p-4">
+        <label class="field-label" for="mdd-files">เพิ่มไฟล์ PDF (เลือกได้หลายไฟล์)</label>
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            #fileInput
+            id="mdd-files"
+            type="file"
+            accept=".pdf,application/pdf"
+            multiple
+            class="min-w-0 flex-1 text-sm"
+            [attr.aria-invalid]="fileError() ? 'true' : null"
+            [attr.aria-describedby]="fileError() ? 'mdd-files-error' : 'mdd-files-hint'"
+            (change)="selectFiles($event)"
+          />
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            [attr.aria-disabled]="!selectedFiles().length || uploading() ? 'true' : null"
+            (click)="upload(fileInput)"
+          >
+            {{ uploading() ? 'กำลังอัปโหลด...' : 'อัปโหลด' }}
+          </button>
+        </div>
+        @if (fileError()) {
+          <p id="mdd-files-error" class="field-error" role="alert">{{ fileError() }}</p>
+        } @else {
+          <p id="mdd-files-hint" class="mt-1 text-xs text-slate-500">
+            @if (selectedFiles().length) {
+              เลือก {{ selectedFiles().length }} ไฟล์ กด "อัปโหลด" เพื่อเพิ่มต่อจากไฟล์เดิม
+            } @else {
+              PDF ไม่เกิน 50 MB ต่อไฟล์ ไฟล์ใหม่จะเพิ่มต่อจากไฟล์เดิม
+            }
+          </p>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="mt-6" aria-labelledby="mdd-tqf2">
+    <h3 id="mdd-tqf2" class="mb-2 font-semibold">มคอ.2 ของหลักสูตร</h3>
+    @for (path of tqf2Files(); track path) {
+      <div
+        class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+      >
+        <span class="min-w-0 truncate text-sm">{{ fileName(path) }}</span>
+        <button
+          [attr.aria-label]="'เปิดดู ' + fileName(path)"
+          type="button"
+          class="btn btn-secondary btn-sm shrink-0"
+          (click)="preview(path)"
+        >
+          เปิดดู
+        </button>
+      </div>
+    } @empty {
+      <p class="text-sm text-slate-500">ยังไม่มีไฟล์ มคอ.2</p>
+    }
+    <p class="mt-2 text-xs text-slate-500">
+      มคอ.2 แนบที่ระดับหลักสูตร (จัดการหลักสูตร → แก้ไข) เพราะเป็นเล่มเดียวกันทุกสาขา
+    </p>
+  </section>
+
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">ปิด</button>
+  </ng-container>
+</app-modal>
+
+<app-document-viewer
+  [(open)]="viewerOpen"
+  [heading]="heading()"
+  [documents]="viewerDocs()"
+  [initialFilePath]="viewerPath()"
+/>
