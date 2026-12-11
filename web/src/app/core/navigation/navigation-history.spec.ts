@@ -4,7 +4,7 @@ import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { NavigationHistory } from './navigation-history';
+import { MAX_ENTRIES, NavigationHistory } from './navigation-history';
 
 @Component({ template: '' })
 class PageStub {}
@@ -243,17 +243,19 @@ describe('NavigationHistory', () => {
       expect(router.url).toBe('/parent');
     });
 
-    it('keeps only the last 50 pages', async () => {
-      for (let n = 1; n <= 55; n++) await go(`/p/${n}`);
+    it(`keeps only the last ${MAX_ENTRIES} pages`, async () => {
+      const visited = MAX_ENTRIES + 5;
+      for (let n = 1; n <= visited; n++) await go(`/p/${n}`);
 
       let steps = 0;
-      while (router.url !== '/parent' && steps < 60) {
+      while (router.url !== '/parent' && steps < visited) {
         await pressBack();
         steps++;
       }
 
-      // 49 steps back to /p/6, the oldest page kept, then the parent.
-      expect(steps).toBe(50);
+      // Back to the oldest page kept, then one more step to the parent.
+      expect(steps).toBe(MAX_ENTRIES);
+      expect(steps).toBeLessThan(visited);
     });
   });
 });

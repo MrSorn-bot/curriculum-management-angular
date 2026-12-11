@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router, UrlTree } from '@angular/router';
 
 /** Enough for any real way back; keeps the list from growing for the life of the tab. */
-const MAX_ENTRIES = 50;
+export const MAX_ENTRIES = 50;
 
 /** One page of the browser's history, by the id of the navigation that last wrote it. */
 interface HistoryEntry {
