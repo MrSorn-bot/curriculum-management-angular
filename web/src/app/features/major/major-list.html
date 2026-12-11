@@ -78,7 +78,8 @@
   }
 </div>
 
-@if (majors.isLoading()) {
+<!-- First load only: a reload keeps the table, so it does not flicker behind the documents dialog. -->
+@if (majors.status() === 'loading') {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
 } @else if (!selectedCurriculumId()) {
   <div class="card p-10 text-center">

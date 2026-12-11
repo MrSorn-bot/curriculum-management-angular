@@ -105,10 +105,15 @@ export class CurriculumList {
       fetchAllPages((pageIndex) => this.majorApi.getAll({ pageIndex, pageSize: MAJORS_PAGE_SIZE })),
   });
 
+  /** value() throws while the resource is in error, so read it only when there is one. */
+  private readonly majorList = computed<Major[]>(() =>
+    this.majors.hasValue() ? this.majors.value() : [],
+  );
+
   /** Majors of each curriculum, in the order set on the majors page. */
   protected readonly majorsByCurriculum = computed(() => {
     const groups = new Map<number, Major[]>();
-    for (const major of this.majors.value() ?? []) {
+    for (const major of this.majorList()) {
       const group = groups.get(major.curriculumId) ?? [];
       group.push(major);
       groups.set(major.curriculumId, group);
@@ -133,7 +138,11 @@ export class CurriculumList {
   protected readonly formOpen = signal(false);
   protected readonly editing = signal<Curriculum | null>(null);
   protected readonly documentsOpen = signal(false);
-  protected readonly documentsMajor = signal<Major | null>(null);
+  private readonly documentsMajorId = signal<number | null>(null);
+  /** Read from the loaded list, so the dialog follows the reload after its files change. */
+  protected readonly documentsMajor = computed(
+    () => this.majorList().find((major) => major.majorId === this.documentsMajorId()) ?? null,
+  );
 
   constructor() {
     effect(() => {
@@ -147,7 +156,7 @@ export class CurriculumList {
   }
 
   protected openDocuments(major: Major): void {
-    this.documentsMajor.set(major);
+    this.documentsMajorId.set(major.majorId);
     this.documentsOpen.set(true);
   }
 

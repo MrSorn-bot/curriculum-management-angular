@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -46,6 +49,8 @@ export class MajorDocumentsDialog {
   private readonly api = inject(MajorApi);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly auth = inject(AuthStore);
 
   protected readonly fileName = storedFileName;
@@ -54,6 +59,8 @@ export class MajorDocumentsDialog {
   protected readonly careerFiles = linkedSignal(() =>
     splitStoredFilePaths(this.major()?.careerFilePaths),
   );
+  /** Changes only when another major is shown, not when the same one is reloaded. */
+  private readonly majorId = computed(() => this.major()?.majorId ?? null);
   protected readonly tqf2Files = computed(() => splitStoredFilePaths(this.major()?.tqf2FilePaths));
   protected readonly heading = computed(() => {
     const m = this.major();
@@ -75,7 +82,7 @@ export class MajorDocumentsDialog {
     // A file picked for one major must not be uploaded to the next one opened.
     effect(() => {
       if (!this.open()) return;
-      this.major();
+      this.majorId();
       untracked(() => {
         this.selectedFiles.set([]);
         this.fileError.set('');
@@ -139,13 +146,33 @@ export class MajorDocumentsDialog {
       confirmText: 'ลบ',
     });
     if (!ok) return;
+    const index = this.careerFiles().indexOf(path);
     try {
       const updated = await this.api.deleteCareerFile(id, path);
       this.careerFiles.set(splitStoredFilePaths(updated.careerFilePaths));
+      this.focusAfterRemove(index);
       this.toast.success('ลบไฟล์แล้ว');
       this.changed.emit();
     } catch (error) {
       this.toast.error(getApiErrorMessage(error, 'ลบไฟล์ไม่สำเร็จ'));
     }
+  }
+
+  /**
+   * The deleted file's buttons are gone, so focus would fall to the page. Keep keyboard users in
+   * the list: the file now in that place, the new last one, or the add-file field when none are left.
+   */
+  private focusAfterRemove(index: number): void {
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const previews = root.querySelectorAll<HTMLElement>('[data-career-preview]');
+        const target =
+          previews[Math.min(index, previews.length - 1)] ??
+          root.querySelector<HTMLElement>('#mdd-files');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }
