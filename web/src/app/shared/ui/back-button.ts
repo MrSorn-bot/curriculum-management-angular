@@ -45,6 +45,9 @@ export class BackButton {
       return;
     }
     event.preventDefault();
-    void this.history.back(this.fallbackTree());
+    this.history.back(this.fallbackTree()).catch((error: unknown) => {
+      // A failed navigation leaves the user on this page; record why rather than drop it.
+      console.error('ย้อนกลับไม่สำเร็จ', error);
+    });
   }
 }
