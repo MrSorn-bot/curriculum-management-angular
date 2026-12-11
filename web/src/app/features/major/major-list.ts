@@ -80,7 +80,10 @@ export class MajorList {
     },
   });
 
-  protected readonly rows = computed<Major[]>(() => this.majors.value() ?? []);
+  /** value() throws while the resource is in error, so read it only when there is one. */
+  protected readonly rows = computed<Major[]>(() =>
+    this.majors.hasValue() ? this.majors.value() : [],
+  );
   protected readonly orderOptions = computed(() => this.rows().map((_, i) => i + 1));
 
   protected readonly breadcrumb = computed<BreadcrumbItem[]>(() => [
@@ -90,14 +93,18 @@ export class MajorList {
   ]);
 
   protected readonly documentsOpen = signal(false);
-  protected readonly documentsMajor = signal<Major | null>(null);
+  private readonly documentsMajorId = signal<number | null>(null);
+  /** Read from the loaded list, so the dialog follows the reload after its files change. */
+  protected readonly documentsMajor = computed(
+    () => this.rows().find((major) => major.majorId === this.documentsMajorId()) ?? null,
+  );
 
   protected onCurriculumChange(value: unknown): void {
     this.filterCurriculumId.set(toNumberOrNull(value));
   }
 
   protected openDocuments(item: Major): void {
-    this.documentsMajor.set(item);
+    this.documentsMajorId.set(item.majorId);
     this.documentsOpen.set(true);
   }
 

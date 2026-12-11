@@ -91,8 +91,11 @@
               [class]="first ? '[&>*]:border-t-2 [&>*]:border-t-slate-200' : ''"
             >
               @if (first) {
+                @let statusLabel = item.status === 'ACTIVE' ? 'หลักสูตรกำลังใช้งาน' : 'ปิดหลักสูตร';
                 <td class="whitespace-nowrap" [attr.rowspan]="span">
                   {{ item.curriculumCode }}
+                  <!-- Screen readers hear the status here, so the row header below stays the name only. -->
+                  <span class="sr-only">{{ statusLabel }}</span>
                 </td>
                 <th scope="rowgroup" class="font-medium text-slate-900" [attr.rowspan]="span">
                   <div class="max-w-56">
@@ -104,10 +107,11 @@
                     }
                     <span
                       class="badge mt-1"
+                      aria-hidden="true"
                       [class.badge-green]="item.status === 'ACTIVE'"
                       [class.badge-gray]="item.status !== 'ACTIVE'"
                     >
-                      {{ item.status === 'ACTIVE' ? 'หลักสูตรกำลังใช้งาน' : 'ปิดหลักสูตร' }}
+                      {{ statusLabel }}
                     </span>
                   </div>
                 </th>
@@ -126,7 +130,8 @@
                 </th>
               } @else {
                 <td class="text-slate-500">
-                  @if (majors.isLoading()) {
+                  <!-- First load only: a reload keeps the list, so these rows do not flicker. -->
+                  @if (majors.status() === 'loading') {
                     กำลังโหลดวิชาเอก / สาขา...
                   } @else if (majorsError()) {
                     -
