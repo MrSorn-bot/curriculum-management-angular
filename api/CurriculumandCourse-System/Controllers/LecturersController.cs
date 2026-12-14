@@ -27,7 +27,7 @@ public sealed class LecturersController : ControllerBase
         int majorId, [FromQuery] LecturerMajorRoleQueryParams query, CancellationToken cancellationToken)
     {
         query.MajorId = majorId;
-        return Ok(await _roleService.GetAllAsync(query, cancellationToken));
+        return Ok(await _roleService.GetAllAsync(query, includePrivate: true, cancellationToken));
     }
 
     [HttpPost("/api/majors/{majorId:int}/lecturers")]
@@ -60,11 +60,12 @@ public sealed class LecturersController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<LecturerDto>>> GetAll(
         [FromQuery] LecturerQueryParams query,
         CancellationToken cancellationToken)
     {
-        return Ok(await _service.GetAllAsync(query, cancellationToken));
+        return Ok(await _service.GetAllAsync(query, includePrivate: User.IsMember(), cancellationToken));
     }
 
     [HttpGet("{id:int}")]

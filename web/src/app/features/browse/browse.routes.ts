@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-/** Read-only browsing site for every signed-in role, rendered inside UserLayout. */
+/** Read-only browsing site, open to visitors without an account, rendered inside UserLayout. */
 export const BROWSE_ROUTES: Routes = [
   {
     path: '',

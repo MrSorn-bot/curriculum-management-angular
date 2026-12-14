@@ -20,12 +20,14 @@ public sealed class CurriculumTransfersController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<CurriculumTransferDto>>> GetAll(
         [FromQuery] CurriculumTransferQueryParams query,
         CancellationToken cancellationToken) =>
         Ok(await _service.GetAllAsync(query, cancellationToken));
 
     [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<ActionResult<CurriculumTransferDto>> GetById(
         int id,
         CancellationToken cancellationToken)
@@ -108,6 +110,7 @@ public sealed class CurriculumTransfersController : ControllerBase
     }
 
     [HttpGet("{id:int}/courses")]
+    [AllowAnonymous]
     public async Task<ActionResult<IReadOnlyList<CurriculumTransferCourseDto>>> GetCoursePairs(
         int id,
         CancellationToken cancellationToken)

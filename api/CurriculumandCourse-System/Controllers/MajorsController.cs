@@ -20,6 +20,7 @@ public sealed class MajorsController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<MajorDto>>> GetAll(
         [FromQuery] MajorQueryParams query,
         CancellationToken cancellationToken)

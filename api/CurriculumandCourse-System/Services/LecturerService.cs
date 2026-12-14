@@ -40,11 +40,12 @@ public sealed class LecturerService : ILecturerService
 
     public async Task<PagedResult<LecturerDto>> GetAllAsync(
         LecturerQueryParams query,
+        bool includePrivate,
         CancellationToken cancellationToken = default)
     {
         NormalizeQuery(query);
 
-        var spec = new LecturerListSpecification(query);
+        var spec = new LecturerListSpecification(query, includePrivate);
         var data = await _lecturerRepository.ListAsync<LecturerDto>(
             spec,
             cancellationToken);

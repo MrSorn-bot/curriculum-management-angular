@@ -99,6 +99,7 @@ public sealed class ComponentGroupsController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<ComponentGroupDto>>> GetAll(
         [FromQuery] ComponentGroupQueryParams query,
         CancellationToken cancellationToken)

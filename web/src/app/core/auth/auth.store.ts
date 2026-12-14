@@ -32,7 +32,7 @@ export class AuthStore {
   readonly displayName = computed(
     () => this.userState()?.fullName || this.userState()?.userName || 'ผู้ใช้งาน',
   );
-  /** Where a signed-in user lands: plain users get the browse site, staff get the dashboard. */
+  /** Start page: visitors and plain users get the browse site, staff get the dashboard. */
   readonly homePath = computed(() => (this.isStaff() ? '/dashboard' : '/browse'));
 
   async login(payload: LoginRequest): Promise<void> {

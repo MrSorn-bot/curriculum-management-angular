@@ -7,7 +7,7 @@ namespace CurriculumandCourse_System.Specifications.SpecLecturerMajorRole;
 public sealed class LecturerMajorRoleListSpecification
     : BaseSpecification<CurriculumManagement.Models.LecturerMajorRole, LecturerMajorRoleDto>
 {
-    public LecturerMajorRoleListSpecification(LecturerMajorRoleQueryParams query)
+    public LecturerMajorRoleListSpecification(LecturerMajorRoleQueryParams query, bool includePrivate)
         : base(lmr =>
             (!query.LecturerId.HasValue ||
              lmr.LecturerId == query.LecturerId.Value) &&
@@ -25,7 +25,7 @@ public sealed class LecturerMajorRoleListSpecification
              (lmr.Lecturer.AcademicRank != null && lmr.Lecturer.AcademicRank.Contains(query.Search)) ||
              lmr.Major.MajorNameTh.Contains(query.Search) ||
              (lmr.Major.MajorNameEn != null && lmr.Major.MajorNameEn.Contains(query.Search)) ||
-             (lmr.Remark != null && lmr.Remark.Contains(query.Search))))
+             (includePrivate && lmr.Remark != null && lmr.Remark.Contains(query.Search))))
     {
         switch (query.Sort)
         {
@@ -78,7 +78,7 @@ public sealed class LecturerMajorRoleListSpecification
             CurriculumNameTh = lmr.Major.Curriculum.CurriculumNameTh,
             RoleType = lmr.RoleType,
             StartDate = lmr.StartDate,
-            Remark = lmr.Remark,
+            Remark = includePrivate ? lmr.Remark : null,
             SortOrder = lmr.SortOrder
         });
     }

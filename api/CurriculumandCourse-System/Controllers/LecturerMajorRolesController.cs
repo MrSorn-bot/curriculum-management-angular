@@ -20,11 +20,12 @@ public sealed class LecturerMajorRolesController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<LecturerMajorRoleDto>>> GetAll(
         [FromQuery] LecturerMajorRoleQueryParams query,
         CancellationToken cancellationToken)
     {
-        return Ok(await _service.GetAllAsync(query, cancellationToken));
+        return Ok(await _service.GetAllAsync(query, includePrivate: User.IsMember(), cancellationToken));
     }
 
     [HttpGet("{id:int}")]

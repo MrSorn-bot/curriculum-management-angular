@@ -4,7 +4,6 @@ import { adminGuard, staffGuard } from '../core/auth/auth.guard';
 
 /** Staff/Admin back-office pages rendered inside MainLayout. Paths match the original Vue app. */
 export const MANAGEMENT_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: '',
     canActivateChild: [staffGuard],

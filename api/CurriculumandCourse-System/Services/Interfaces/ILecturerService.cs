@@ -5,8 +5,10 @@ namespace CurriculumandCourse_System.Services.Interfaces;
 
 public interface ILecturerService
 {
+    /// <param name="includePrivate">False for visitors: leaves out the contact details (email, phone), in the results and in the search.</param>
     Task<PagedResult<LecturerDto>> GetAllAsync(
         LecturerQueryParams query,
+        bool includePrivate,
         CancellationToken cancellationToken = default);
 
     Task<LecturerDto?> GetByIdAsync(

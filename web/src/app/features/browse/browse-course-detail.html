@@ -131,7 +131,7 @@
         </table>
       </div>
     </section>
-  } @else {
+  } @else if (auth.isLoggedIn()) {
     <app-course-usage-panels
       site="browse"
       [curriculumGroups]="usage.curriculumGroups()"

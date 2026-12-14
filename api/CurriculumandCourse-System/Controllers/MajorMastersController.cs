@@ -15,6 +15,7 @@ namespace CurriculumandCourse_System.Controllers;
 public sealed class MajorMastersController(IMajorMasterService service) : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public Task<PagedResult<MajorMasterDto>> GetAll(
         [FromQuery] MajorMasterQueryParams q,
         CancellationToken ct) =>

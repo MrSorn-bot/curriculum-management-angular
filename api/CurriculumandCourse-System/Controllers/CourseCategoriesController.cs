@@ -15,6 +15,7 @@ namespace CurriculumandCourse_System.Controllers;
 public sealed class CourseCategoriesController(ICourseCategoryService service) : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public Task<PagedResult<CourseCategoryDto>> GetAll(
         [FromQuery] CourseCategoryQueryParams q,
         CancellationToken ct) =>

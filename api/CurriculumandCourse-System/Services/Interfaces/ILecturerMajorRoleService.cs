@@ -5,8 +5,10 @@ namespace CurriculumandCourse_System.Services.Interfaces;
 
 public interface ILecturerMajorRoleService
 {
+    /// <param name="includePrivate">False for visitors: leaves out the staff's remark, in the results and in the search.</param>
     Task<PagedResult<LecturerMajorRoleDto>> GetAllAsync(
         LecturerMajorRoleQueryParams query,
+        bool includePrivate,
         CancellationToken cancellationToken = default);
 
     Task<LecturerMajorRoleDto?> GetByIdAsync(
