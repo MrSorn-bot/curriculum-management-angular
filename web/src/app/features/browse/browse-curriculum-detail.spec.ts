@@ -198,7 +198,7 @@ describe('BrowseCurriculumDetail loaded', () => {
     expect(header).toContain('CS65');
     expect(header).toContain('ปีหลักสูตร / เริ่มใช้ พ.ศ. 2565 / 2566');
     expect(header).toContain('ระดับ ปริญญาตรี');
-    expect(header).toContain('ชื่อปริญญา วิทยาศาสตรบัณฑิต (วท.บ.)');
+    expect(header).toContain('ชื่อปริญญา วิทยาศาสตรบัณฑิต (วิทยาการข้อมูล) วท.บ. (วิทยาการข้อมูล)');
     expect(text(el.querySelector('app-breadcrumb'))).toContain('วิทยาการคอมพิวเตอร์ 2565');
 
     const pressed = [...el.querySelectorAll('nav button[aria-pressed="true"]')].map(text);

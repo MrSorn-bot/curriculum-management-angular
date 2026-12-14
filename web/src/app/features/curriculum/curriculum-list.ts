@@ -18,7 +18,12 @@ import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { fetchAllPages } from '../../core/utils/files';
-import { DEGREE_LEVELS, degreeLevelLabel, formatThaiDate } from '../../core/utils/labels';
+import {
+  DEGREE_LEVELS,
+  degreeLevelLabel,
+  formatThaiDate,
+  fullDegreeNames,
+} from '../../core/utils/labels';
 import { debouncedSignal } from '../../core/utils/signals';
 import { Icon } from '../../shared/ui/icon';
 import { PdfActions } from '../../shared/ui/pdf-actions';
@@ -36,7 +41,12 @@ const MAJORS_PAGE_SIZE = 1000;
  */
 interface CurriculumGroup {
   curriculum: Curriculum;
-  majors: (Major | null)[];
+  rows: MajorRow[];
+}
+
+interface MajorRow {
+  major: Major | null;
+  degree: ReturnType<typeof fullDegreeNames>;
 }
 
 @Component({
@@ -131,7 +141,13 @@ export class CurriculumList {
   protected readonly tableGroups = computed<CurriculumGroup[]>(() =>
     this.rows().map((curriculum) => {
       const majors = this.majorsByCurriculum().get(curriculum.curriculumId);
-      return { curriculum, majors: majors?.length ? majors : [null] };
+      return {
+        curriculum,
+        rows: (majors?.length ? majors : [null]).map((major) => ({
+          major,
+          degree: fullDegreeNames(curriculum, major),
+        })),
+      };
     }),
   );
 
