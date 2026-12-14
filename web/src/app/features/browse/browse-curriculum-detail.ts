@@ -16,8 +16,14 @@ import { CurriculumApi } from '../../core/services/curriculum.service';
 import { MajorApi } from '../../core/services/major.service';
 import { CurriculumTransferApi } from '../../core/services/transfer.service';
 import { fetchAllPages, splitStoredFilePaths, storedFileName } from '../../core/utils/files';
-import { courseReference, degreeLevelLabel, formatThaiDate } from '../../core/utils/labels';
+import {
+  courseReference,
+  degreeLevelLabel,
+  formatThaiDate,
+  fullDegreeNames,
+} from '../../core/utils/labels';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { DocumentItem, DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
@@ -38,7 +44,7 @@ interface ComponentView {
 @Component({
   selector: 'app-browse-curriculum-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Breadcrumb, DocumentViewer, Icon, PieChart],
+  imports: [RouterLink, BackButton, Breadcrumb, DocumentViewer, Icon, PieChart],
   templateUrl: './browse-curriculum-detail.html',
 })
 export class BrowseCurriculumDetail {
@@ -100,6 +106,11 @@ export class BrowseCurriculumDetail {
   protected readonly selectedMajor = computed(() => {
     const requested = toNumberOrNull(this.majorId());
     return this.majors().find((m) => m.majorId === requested) ?? this.majors().at(0) ?? null;
+  });
+  /** The degree of the selected major, so it changes with the major buttons. */
+  protected readonly degree = computed(() => {
+    const curriculum = this.curriculum();
+    return curriculum && fullDegreeNames(curriculum, this.selectedMajor());
   });
 
   protected readonly structure = resource({

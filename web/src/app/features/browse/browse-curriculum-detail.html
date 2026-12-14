@@ -5,6 +5,7 @@
     { label: curriculum()?.curriculumNameTh ?? 'รายละเอียด' },
   ]"
 />
+<app-back-button fallback="/browse/curriculums" />
 
 @if (base.isLoading()) {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>
@@ -28,7 +29,18 @@
       </div>
       <div>
         <dt class="text-brand-50">ชื่อปริญญา</dt>
-        <dd class="font-medium">{{ c.degreeNameTh || '-' }} ({{ c.degreeAbbrTh || '-' }})</dd>
+        <dd class="font-medium">
+          {{ degree()?.nameTh || '-' }}
+          @if (degree()?.abbrTh; as abbrTh) {
+            <span class="block">{{ abbrTh }}</span>
+          }
+          @if (degree()?.nameEn; as nameEn) {
+            <span class="block text-xs font-normal text-brand-50">{{ nameEn }}</span>
+          }
+          @if (degree()?.abbrEn; as abbrEn) {
+            <span class="block text-xs font-normal text-brand-50">{{ abbrEn }}</span>
+          }
+        </dd>
       </div>
       <div>
         <dt class="text-brand-50">สภามหาวิทยาลัยเห็นชอบ</dt>

@@ -8,15 +8,17 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { CopyCandidate, CopyCourse } from '../../core/models';
+import { NavigationHistory } from '../../core/navigation/navigation-history';
 import { ComponentGroupApi } from '../../core/services/component-group.service';
 import { MajorApi } from '../../core/services/major.service';
 import { ComponentTypeApi } from '../../core/services/master-data.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb, BreadcrumbItem } from '../../shared/ui/breadcrumb';
 
 type CourseStatus = 'new' | 'existing' | 'repeat';
@@ -38,7 +40,7 @@ const ALL_GROUPS = 0;
 @Component({
   selector: 'app-component-group-copy',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Breadcrumb],
+  imports: [BackButton, Breadcrumb],
   templateUrl: './component-group-copy.html',
 })
 export class ComponentGroupCopy {
@@ -46,6 +48,7 @@ export class ComponentGroupCopy {
   readonly componentTypeId = input<string>();
 
   private readonly router = inject(Router);
+  private readonly history = inject(NavigationHistory);
   private readonly groupApi = inject(ComponentGroupApi);
   private readonly majorApi = inject(MajorApi);
   private readonly componentTypeApi = inject(ComponentTypeApi);
@@ -136,11 +139,17 @@ export class ComponentGroupCopy {
     () => !this.saving() && this.selectedGroups().length > 0 && this.groupTypeId() !== null,
   );
 
-  protected readonly backLink = computed(() =>
-    this.typeId()
-      ? ['/majors', this.targetId(), 'component-types', this.typeId(), 'groups']
-      : ['/majors', this.targetId(), 'component-types'],
-  );
+  protected readonly backLink = computed((): (string | number)[] => {
+    const typeId = this.typeId();
+    return typeId
+      ? ['/majors', this.targetId(), 'component-types', typeId, 'groups']
+      : ['/majors', this.targetId(), 'component-types'];
+  });
+
+  /** Cancel and after-save: back to the page the copy was opened from. */
+  protected async back(): Promise<void> {
+    await this.history.back(this.router.createUrlTree(this.backLink()));
+  }
 
   protected readonly breadcrumb = computed<BreadcrumbItem[]>(() => {
     const major = this.major();
@@ -152,7 +161,7 @@ export class ComponentGroupCopy {
       },
       {
         label: this.componentType()?.componentTypeNameTh ?? 'กลุ่มวิชา',
-        link: this.backLink() as (string | number)[],
+        link: this.backLink(),
       },
       { label: 'คัดลอกจากวิชาเอกอื่น' },
     ];
@@ -171,7 +180,7 @@ export class ComponentGroupCopy {
         this.typeId(),
       );
       this.toast.success(result.message || 'คัดลอกกลุ่มวิชาสำเร็จ');
-      await this.router.navigate(this.backLink());
+      await this.back();
     } catch (error) {
       this.toast.error(getApiErrorMessage(error, 'คัดลอกกลุ่มวิชาไม่สำเร็จ'));
     } finally {

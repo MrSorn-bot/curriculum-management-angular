@@ -1,6 +1,7 @@
 @if (major()) {
   <app-breadcrumb [items]="breadcrumb()" />
 }
+<app-back-button [fallback]="backLink()" />
 
 <div class="page-header mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
   <div>
@@ -14,7 +15,6 @@
       · รายวิชาที่มีอยู่แล้วในวิชาเอกนี้จะไม่ถูกเพิ่มซ้ำ
     </p>
   </div>
-  <a class="btn btn-secondary" [routerLink]="backLink()">กลับไปหน้ากลุ่มวิชา</a>
 </div>
 
 @if (data.isLoading()) {
@@ -192,7 +192,7 @@
           }
         </p>
         <div class="flex gap-2">
-          <a class="btn btn-secondary" [routerLink]="backLink()">ยกเลิก</a>
+          <button type="button" class="btn btn-secondary" (click)="back()">ยกเลิก</button>
           <button
             type="button"
             class="btn btn-primary"

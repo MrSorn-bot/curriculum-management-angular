@@ -8,15 +8,14 @@
   />
 }
 
+<app-back-button [fallback]="listLink()" />
+
 <div class="page-header mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
   <div>
     <p class="page-eyebrow">เทียบหลักสูตรเก่า–ใหม่</p>
     <h1 class="page-title">{{ title() }}</h1>
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <a class="btn btn-secondary" [routerLink]="listLink()">
-      <app-icon name="chevron-left" [size]="16" /> กลับ
-    </a>
     @if (canManage() && loaded()) {
       <button type="button" class="btn btn-secondary" (click)="formOpen.set(true)">
         <app-icon name="pencil" [size]="16" /> แก้ไข / แนบไฟล์

@@ -16,6 +16,7 @@ import { ComponentTypeApi } from '../../core/services/master-data.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { splitStoredFilePaths } from '../../core/utils/files';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb, BreadcrumbItem } from '../../shared/ui/breadcrumb';
 import { DocumentViewer } from '../../shared/ui/document-viewer';
 import { Icon } from '../../shared/ui/icon';
@@ -25,7 +26,7 @@ import { accentColor } from '../../shared/ui/pie-chart';
 @Component({
   selector: 'app-major-component-types',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Breadcrumb, DocumentViewer, Icon, PdfActions],
+  imports: [FormsModule, RouterLink, BackButton, Breadcrumb, DocumentViewer, Icon, PdfActions],
   templateUrl: './major-component-types.html',
 })
 export class MajorComponentTypes {
@@ -56,6 +57,11 @@ export class MajorComponentTypes {
     this.data.hasValue() ? this.data.value() : undefined,
   );
   protected readonly major = computed(() => this.loaded()?.major ?? null);
+  /** Parent page for "ย้อนกลับ": the curriculum's majors once the major has loaded. */
+  protected readonly backLink = computed(() => {
+    const major = this.major();
+    return major ? ['/curriculums', major.curriculumId, 'majors'] : ['/curriculums'];
+  });
   protected readonly errorMessage = computed(() =>
     this.data.error() ? getApiErrorMessage(this.data.error(), 'ไม่สามารถโหลดหมวดวิชาได้') : '',
   );

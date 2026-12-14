@@ -1,3 +1,5 @@
+<app-back-button [fallback]="backLink()" />
+
 <div class="page-header mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
   <div>
     <p class="page-eyebrow">การจัดการหลักสูตร</p>
@@ -6,7 +8,6 @@
     </h1>
     <p class="page-subtitle">เลือกสาขาจากข้อมูลตั้งต้น แล้วกำหนดรายละเอียดที่ใช้เฉพาะในหลักสูตรนี้</p>
   </div>
-  <button type="button" class="btn btn-secondary" (click)="back()">กลับ</button>
 </div>
 
 @if (loading()) {

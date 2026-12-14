@@ -1,4 +1,4 @@
-import { CourseType } from '../models';
+import { CourseType, Curriculum, Major } from '../models';
 
 export const ENTITY_STATUSES = [
   { value: 'ACTIVE', label: 'ใช้งาน' },
@@ -23,6 +23,11 @@ export const DEGREE_LEVELS = [
   { value: 'DOCTORATE', label: 'ปริญญาเอก' },
 ] as const;
 
+export const CURRICULUM_TYPES = [
+  { value: 'NEW', label: 'หลักสูตรใหม่' },
+  { value: 'REVISED', label: 'หลักสูตรปรับปรุง' },
+] as const;
+
 export const ACADEMIC_RANKS = ['อาจารย์', 'ผู้ช่วยศาสตราจารย์', 'รองศาสตราจารย์', 'ศาสตราจารย์'] as const;
 
 export const COURSE_TYPE_OPTIONS: readonly { value: CourseType; label: string }[] = [
@@ -37,6 +42,40 @@ export function statusLabel(value: string | null | undefined): string {
 
 export function degreeLevelLabel(value: string | null | undefined): string {
   return DEGREE_LEVELS.find((item) => item.value === value)?.label ?? value ?? '-';
+}
+
+/** Words some major names start with; a degree carries only the field itself. */
+const MAJOR_NAME_PREFIX = /^(?:สาขาวิชา|วิชาเอก|แขนงวิชา|สาขา)\s*/;
+
+/**
+ * The degree as it is awarded, with its major: "วท.บ. (วิทยาการคอมพิวเตอร์)".
+ * A custom degree name that already ends with its field in brackets is kept as it is.
+ */
+function degreeWithMajor(
+  degree: string | null | undefined,
+  majorName: string | null | undefined,
+): string {
+  const name = degree?.trim() ?? '';
+  const major = majorName?.trim().replace(MAJOR_NAME_PREFIX, '') ?? '';
+  return !name || !major || name.endsWith(')') ? name : `${name} (${major})`;
+}
+
+export type DegreeNames = Pick<
+  Curriculum,
+  'degreeNameTh' | 'degreeNameEn' | 'degreeAbbrTh' | 'degreeAbbrEn'
+>;
+
+/** The curriculum's four degree names written out with one major; a missing name is ''. */
+export function fullDegreeNames(
+  curriculum: DegreeNames,
+  major: Pick<Major, 'majorNameTh' | 'majorNameEn'> | null,
+) {
+  return {
+    nameTh: degreeWithMajor(curriculum.degreeNameTh, major?.majorNameTh),
+    abbrTh: degreeWithMajor(curriculum.degreeAbbrTh, major?.majorNameTh),
+    nameEn: degreeWithMajor(curriculum.degreeNameEn, major?.majorNameEn),
+    abbrEn: degreeWithMajor(curriculum.degreeAbbrEn, major?.majorNameEn),
+  };
 }
 
 export function roleLabel(value: string | null | undefined): string {

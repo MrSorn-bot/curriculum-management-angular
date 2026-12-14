@@ -93,4 +93,77 @@ public class ReportExportTests
 
         Assert.Contains("กรุณากรองข้อมูลให้แคบลง", error.Message);
     }
+
+    [Fact]
+    public void Curriculum_name_cell_lists_all_Thai_lines_before_the_English_ones()
+    {
+        var cell = ReportService.CurriculumNameCell(new CurriculumReportDto
+        {
+            CurriculumNameTh = "หลักสูตรวิทยาศาสตรบัณฑิต (หลักสูตรปรับปรุง พ.ศ. 2569)",
+            CurriculumNameEn = "Bachelor of Science Program (Revised 2026)",
+            DegreeNameTh = "วิทยาศาสตรบัณฑิต",
+            DegreeAbbrTh = "วท.บ.",
+            DegreeNameEn = "Bachelor of Science",
+            DegreeAbbrEn = "B.Sc."
+        });
+
+        Assert.Equal(
+            "หลักสูตรวิทยาศาสตรบัณฑิต (หลักสูตรปรับปรุง พ.ศ. 2569)\n" +
+            "ปริญญา วิทยาศาสตรบัณฑิต (วท.บ.)\n" +
+            "Bachelor of Science Program (Revised 2026)\n" +
+            "Bachelor of Science (B.Sc.)",
+            cell);
+    }
+
+    [Fact]
+    public void Curriculum_name_cell_leaves_out_missing_English_parts()
+    {
+        var cell = ReportService.CurriculumNameCell(new CurriculumReportDto
+        {
+            CurriculumNameTh = "หลักสูตรครุศาสตรบัณฑิต",
+            DegreeNameTh = "ครุศาสตรบัณฑิต"
+        });
+
+        Assert.Equal("หลักสูตรครุศาสตรบัณฑิต\nปริญญา ครุศาสตรบัณฑิต", cell);
+    }
+
+    [Theory]
+    [InlineData("NEW", "หลักสูตรใหม่")]
+    [InlineData("REVISED", "หลักสูตรปรับปรุง")]
+    public void Curriculum_type_has_a_Thai_label(string type, string label) =>
+        Assert.Equal(label, ReportService.CurriculumTypeLabel(type));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Pdf_pages_follow_the_report_orientation(bool landscape)
+    {
+        var report = new PdfReportDocument(
+            "รายงานหลักสูตร",
+            new ReportQueryParams(),
+            ["จำนวนหลักสูตร 1 รายการ"],
+            [new("ลำดับ", 0.5), new("หลักสูตร", 2.0)],
+            [new PdfReportRow(["1", "หลักสูตรทดสอบ"])],
+            1,
+            landscape);
+
+        var bytes = PdfReportWriter.Create(FindWebRoot(), report);
+
+        using var document = PdfSharpCore.Pdf.IO.PdfReader.Open(
+            new MemoryStream(bytes),
+            PdfSharpCore.Pdf.IO.PdfDocumentOpenMode.Import);
+        var page = document.Pages[0];
+        // A viewer shows the media box turned by /Rotate, so measure the page as it is displayed.
+        var box = page.MediaBox;
+        var turned = page.Elements.GetInteger("/Rotate") % 180 != 0;
+        var shownWidth = turned ? box.Height : box.Width;
+        var shownHeight = turned ? box.Width : box.Height;
+
+        Assert.Equal(landscape, shownWidth > shownHeight);
+    }
+
+    /// <summary>The API project's wwwroot (it holds the PDF fonts), found from this source file.</summary>
+    private static string FindWebRoot([System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "") =>
+        Path.GetFullPath(Path.Combine(
+            Path.GetDirectoryName(sourceFile)!, "..", "CurriculumandCourse-System", "wwwroot"));
 }

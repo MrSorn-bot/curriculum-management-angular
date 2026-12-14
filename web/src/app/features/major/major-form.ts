@@ -12,6 +12,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 
 import { MajorMaster } from '../../core/models';
+import { NavigationHistory } from '../../core/navigation/navigation-history';
 import { CurriculumApi } from '../../core/services/curriculum.service';
 import { MajorApi } from '../../core/services/major.service';
 import { MajorMasterApi } from '../../core/services/master-data.service';
@@ -20,6 +21,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { isPdfFile, splitStoredFilePaths, storedFileName } from '../../core/utils/files';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { DocumentViewer } from '../../shared/ui/document-viewer';
 import { FieldError } from '../../shared/ui/field-error';
 import { FORM_A11Y } from '../../shared/ui/form-a11y';
@@ -27,7 +29,7 @@ import { FORM_A11Y } from '../../shared/ui/form-a11y';
 @Component({
   selector: 'app-major-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FORM_A11Y, FieldError, DocumentViewer],
+  imports: [ReactiveFormsModule, FORM_A11Y, BackButton, FieldError, DocumentViewer],
   templateUrl: './major-form.html',
 })
 export class MajorForm implements OnInit {
@@ -37,6 +39,7 @@ export class MajorForm implements OnInit {
   readonly curriculumId = input<string>();
 
   private readonly router = inject(Router);
+  private readonly history = inject(NavigationHistory);
   private readonly majorApi = inject(MajorApi);
   private readonly curriculumApi = inject(CurriculumApi);
   private readonly masterApi = inject(MajorMasterApi);
@@ -61,6 +64,13 @@ export class MajorForm implements OnInit {
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
   protected readonly curriculumName = signal('');
+  /** Known from the route when adding, and from the loaded major when editing. */
+  private readonly parentCurriculumId = signal<number | null>(null);
+  /** The curriculum's majors: where "ย้อนกลับ" goes when the form was opened directly. */
+  protected readonly backLink = computed(() => {
+    const curriculumId = this.parentCurriculumId() ?? toNumberOrNull(this.curriculumId());
+    return curriculumId ? ['/curriculums', curriculumId, 'majors'] : ['/curriculums'];
+  });
   protected readonly masters = signal<MajorMaster[]>([]);
   protected readonly newFiles = signal<File[]>([]);
   protected readonly existingFiles = signal<string[]>([]);
@@ -111,6 +121,7 @@ export class MajorForm implements OnInit {
       }
       const curriculum = await this.curriculumApi.getById(this.form.controls.curriculumId.value);
       this.curriculumName.set(curriculum.curriculumNameTh);
+      this.parentCurriculumId.set(curriculum.curriculumId);
     } catch (error) {
       this.toast.error(getApiErrorMessage(error, 'ไม่สามารถโหลดข้อมูลสาขาวิชาได้'));
     } finally {
@@ -143,11 +154,9 @@ export class MajorForm implements OnInit {
     }
   }
 
+  /** Cancel and after-save: back to the page the form was opened from. */
   protected async back(): Promise<void> {
-    const curriculumId = this.form.controls.curriculumId.value;
-    await this.router.navigate(
-      curriculumId ? ['/curriculums', curriculumId, 'majors'] : ['/curriculums'],
-    );
+    await this.history.back(this.router.createUrlTree(this.backLink()));
   }
 
   protected async save(): Promise<void> {

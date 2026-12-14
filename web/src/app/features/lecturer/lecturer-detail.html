@@ -1,4 +1,4 @@
-<button type="button" class="btn btn-ghost mb-4" (click)="back()">← กลับ</button>
+<app-back-button fallback="/curriculums" />
 
 @if (lecturer.isLoading()) {
   <p class="card p-10 text-center text-slate-500" role="status">กำลังโหลดข้อมูล...</p>

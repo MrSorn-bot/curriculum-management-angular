@@ -1,4 +1,5 @@
 import type { BaseQueryParams, EntityStatus } from './common.model';
+import type { CurriculumType } from './curriculum.model';
 
 export interface ReportQueryParams extends BaseQueryParams {
   status?: EntityStatus | null;
@@ -33,6 +34,7 @@ export interface ReportMajor {
 
 export interface CurriculumReportItem extends CurriculumContext {
   curriculumNameEn?: string | null;
+  curriculumType: CurriculumType;
   degreeLevel: string;
   degreeNameTh?: string | null;
   status: string;

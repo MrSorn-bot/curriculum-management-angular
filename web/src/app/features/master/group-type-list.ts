@@ -15,7 +15,6 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import { GroupType } from '../../core/models';
 import { ComponentTypeApi, GroupTypeApi } from '../../core/services/master-data.service';
@@ -23,6 +22,7 @@ import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { debouncedSignal, toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 import { FieldError } from '../../shared/ui/field-error';
 import { Icon } from '../../shared/ui/icon';
@@ -36,7 +36,7 @@ import { FORM_A11Y } from '../../shared/ui/form-a11y';
     FormsModule,
     ReactiveFormsModule,
     FORM_A11Y,
-    RouterLink,
+    BackButton,
     Breadcrumb,
     FieldError,
     Icon,

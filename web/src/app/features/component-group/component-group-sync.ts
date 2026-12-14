@@ -13,6 +13,7 @@ import { ComponentGroupApi } from '../../core/services/component-group.service';
 import { ComponentTypeApi } from '../../core/services/master-data.service';
 import { getApiErrorMessage } from '../../core/utils/api-error';
 import { toNumberOrNull } from '../../core/utils/signals';
+import { BackButton } from '../../shared/ui/back-button';
 import { Breadcrumb } from '../../shared/ui/breadcrumb';
 
 /** The original app always seeds synced groups with 6 minimum credits. */
@@ -21,7 +22,7 @@ const DEFAULT_MIN_CREDITS = 6;
 @Component({
   selector: 'app-component-group-sync',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Breadcrumb],
+  imports: [FormsModule, BackButton, Breadcrumb],
   templateUrl: './component-group-sync.html',
 })
 export class ComponentGroupSync {
