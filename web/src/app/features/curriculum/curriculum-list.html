@@ -77,15 +77,17 @@
     } @else {
       @for (group of tableGroups(); track group.curriculum.curriculumId) {
         @let item = group.curriculum;
-        @let span = group.majors.length;
+        @let span = group.rows.length;
         <!--
           One <tbody> per curriculum, so its name (scope="rowgroup") heads exactly its rows.
-          Curriculum cells are written on the first row only and span the group; the browser
-          places each later row's major cells into the columns left free.
+          The curriculum's code, name and actions are written on the first row only and span the
+          group; the browser places each later row's cells into the columns left free. Year,
+          approval date, level and degree repeat on every row, so each major reads on its own.
           A per-row hover would light only part of the merged cells, so it is off.
         -->
         <tbody>
-          @for (major of group.majors; track major?.majorId ?? 0; let first = $first) {
+          @for (row of group.rows; track row.major?.majorId ?? 0; let first = $first) {
+            @let major = row.major;
             <tr
               class="hover:bg-transparent"
               [class]="first ? '[&>*]:border-t-2 [&>*]:border-t-slate-200' : ''"
@@ -140,21 +142,23 @@
                   }
                 </td>
               }
-              @if (first) {
-                <td [attr.rowspan]="span">{{ item.startAcademicYear }}</td>
-                <td class="whitespace-nowrap" [attr.rowspan]="span">
-                  {{ formatDate(item.councilApprovalDate) }}
-                </td>
-                <td class="whitespace-nowrap" [attr.rowspan]="span">
-                  {{ degreeLevelLabel(item.degreeLevel) }}
-                </td>
-                <td [attr.rowspan]="span">
-                  <div class="max-w-40">
-                    {{ item.degreeNameTh || '-' }}
-                    <span class="block text-xs text-slate-500">{{ item.degreeAbbrTh }}</span>
-                  </div>
-                </td>
-              }
+              <td>{{ item.startAcademicYear }}</td>
+              <td class="whitespace-nowrap">{{ formatDate(item.councilApprovalDate) }}</td>
+              <td class="whitespace-nowrap">{{ degreeLevelLabel(item.degreeLevel) }}</td>
+              <td>
+                <div class="max-w-72 min-w-36">
+                  {{ row.degree.nameTh || '-' }}
+                  @if (row.degree.abbrTh) {
+                    <span class="block">{{ row.degree.abbrTh }}</span>
+                  }
+                  @if (row.degree.nameEn) {
+                    <span class="block text-xs text-slate-500">{{ row.degree.nameEn }}</span>
+                  }
+                  @if (row.degree.abbrEn) {
+                    <span class="block text-xs text-slate-500">{{ row.degree.abbrEn }}</span>
+                  }
+                </div>
+              </td>
               @if (major) {
                 <td class="text-center">{{ major.minTotalCredits }}</td>
                 <td class="text-center whitespace-nowrap">
@@ -211,7 +215,8 @@
               }
               @if (first) {
                 <td class="border-l border-l-slate-200" [attr.rowspan]="span">
-                  <div class="flex flex-col items-end gap-2">
+                  <!-- Two rows where a wide screen has the room; narrower ones stack so the table still fits. -->
+                  <div class="ml-auto flex max-w-52 flex-wrap justify-end gap-2 min-[112rem]:w-52">
                     <a
                       class="btn btn-primary btn-sm"
                       [routerLink]="['/curriculums', item.curriculumId, 'majors']"

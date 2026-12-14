@@ -4,6 +4,7 @@ using CurriculumandCourse_System.Models.DTOs.Report;
 using CurriculumandCourse_System.Services.Interfaces;
 using CurriculumManagement.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 namespace CurriculumandCourse_System.Services;
 
@@ -463,7 +464,7 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
         var headerDetails = new[]
         {
             $"หลักสูตร: {curriculum.CurriculumCode} | {curriculum.CurriculumNameTh} | พ.ศ. {curriculum.CurriculumYear} | เริ่มใช้ พ.ศ. {curriculum.StartAcademicYear}",
-            $"ระดับ/ปริญญา: {DegreeLevelLabel(curriculum.DegreeLevel)} | {curriculum.DegreeNameTh ?? "-"} | อนุมัติ {curriculum.CouncilApprovalDate?.ToString("dd/MM/yyyy") ?? "ไม่ระบุ"}",
+            $"ระดับ/ปริญญา: {DegreeLevelLabel(curriculum.DegreeLevel)} | {MajorDegreeText(curriculum, major)} | อนุมัติ {curriculum.CouncilApprovalDate?.ToString("dd/MM/yyyy") ?? "ไม่ระบุ"}",
             $"สาขา: {major.MajorCode} | {major.MajorNameTh} | หน่วยกิตขั้นต่ำรวม {major.MinTotalCredits} | สถานะ {major.Status}",
             $"ทั้งหมด {groups.Select(x => x.GroupType.ComponentTypeId).Distinct().Count()} หมวด | {groups.Count} กลุ่ม | {sequence} รายวิชา"
         };
@@ -796,8 +797,38 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
     };
 
     /// <summary>
+    /// The degree as it is awarded, with its major: "วท.บ. (วิทยาการคอมพิวเตอร์)".
+    /// A custom degree name that already ends with its field in brackets is kept as it is.
+    /// Keep in step with degreeWithMajor in web/src/app/core/utils/labels.ts.
+    /// </summary>
+    internal static string? DegreeWithMajor(string? degree, string? majorName)
+    {
+        var name = degree?.Trim();
+        if (string.IsNullOrEmpty(name))
+            return null;
+
+        var major = MajorNamePrefix.Replace(majorName?.Trim() ?? string.Empty, string.Empty);
+        return major.Length == 0 || name.EndsWith(')') ? name : $"{name} ({major})";
+    }
+
+    /// <summary>Words some major names start with; a degree carries only the field itself.</summary>
+    private static readonly Regex MajorNamePrefix = new(@"^(?:สาขาวิชา|วิชาเอก|แขนงวิชา|สาขา)\s*");
+
+    private static string MajorDegreeText(Curriculum curriculum, Major major)
+    {
+        var parts = new[]
+        {
+            DegreeWithMajor(curriculum.DegreeNameTh, major.MajorNameTh),
+            DegreeWithMajor(curriculum.DegreeAbbrTh, major.MajorNameTh)
+        }.OfType<string>().ToList();
+
+        return parts.Count == 0 ? "-" : string.Join(" | ", parts);
+    }
+
+    /// <summary>
     /// Curriculum and degree names, all Thai lines first and then all English lines,
     /// so the two languages never interleave. Missing parts are left out.
+    /// The degree is written out once for each major; without majors it is shown on its own.
     /// </summary>
     internal static string CurriculumNameCell(CurriculumReportDto item)
     {
@@ -806,14 +837,25 @@ public sealed class ReportService(ApplicationDbContext db, IWebHostEnvironment e
             : string.IsNullOrWhiteSpace(abbr) ? name
             : $"{name} ({abbr})";
 
-        var degreeTh = Degree(item.DegreeNameTh, item.DegreeAbbrTh);
-        var lines = new List<string?>
-        {
+        // Majors can share a line (no English name, or the field is already in the degree name).
+        IEnumerable<string?> Degrees(string? name, string? abbr, Func<MajorReportDto, string?> majorName) =>
+            item.Majors.Count == 0
+                ? [Degree(name, abbr)]
+                : item.Majors
+                    .SelectMany(m => new[] { DegreeWithMajor(name, majorName(m)), DegreeWithMajor(abbr, majorName(m)) })
+                    .Distinct();
+
+        var degreesTh = Degrees(item.DegreeNameTh, item.DegreeAbbrTh, m => m.MajorNameTh)
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .Select((line, index) => index == 0 ? $"ปริญญา {line}" : line);
+
+        string?[] lines =
+        [
             item.CurriculumNameTh,
-            degreeTh is null ? null : $"ปริญญา {degreeTh}",
+            .. degreesTh,
             item.CurriculumNameEn,
-            Degree(item.DegreeNameEn, item.DegreeAbbrEn)
-        };
+            .. Degrees(item.DegreeNameEn, item.DegreeAbbrEn, m => m.MajorNameEn)
+        ];
 
         return string.Join("\n", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
     }
