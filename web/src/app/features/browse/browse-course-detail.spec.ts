@@ -113,6 +113,8 @@ describe('BrowseCourseDetail loaded', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
     vi.stubGlobal('sessionStorage', memoryStorage());
+    // The usage panels are for signed-in users only.
+    sessionStorage.setItem('accessToken', 'token');
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });

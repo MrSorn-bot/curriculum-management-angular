@@ -7,7 +7,10 @@ import { API_BASE_URL } from '../services/api-client';
 import { getStoredToken } from './auth-storage';
 import { AuthStore } from './auth.store';
 
-/** Attaches the JWT to API calls and sends the user to login when the backend rejects it. */
+/**
+ * Attaches the JWT to API calls and signs the user out when the backend rejects it. They are then
+ * sent to login, except from the browse site, which they can keep reading as a visitor.
+ */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const authStore = inject(AuthStore);
@@ -22,7 +25,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       const isLoginCall = req.url.includes('/Auth/login') || req.url.includes('/Auth/register');
       if (error instanceof HttpErrorResponse && error.status === 401 && isApiCall && !isLoginCall) {
         authStore.logout();
-        void router.navigate(['/login']);
+        // Auth/me is asked by the route guards, which decide themselves where the user may go.
+        const staysHere = req.url.endsWith('/Auth/me') && req.method === 'GET';
+        if (!staysHere && !router.url.startsWith('/browse')) void router.navigate(['/login']);
       }
       return throwError(() => error);
     }),

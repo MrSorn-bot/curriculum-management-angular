@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AuthStore } from '../../core/auth/auth.store';
 import { CourseApi } from '../../core/services/course.service';
 import { ShortCourseTransferApi } from '../../core/services/transfer.service';
 import { fetchAllPages } from '../../core/utils/files';
@@ -38,12 +39,18 @@ export class BrowseCourseDetail {
 
   private readonly courseApi = inject(CourseApi);
   private readonly transferApi = inject(ShortCourseTransferApi);
+  protected readonly auth = inject(AuthStore);
 
   protected readonly singleHours = usesSingleHours;
 
-  /** Course code requests apply to regular courses and internships, so short courses skip these. */
+  /**
+   * Course code requests apply to regular courses and internships, so short courses skip these.
+   * The API gives them only to signed-in users, so visitors do not ask for them either.
+   */
   private readonly usageCourseId = computed(() =>
-    this.shortCourse() ? undefined : (toNumberOrNull(this.id()) ?? undefined),
+    this.shortCourse() || !this.auth.isLoggedIn()
+      ? undefined
+      : (toNumberOrNull(this.id()) ?? undefined),
   );
   protected readonly usage = courseUsageData(() => this.usageCourseId());
 

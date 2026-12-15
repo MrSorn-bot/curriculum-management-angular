@@ -21,6 +21,20 @@ export const authGuard: CanActivateFn = async () => {
   return authStore.isLoggedIn() ? true : router.createUrlTree(['/login']);
 };
 
+/** For public pages: loads the signed-in user when there is one, and lets everyone in. */
+export const publicGuard: CanActivateFn = async () => {
+  await inject(AuthStore).initialize();
+  return true;
+};
+
+/** Sends each visitor of the bare site address to their own start page. */
+export const landingGuard: CanActivateFn = async () => {
+  const authStore = inject(AuthStore);
+  const router = inject(Router);
+  await authStore.initialize();
+  return router.createUrlTree([authStore.homePath()]);
+};
+
 export const guestGuard: CanActivateFn = async () => {
   const authStore = inject(AuthStore);
   const router = inject(Router);

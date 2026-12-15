@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 namespace CurriculumandCourse_System.Constants;
 
 public static class AppRoles
@@ -12,6 +14,9 @@ public static class AppRoles
         Staff,
         Admin
     ];
+
+    /// <summary>Signed in with a role; false for visitors, who read the public endpoints without a token.</summary>
+    public static bool IsMember(this ClaimsPrincipal user) => All.Any(user.IsInRole);
 }
 
 public static class AppPolicies

@@ -1,10 +1,11 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { authGuard, guestGuard, landingGuard, publicGuard } from './core/auth/auth.guard';
 import { MANAGEMENT_ROUTES } from './features/management.routes';
 import { BROWSE_ROUTES } from './features/browse/browse.routes';
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', canActivate: [landingGuard], children: [] },
   {
     path: 'login',
     canActivate: [guestGuard],
@@ -19,7 +20,7 @@ export const routes: Routes = [
   },
   {
     path: 'browse',
-    canActivate: [authGuard],
+    canActivate: [publicGuard],
     loadComponent: () => import('./layouts/user-layout').then((m) => m.UserLayout),
     children: BROWSE_ROUTES,
   },
@@ -41,5 +42,5 @@ export const routes: Routes = [
     loadComponent: () => import('./layouts/main-layout').then((m) => m.MainLayout),
     children: MANAGEMENT_ROUTES,
   },
-  { path: '**', redirectTo: 'dashboard' },
+  { path: '**', redirectTo: '' },
 ];

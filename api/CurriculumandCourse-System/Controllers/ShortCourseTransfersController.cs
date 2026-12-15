@@ -15,12 +15,14 @@ namespace CurriculumandCourse_System.Controllers;
 public sealed class ShortCourseTransfersController(IShortCourseTransferService service) : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<ShortCourseTransferDto>>> GetAll(
         [FromQuery] ShortCourseTransferQueryParams q,
         CancellationToken ct) =>
         Ok(await service.GetAllAsync(q, ct));
 
     [HttpGet("sources")]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<ShortCourseTransferSourceSummaryDto>>> GetSources(
         [FromQuery] ShortCourseTransferSourceQueryParams q,
         CancellationToken ct) =>

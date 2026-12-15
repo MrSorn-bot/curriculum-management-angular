@@ -30,11 +30,12 @@ public sealed class LecturerMajorRoleService : ILecturerMajorRoleService
 
     public async Task<PagedResult<LecturerMajorRoleDto>> GetAllAsync(
         LecturerMajorRoleQueryParams query,
+        bool includePrivate,
         CancellationToken cancellationToken = default)
     {
         NormalizeQuery(query);
 
-        var spec = new LecturerMajorRoleListSpecification(query);
+        var spec = new LecturerMajorRoleListSpecification(query, includePrivate);
         var data = await _lecturerMajorRoleRepository.ListAsync<LecturerMajorRoleDto>(
             spec,
             cancellationToken);

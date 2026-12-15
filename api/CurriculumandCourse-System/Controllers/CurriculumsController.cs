@@ -20,6 +20,7 @@ public sealed class CurriculumsController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<CurriculumDto>>> GetAll(
         [FromQuery] CurriculumQueryParams query,
         CancellationToken cancellationToken)
@@ -28,6 +29,7 @@ public sealed class CurriculumsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<ActionResult<CurriculumDto>> GetById(
         int id,
         CancellationToken cancellationToken)

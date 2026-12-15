@@ -65,6 +65,8 @@ export class UserLayout {
 
   protected async logout(): Promise<void> {
     this.auth.logout();
-    await this.router.navigate(['/login']);
+    await this.router.navigate(['/browse']);
+    // The pressed button is gone, so move focus to the page instead of losing it.
+    this.skipToContent();
   }
 }

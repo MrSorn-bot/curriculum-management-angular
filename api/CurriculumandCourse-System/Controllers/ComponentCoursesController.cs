@@ -20,6 +20,7 @@ public sealed class ComponentCoursesController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<ActionResult<PagedResult<ComponentCourseDto>>> GetAll(
         [FromQuery] ComponentCourseQueryParams query,
         CancellationToken cancellationToken)

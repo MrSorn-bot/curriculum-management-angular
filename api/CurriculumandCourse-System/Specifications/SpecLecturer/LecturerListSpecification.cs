@@ -7,7 +7,7 @@ namespace CurriculumandCourse_System.Specifications.SpecLecturer;
 public sealed class LecturerListSpecification
     : BaseSpecification<CurriculumManagement.Models.Lecturer, LecturerDto>
 {
-    public LecturerListSpecification(LecturerQueryParams query)
+    public LecturerListSpecification(LecturerQueryParams query, bool includePrivate)
         : base(l =>
             (string.IsNullOrWhiteSpace(query.Status) ||
              l.Status == query.Status) &&
@@ -23,8 +23,8 @@ public sealed class LecturerListSpecification
              (l.PrefixTh != null && l.PrefixTh.Contains(query.Search)) ||
              (l.Position != null && l.Position.Contains(query.Search)) ||
              (l.AcademicRank != null && l.AcademicRank.Contains(query.Search)) ||
-             (l.Email != null && l.Email.Contains(query.Search)) ||
-             (l.Phone != null && l.Phone.Contains(query.Search))))
+             (includePrivate && l.Email != null && l.Email.Contains(query.Search)) ||
+             (includePrivate && l.Phone != null && l.Phone.Contains(query.Search))))
     {
         switch (query.Sort)
         {
@@ -64,8 +64,8 @@ public sealed class LecturerListSpecification
             LecturerNameEn = l.LecturerNameEn,
             Position = l.Position,
             AcademicRank = l.AcademicRank,
-            Email = l.Email,
-            Phone = l.Phone,
+            Email = includePrivate ? l.Email : null,
+            Phone = includePrivate ? l.Phone : null,
             Status = l.Status,
             ImagePath = l.ImagePath
             ,RoleCount = l.LecturerMajorRoles.Count
